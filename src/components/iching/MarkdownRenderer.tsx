@@ -1,0 +1,158 @@
+import React from 'react';
+
+interface MarkdownRendererProps {
+  content: string;
+  streaming?: boolean;
+}
+
+function renderInline(text: string): React.ReactNode[] {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  return tokens.map((tok, i) => {
+    if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
+      return <strong key={i}>{tok.slice(2, -2)}</strong>;
+    }
+    if (tok.startsWith('`') && tok.endsWith('`') && tok.length > 2) {
+      return (
+        <code
+          key={i}
+          className="rounded bg-card-soft px-1.5 py-0.5 font-mono text-[0.86em] text-foreground"
+        >
+          {tok.slice(1, -1)}
+        </code>
+      );
+    }
+    if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
+      return <em key={i}>{tok.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={i}>{tok}</React.Fragment>;
+  });
+}
+
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
+  content,
+  streaming = false,
+}) => {
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const blocks: React.ReactNode[] = [];
+
+  let i = 0;
+  let keySeq = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    if (/^---+$/.test(trimmed)) {
+      blocks.push(<hr key={keySeq++} className="my-5 border-border-gold/50" />);
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith('#### ')) {
+      blocks.push(<h4 key={keySeq++}>{renderInline(trimmed.slice(5))}</h4>);
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith('### ')) {
+      blocks.push(<h3 key={keySeq++}>{renderInline(trimmed.slice(4))}</h3>);
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith('## ')) {
+      blocks.push(<h2 key={keySeq++}>{renderInline(trimmed.slice(3))}</h2>);
+      i++;
+      continue;
+    }
+    if (trimmed.startsWith('# ')) {
+      blocks.push(<h2 key={keySeq++}>{renderInline(trimmed.slice(2))}</h2>);
+      i++;
+      continue;
+    }
+
+    // Blockquote
+    if (trimmed.startsWith('>')) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+        i++;
+      }
+      blocks.push(
+        <blockquote key={keySeq++}>
+          {quoteLines.map((ql, qi) => (
+            <p key={qi} className="my-1 leading-relaxed">
+              {renderInline(ql)}
+            </p>
+          ))}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*•]\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*•]\s+/, ''));
+        i++;
+      }
+      blocks.push(
+        <ul key={keySeq++} className="list-disc">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
+        i++;
+      }
+      blocks.push(
+        <ol key={keySeq++} className="list-decimal">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </ol>,
+      );
+      continue;
+    }
+
+    // Normal paragraph
+    const paraLines: string[] = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() !== '' &&
+      !/^(#{1,4}\s|>|[-*•]\s|\d+\.\s|---+$)/.test(lines[i].trim())
+    ) {
+      paraLines.push(lines[i].trim());
+      i++;
+    }
+    const isLastBlock = i >= lines.length;
+    blocks.push(
+      <p key={keySeq++}>
+        {renderInline(paraLines.join(' '))}
+        {streaming && isLastBlock && <span className="ink-cursor" />}
+      </p>,
+    );
+  }
+
+  return (
+    <div className="kd-markdown">
+      {blocks}
+      {streaming && blocks.length === 0 && <span className="ink-cursor" />}
+    </div>
+  );
+};
+
+export default MarkdownRenderer;
+

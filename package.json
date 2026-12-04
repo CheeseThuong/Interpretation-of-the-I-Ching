@@ -13,7 +13,8 @@
     "test:run": "vitest run",
     "coverage": "vitest run --coverage",
     "download:tarot": "node scripts/download-tarot-dataset.mjs",
-    "validate:tarot": "node scripts/validate-tarot-dataset.mjs"
+    "validate:tarot": "node scripts/validate-tarot-dataset.mjs",
+    "ingest": "node scripts/ingest-rag.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

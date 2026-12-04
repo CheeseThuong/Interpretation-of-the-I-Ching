@@ -1,16 +1,13 @@
 import type { HexagramFull } from '../types';
+import { ICHING_64_COMPENDIUM } from './iching64';
 
 /**
- * Dữ liệu diễn giải đầy đủ cho 64 quẻ Kinh Dịch.
+ * Dữ liệu diễn giải đầy đủ cho 64 quẻ Kinh Dịch (Chu Dịch — King Wen sequence 1..64).
  *
- * Hiện tại có 3 quẻ mẫu (Thuần Càn, Thuần Khôn, Thủy Lôi Truân).
- * TODO: Bổ sung 61 quẻ còn lại (quẻ 4–64) theo cùng schema.
- *
- * Schema: HexagramFull (src/types/index.ts)
- *   - overallMeaning, workMeaning, loveMeaning, financeMeaning, healthNote
- *   - judgment (Thoán từ), image (Tượng từ), keywords, lines (6 hào)
+ * Kết hợp các bản giải chi tiết thủ công (Quẻ 1–3) với bộ điển tịch hoàn chỉnh 64 quẻ
+ * trong `iching64.ts` (Quái từ chữ Hán, Đại Tượng truyện chữ Hán, dịch nghĩa & 384 hào).
  */
-export const HEXAGRAMS_FULL: HexagramFull[] = [
+const HANDCRAFTED_HEXAGRAMS: HexagramFull[] = [
   // ──────────────────────────────────────────────────────────────────────────
   // Quẻ 1 — Thuần Càn (乾為天)
   // ──────────────────────────────────────────────────────────────────────────
@@ -258,13 +255,25 @@ export const HEXAGRAMS_FULL: HexagramFull[] = [
     ],
   },
 
-  // TODO: Thêm 61 quẻ còn lại (quẻ 4–64) theo cùng schema HexagramFull.
-  // Thứ tự ưu tiên: Quẻ hay tra nhất trong luận sự: 11, 12, 63, 64, 1, 2, thì đến các quẻ khác.
 ];
 
+const HANDCRAFTED_MAP = new Map<number, HexagramFull>(
+  HANDCRAFTED_HEXAGRAMS.map((item) => [item.no, item]),
+);
+
+export const HEXAGRAMS_FULL: HexagramFull[] = ICHING_64_COMPENDIUM.map((comp) => {
+  const custom = HANDCRAFTED_MAP.get(comp.no);
+  if (!custom) return comp;
+  return {
+    ...comp,
+    ...custom,
+    judgmentZh: custom.judgmentZh ?? comp.judgmentZh,
+    imageZh: custom.imageZh ?? comp.imageZh,
+  };
+});
+
 /**
- * Lookup helper: lấy HexagramFull theo số quẻ King Wen.
- * Trả về undefined nếu chưa có dữ liệu diễn giải.
+ * Lookup helper: lấy HexagramFull theo số quẻ King Wen (1–64).
  */
 export function getHexagramFull(no: number): HexagramFull | undefined {
   return HEXAGRAMS_FULL.find((h) => h.no === no);

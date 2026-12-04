@@ -4,10 +4,29 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kinh Dịch AI Free</title>
-    <meta name="description" content="Website luận giải Kinh Dịch miễn phí, lập quẻ bằng đồng xu thật, random quyết định theo thuật toán và kho dữ liệu AI." />
+    <title>Chu Dịch Luận Giải · Kinh Dịch AI & Cổ Thư</title>
+    <meta
+      name="description"
+      content="Không gian tra cứu Lục Hào Chu Dịch, đối chiếu Tứ Thư Ngũ Kinh và luận giải AI Qwen cục bộ theo phong cách Thủy Mặc Hiện Đại."
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Serif+SC:wght@400;600;700&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('kinhdich_theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else if (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -37,7 +37,9 @@ export interface HexagramFull extends Hexagram {
   pinyin?: string;
   symbol?: string; // Unicode glyph like ䷀
   keywords?: string[];
+  judgmentZh?: string;
   judgment?: string;
+  imageZh?: string;
   image?: string;
   overallMeaning?: string;
   workMeaning?: string;

@@ -41,3 +41,8 @@ coverage
 
 # Claude Code project-local state (worktrees for background agents, etc.)
 .claude/
+
+
+# Raw external classical datasets (chinese-poetry, etc.) — never push hundreds of MB
+data_sources/
+data/rag/vectors.bin

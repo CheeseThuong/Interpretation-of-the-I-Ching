@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import aiHealthHandler from './api/ai/health'
+import aiInterpretHandler from './api/ai/interpret'
 import readHexagram from './api/read-hexagram'
 import readTarot from './api/read-tarot'
 
@@ -74,6 +76,10 @@ function createDevApiMiddleware(handler: DevApiHandler) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   process.env.GROQ_API_KEY ||= env.GROQ_API_KEY
+  process.env.OLLAMA_BASE_URL ||= env.OLLAMA_BASE_URL || 'http://localhost:11434'
+  process.env.OLLAMA_CHAT_MODEL ||= env.OLLAMA_CHAT_MODEL || 'qwen3:8b'
+  process.env.OLLAMA_EMBED_MODEL ||= env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:0.6b'
+  process.env.OLLAMA_NUM_CTX ||= env.OLLAMA_NUM_CTX || '8192'
 
   return {
     plugins: [
@@ -82,6 +88,12 @@ export default defineConfig(({ mode }) => {
       {
         name: 'local-api-middleware',
         configureServer(server) {
+          server.middlewares.use('/api/ai/health', (req, res) => {
+            void aiHealthHandler(req, res)
+          })
+          server.middlewares.use('/api/ai/interpret', (req, res) => {
+            void aiInterpretHandler(req, res)
+          })
           server.middlewares.use('/api/read-tarot', createDevApiMiddleware(readTarot as unknown as DevApiHandler))
           server.middlewares.use('/api/read-hexagram', createDevApiMiddleware(readHexagram as unknown as DevApiHandler))
         },

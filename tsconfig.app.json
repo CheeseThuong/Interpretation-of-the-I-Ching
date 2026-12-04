@@ -27,5 +27,9 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src"],
-  "exclude": ["src/lib/ai/tarotReference.ts", "src/lib/astrology/zodiacReference.ts"]
+  "exclude": [
+    "src/lib/ai/tarotReference.ts",
+    "src/lib/astrology/zodiacReference.ts",
+    "src/lib/rag/retriever.ts"
+  ]
 }
