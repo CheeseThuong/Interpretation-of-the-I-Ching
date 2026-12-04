@@ -6,8 +6,11 @@ interface MarkdownRendererProps {
 }
 
 function renderInline(text: string): React.ReactNode[] {
-  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
-  return tokens.map((tok, i) => {
+  const parts = text.split(/(<br\s*\/?>|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/gi);
+  return parts.map((tok, i) => {
+    if (/^<br\s*\/?>$/i.test(tok)) {
+      return <br key={i} />;
+    }
     if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
       return <strong key={i}>{tok.slice(2, -2)}</strong>;
     }
@@ -26,6 +29,14 @@ function renderInline(text: string): React.ReactNode[] {
     }
     return <React.Fragment key={i}>{tok}</React.Fragment>;
   });
+}
+
+function parseTableCells(row: string): string[] {
+  return row
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|')
+    .map((c) => c.trim());
 }
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
@@ -71,6 +82,48 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     if (trimmed.startsWith('# ')) {
       blocks.push(<h2 key={keySeq++}>{renderInline(trimmed.slice(2))}</h2>);
       i++;
+      continue;
+    }
+
+    // GFM Markdown Table
+    if (
+      trimmed.startsWith('|') &&
+      i + 1 < lines.length &&
+      /^\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1].trim())
+    ) {
+      const headers = parseTableCells(trimmed);
+      i += 2; // skip header & separator
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(parseTableCells(lines[i]));
+        i++;
+      }
+      blocks.push(
+        <div key={keySeq++} className="my-4 overflow-x-auto rounded-xl border border-border">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-card-soft text-xs font-semibold text-foreground">
+              <tr>
+                {headers.map((h, hi) => (
+                  <th key={hi} className="px-3.5 py-2.5">
+                    {renderInline(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {rows.map((r, ri) => (
+                <tr key={ri} className="bg-background/50">
+                  {r.map((cell, ci) => (
+                    <td key={ci} className="px-3.5 py-2.5 align-top leading-relaxed">
+                      {renderInline(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
       continue;
     }
 
@@ -132,7 +185,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
-      !/^(#{1,4}\s|>|[-*•]\s|\d+\.\s|---+$)/.test(lines[i].trim())
+      !/^(#{1,4}\s|>|[-*•]\s|\d+\.\s|---+$|\|)/.test(lines[i].trim())
     ) {
       paraLines.push(lines[i].trim());
       i++;
@@ -155,4 +208,3 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
 };
 
 export default MarkdownRenderer;
-

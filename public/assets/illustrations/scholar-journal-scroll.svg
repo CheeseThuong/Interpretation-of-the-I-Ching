@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" fill="none">
+  <defs>
+    <linearGradient id="paperBg" x1="0" y1="0" x2="960" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F9F6F0"/>
+      <stop offset="100%" stop-color="#EFE9DC"/>
+    </linearGradient>
+    <linearGradient id="mist1" x1="0" y1="220" x2="0" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#292524" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F9F6F0" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mist2" x1="0" y1="260" x2="0" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="420" fill="url(#paperBg)"/>
+  <rect x="20" y="20" width="920" height="380" rx="8" stroke="#C5A059" stroke-width="1.2" stroke-opacity="0.65"/>
+  <rect x="28" y="28" width="904" height="364" rx="4" stroke="#C5A059" stroke-width="0.6" stroke-opacity="0.4"/>
+
+  <!-- Round Moon Window overlooking Shan Shui Mountains -->
+  <g transform="translate(650, 205)">
+    <circle cx="0" cy="0" r="132" fill="#F5F0E5" stroke="#C5A059" stroke-width="2"/>
+    <circle cx="0" cy="0" r="124" stroke="#1C1917" stroke-opacity="0.18" stroke-width="1"/>
+    <clipPath id="moonClip">
+      <circle cx="0" cy="0" r="123"/>
+    </clipPath>
+    <g clip-path="url(#moonClip)">
+      <!-- Sun / Cinnabar Moon -->
+      <circle cx="48" cy="-54" r="18" fill="#B91C1C" fill-opacity="0.82"/>
+      <!-- Distant Mountain -->
+      <path d="M-140 50 L-75 -22 L-18 28 L35 -36 L98 22 L140 55 L140 140 L-140 140 Z" fill="url(#mist1)"/>
+      <!-- Foreground Ink Mountain -->
+      <path d="M-140 85 L-90 25 L-35 62 L24 4 L86 68 L140 42 L140 140 L-140 140 Z" fill="url(#mist2)"/>
+      <!-- Mist bands -->
+      <ellipse cx="0" cy="78" rx="140" ry="18" fill="#F9F6F0" fill-opacity="0.72"/>
+      <!-- Plum Blossom Branch -->
+      <path d="M-130 -35 Q-65 -20 -25 -55 Q5 -78 32 -70" stroke="#1C1917" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-68 -32 Q-45 -8 -20 -12" stroke="#1C1917" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="-26" cy="-56" r="5.5" fill="#B91C1C"/>
+      <circle cx="-12" cy="-67" r="4" fill="#B91C1C" fill-opacity="0.8"/>
+      <circle cx="14" cy="-73" r="5" fill="#B91C1C"/>
+      <circle cx="-22" cy="-12" r="4.5" fill="#B91C1C" fill-opacity="0.85"/>
+    </g>
+  </g>
+
+  <!-- Scholar's Bamboo Scroll & Inkstone on Left -->
+  <g transform="translate(110, 125)">
+    <!-- Open Bamboo / Xuan Scroll -->
+    <rect x="0" y="30" width="320" height="170" rx="6" fill="#FDFBF7" stroke="#C5A059" stroke-width="1.5"/>
+    <rect x="-10" y="22" width="14" height="186" rx="5" fill="#8C6D32"/>
+    <rect x="316" y="22" width="14" height="186" rx="5" fill="#8C6D32"/>
+    <!-- Vertical Classical Lines & Hexagram Marks -->
+    <line x1="270" y1="52" x2="270" y2="178" stroke="#C5A059" stroke-opacity="0.4" stroke-width="1"/>
+    <line x1="230" y1="52" x2="230" y2="178" stroke="#C5A059" stroke-opacity="0.4" stroke-width="1"/>
+    <line x1="190" y1="52" x2="190" y2="178" stroke="#C5A059" stroke-opacity="0.4" stroke-width="1"/>
+    <!-- Brushstrokes representing recorded hexagrams -->
+    <rect x="64" y="64" width="66" height="5" rx="2" fill="#1C1917"/>
+    <rect x="64" y="78" width="28" height="5" rx="2" fill="#1C1917"/>
+    <rect x="102" y="78" width="28" height="5" rx="2" fill="#1C1917"/>
+    <rect x="64" y="92" width="66" height="5" rx="2" fill="#B91C1C"/>
+    <rect x="64" y="106" width="66" height="5" rx="2" fill="#1C1917"/>
+    <rect x="64" y="120" width="28" height="5" rx="2" fill="#1C1917"/>
+    <rect x="102" y="120" width="28" height="5" rx="2" fill="#1C1917"/>
+    <rect x="64" y="134" width="66" height="5" rx="2" fill="#1C1917"/>
+    <!-- Cinnabar Seal on Scroll -->
+    <rect x="64" y="154" width="22" height="22" rx="3" fill="#B91C1C" fill-opacity="0.9"/>
+    <rect x="67" y="157" width="16" height="16" rx="1.5" stroke="#F9F6F0" stroke-width="1"/>
+
+    <!-- Calligraphy Brush resting diagonally -->
+    <line x1="235" y1="225" x2="365" y2="165" stroke="#5C4422" stroke-width="6" stroke-linecap="round"/>
+    <path d="M235 225 L214 234 Q224 222 235 225 Z" fill="#1C1917"/>
+  </g>
+</svg>

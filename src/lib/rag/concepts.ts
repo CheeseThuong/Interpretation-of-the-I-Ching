@@ -56,9 +56,9 @@ export const CLASSICAL_CONCEPT_RULES: ConceptRule[] = [
   },
   {
     tag: 'tài lộc',
-    zhPatterns: /(生財|生财|錢財|钱财|財聚|財散|富貴|富贵|貧賤|贫贱|金玉|節用|节用|儉約|俭约|義利|何必曰利|貨財|利吾)/,
-    viPatterns: /\b(tai chinh|tai loc|tien bac|dau tu|mua ban|loi nhuan|thua lo|no nan|tiet kiem|giau ngheo|kinh te|von)\b/,
-    zhTerms: ['生財', '錢財', '富貴', '貧賤', '節用', '儉', '利', '財'],
+    zhPatterns: /(生財|生财|錢財|钱财|財聚|財散|富貴|富贵|貧賤|贫贱|金玉|節用|节用|儉約|俭约|義利|何必曰利|貨財|利吾|車馬|车马|器用)/,
+    viPatterns: /\b(tai chinh|tai loc|tien bac|dau tu|mua ban|mua xe|xe may|oto|nha dat|tai san|loi nhuan|thua lo|no nan|tiet kiem|giau ngheo|kinh te|von|chi tieu)\b/,
+    zhTerms: ['生財', '錢財', '富貴', '貧賤', '節用', '儉約', '器用', '未雨綢繆', '量力'],
   },
   {
     tag: 'ẩn nhẫn',
@@ -143,7 +143,8 @@ export function buildCrossLingualQuery(params: {
 }
 
 /**
- * Scores a chunk cross-lingually using Chinese term hits + domain concept overlap + Vietnamese token hits.
+ * Okapi BM25-inspired Cross-lingual Scorer (k1 = 1.5, b = 0.75, avgdl = 180 chars)
+ * Combines Classical Chinese compound term TF saturation, domain concept specificity, and Vietnamese token hits.
  */
 export function scoreCrossLingualLexical(params: {
   contentZh: string;
@@ -153,34 +154,46 @@ export function scoreCrossLingualLexical(params: {
   zhSearchTerms: string[];
   viTokens: string[];
 }): number {
-  let score = 0;
+  const k1 = 1.5;
+  const b = 0.75;
+  const avgDl = 180;
+  const docLen = Math.max(24, params.contentZh.length);
+  const normFactor = 1 - b + b * (docLen / avgDl);
 
-  // 1. Specific Classical Chinese term overlap inside content_zh
-  let zhHits = 0;
+  // 1. Okapi BM25 term saturation on Classical Chinese expanded terms
+  let bm25Zh = 0;
   for (const term of params.zhSearchTerms) {
-    if (term && params.contentZh.includes(term)) {
-      zhHits += term.length >= 2 ? 1.5 : 0.7;
+    if (!term) continue;
+    let tf = 0;
+    let pos = params.contentZh.indexOf(term);
+    while (pos !== -1) {
+      tf++;
+      pos = params.contentZh.indexOf(term, pos + term.length);
+    }
+    if (tf > 0) {
+      const idfWeight = term.length >= 3 ? 2.1 : term.length === 2 ? 1.45 : 0.75;
+      const saturated = (tf * (k1 + 1)) / (tf + k1 * normFactor);
+      bm25Zh += idfWeight * saturated;
     }
   }
-  score += Math.min(0.52, zhHits * 0.11);
+  const normalizedZhScore = Math.min(0.58, bm25Zh * 0.12);
 
-  // 2. Domain concept precision overlap (penalize overly broad tag lists slightly for specificity)
+  // 2. Domain concept precision overlap
   let conceptHits = 0;
   for (const c of params.matchedConcepts) {
     if (params.chunkKeywords.includes(c)) conceptHits++;
   }
-  if (conceptHits > 0) {
-    const specificity = 1 / Math.max(1, Math.sqrt(params.chunkKeywords.length));
-    score += Math.min(0.32, conceptHits * 0.16 * specificity * 1.6);
-  }
+  const specificity = 1 / Math.max(1, Math.sqrt(params.chunkKeywords.length));
+  const conceptScore =
+    conceptHits > 0 ? Math.min(0.28, conceptHits * 0.15 * specificity * 1.55) : 0;
 
-  // 3. Vietnamese token match in title/summary
+  // 3. Vietnamese token BM25 match in title/summary
   const normDocVi = stripVietnameseAccents(params.searchableVi);
   let viHits = 0;
   for (const tok of params.viTokens) {
     if (tok.length >= 3 && normDocVi.includes(tok)) viHits++;
   }
-  score += Math.min(0.15, viHits * 0.04);
+  const viScore = Math.min(0.14, viHits * 0.045);
 
-  return Number(Math.min(0.96, score).toFixed(4));
+  return Number(Math.min(0.98, normalizedZhScore + conceptScore + viScore).toFixed(4));
 }

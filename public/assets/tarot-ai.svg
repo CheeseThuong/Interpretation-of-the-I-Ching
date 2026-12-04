@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <rect width="640" height="420" fill="#171A21"/>
+  <rect x="18" y="18" width="604" height="384" rx="14" stroke="#C5A059" stroke-opacity="0.45" stroke-width="1.2"/>
+  <circle cx="320" cy="210" r="136" stroke="#C5A059" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 4"/>
+  <circle cx="320" cy="210" r="108" stroke="#C5A059" stroke-opacity="0.5" stroke-width="1.2"/>
+
+  <!-- Three Fanned Tarot Cards with Neo-Oriental Gold Filigree -->
+  <g transform="translate(242, 118) rotate(-14)">
+    <rect width="92" height="152" rx="8" fill="#F9F6F0" stroke="#C5A059" stroke-width="2"/>
+    <rect x="8" y="8" width="76" height="136" rx="4" stroke="#1C1917" stroke-opacity="0.25"/>
+    <circle cx="46" cy="76" r="18" stroke="#C5A059" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(310, 102) rotate(14)">
+    <rect width="92" height="152" rx="8" fill="#F9F6F0" stroke="#C5A059" stroke-width="2"/>
+    <rect x="8" y="8" width="76" height="136" rx="4" stroke="#1C1917" stroke-opacity="0.25"/>
+    <path d="M46 54 A20 20 0 1 0 64 84 A15 15 0 1 1 46 54 Z" fill="#C5A059"/>
+  </g>
+  <g transform="translate(274, 104)">
+    <rect width="92" height="156" rx="8" fill="#1C1917" stroke="#E5C98B" stroke-width="2.2"/>
+    <rect x="7" y="7" width="78" height="142" rx="4" stroke="#C5A059" stroke-opacity="0.5"/>
+    <circle cx="46" cy="78" r="24" fill="#B91C1C" fill-opacity="0.85" stroke="#E5C98B" stroke-width="1.5"/>
+    <polygon points="46,58 51,73 66,78 51,83 46,98 41,83 26,78 41,73" fill="#F9F6F0"/>
+  </g>
+</svg>

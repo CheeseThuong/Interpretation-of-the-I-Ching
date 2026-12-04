@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import healthHandler from '../../../api/ai/health';
 import interpretHandler from '../../../api/ai/interpret';
+import { computeDivinationCalendar, gregorianToJdn } from '../../utils/lunarCalendar';
+import {
+  analyzeDungThanAndLucHao,
+  computeChuHyMovingLineRule,
+} from '../../utils/ichingDeterministic';
+import { evaluateChoiceDetailed } from '../../utils/decision';
 
 function createMockResponse() {
   const chunks: string[] = [];
@@ -37,8 +43,50 @@ function createMockResponse() {
   return { res, getBody: () => chunks.join(''), getStatus: () => statusCode, headers };
 }
 
-describe('AI Endpoints Resilience & Fallback', () => {
-  it('GET /api/ai/health returns graceful offline status & guideLine when Ollama is unreachable', async () => {
+describe('Astronomical Can Chi, Chu Hy Rules & MCDA Algorithms', () => {
+  it('computes exact Julian Day Can Chi and Tuần Không (2024-02-10 = Giáp Thìn, Dần-Mão không)', () => {
+    expect(gregorianToJdn(2024, 2, 10)).toBe(2460351);
+    const cal = computeDivinationCalendar(new Date(2024, 1, 10, 10, 0, 0));
+    expect(cal.dayCanChi).toBe('Giáp Thìn');
+    expect(cal.voidBranches).toEqual(['Dần', 'Mão']);
+  });
+
+  it('applies canonical Chu Hy 0..6 moving-line rules accurately', () => {
+    expect(computeChuHyMovingLineRule([], 1).focusTarget).toBe('primary_judgment');
+    expect(computeChuHyMovingLineRule([3], 2).primaryFocusLineNo).toBe(3);
+    expect(computeChuHyMovingLineRule([2, 5], 11).primaryFocusLineNo).toBe(5);
+    expect(computeChuHyMovingLineRule([1, 2, 3], 11).focusTarget).toBe('dual_judgment');
+    expect(computeChuHyMovingLineRule([1, 2, 4, 6], 11).primaryFocusLineNo).toBe(3); // static [3, 5] -> lower 3
+    expect(computeChuHyMovingLineRule([1, 2, 3, 4, 6], 11).primaryFocusLineNo).toBe(5); // single static 5
+    expect(computeChuHyMovingLineRule([1, 2, 3, 4, 5, 6], 1).ruleTitle).toContain('Dụng Cửu');
+  });
+
+  it('selects Phụ Mẫu + Thê Tài as Dụng Thần for vehicle/property purchase questions', () => {
+    const dt = analyzeDungThanAndLucHao({
+      question: 'Tôi có nên mua xe mới vào thời điểm này không?',
+      topic: 'Tài chính & Mua sắm tài sản',
+      voidBranches: ['Tuất', 'Hợi'],
+      monthElement: 'Thủy',
+    });
+    expect(dt.dungThan).toBe('Phụ Mẫu');
+    expect(dt.secondaryDungThan).toBe('Thê Tài');
+  });
+
+  it('computes 4-dimensional MCDA sub-metrics in evaluateChoiceDetailed', () => {
+    const res = evaluateChoiceDetailed(
+      'Chuẩn bị kỹ nền tảng và thử nghiệm từng bước nhỏ',
+      'Cơ hội dài hạn nhưng cần kiểm soát rủi ro',
+      'low',
+      'medium',
+    );
+    expect(res.metrics).toBeDefined();
+    expect(res.metrics?.safety).toBeGreaterThan(60);
+    expect(res.rationale?.length).toBeGreaterThan(10);
+  });
+});
+
+describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
+  it('GET /api/ai/health returns algorithmic-rag ready mode when local Ollama & Cloud are absent', async () => {
     const prevUrl = process.env.OLLAMA_BASE_URL;
     const prevGroq = process.env.GROQ_API_KEY;
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:19999';
@@ -50,8 +98,7 @@ describe('AI Endpoints Resilience & Fallback', () => {
 
       expect(mock.getStatus()).toBe(200);
       const parsed = JSON.parse(mock.getBody());
-      expect(parsed.online).toBe(false);
-      expect(parsed.guideLine).toContain('ollama serve');
+      expect(parsed.mode).toBe('algorithmic-rag');
       expect(parsed.ragIndex.ready).toBe(true);
       expect(parsed.ragIndex.chunkCount).toBeGreaterThan(100);
     } finally {
@@ -60,7 +107,7 @@ describe('AI Endpoints Resilience & Fallback', () => {
     }
   });
 
-  it('POST /api/ai/interpret streams citations first then graceful SSE error fallback when Ollama is offline', async () => {
+  it('POST /api/ai/interpret never fails: streams RAG citations + full 4-section Algorithmic Markdown when offline', async () => {
     const prevUrl = process.env.OLLAMA_BASE_URL;
     const prevGroq = process.env.GROQ_API_KEY;
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:19999';
@@ -69,11 +116,23 @@ describe('AI Endpoints Resilience & Fallback', () => {
       const req = {
         method: 'POST',
         body: {
-          question: 'Tôi có nên đổi việc trong tháng này không?',
-          topic: 'Sự nghiệp & Công danh',
-          primaryHexagram: { no: 1, name: 'Thuần Càn', chineseName: '乾為天' },
-          changedHexagram: { no: 44, name: 'Thiên Phong Cấu', chineseName: '天風姤' },
-          movingLines: [1],
+          question: 'Tôi có nên mua xe mới vào thời điểm này không?',
+          topic: 'Tài chính & Mua sắm tài sản',
+          enableThinking: true,
+          primaryHexagram: {
+            no: 2,
+            name: 'Thuần Khôn',
+            chineseName: '坤為地',
+            judgment: 'Khôn: Nguyên hanh lợi trinh.',
+            image: 'Thế đất thuận dày, quân tử hậu đức tải vật.',
+          },
+          changedHexagram: {
+            no: 15,
+            name: 'Địa Sơn Khiêm',
+            chineseName: '地山謙',
+            judgment: 'Khiêm: Hanh, quân tử hữu chung.',
+          },
+          movingLines: [3],
         },
       } as unknown as IncomingMessage & { body: unknown };
 
@@ -83,12 +142,13 @@ describe('AI Endpoints Resilience & Fallback', () => {
       expect(mock.headers['content-type']).toContain('text/event-stream');
       const rawSse = mock.getBody();
       expect(rawSse).toContain('"type":"citations"');
-      expect(rawSse).toContain('"type":"error"');
-      expect(rawSse).toContain('ollama serve');
+      expect(rawSse).toContain('"engine":"algorithmic-rag"');
+      expect(rawSse).toContain('### 1. Tổng Quan Quẻ Chủ & Quẻ Biến');
+      expect(rawSse).toContain('### 4. Góc Cổ Thư Chiêm Nghiệm');
+      expect(rawSse).toContain('"type":"done"');
     } finally {
       process.env.OLLAMA_BASE_URL = prevUrl;
       if (prevGroq !== undefined) process.env.GROQ_API_KEY = prevGroq;
     }
   });
 });
-

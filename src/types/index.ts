@@ -167,6 +167,13 @@ export type UrgencyLevel = 'low' | 'medium' | 'high';
 export interface ScoredChoice {
   choice: string;
   score: number;
+  metrics?: {
+    feasibility: number;
+    longTermValue: number;
+    safety: number;
+    reversibility: number;
+  };
+  rationale?: string;
 }
 
 // ============================================================

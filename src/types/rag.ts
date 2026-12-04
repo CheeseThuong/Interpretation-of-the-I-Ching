@@ -44,6 +44,7 @@ export interface OllamaModelInfo {
 
 export interface OllamaHealthResponse {
   online: boolean;
+  mode?: 'local-ollama' | 'browser-ollama' | 'cloud-ai' | 'algorithmic-rag';
   baseUrl: string;
   configuredChatModel: string;
   configuredEmbedModel: string;
@@ -70,6 +71,10 @@ export interface InterpretHexagramPayload {
   model?: string;
   enableThinking?: boolean;
   dayStem?: string;
+  dayCanChi?: string;
+  monthCanChi?: string;
+  monthElement?: 'Kim' | 'Mộc' | 'Thủy' | 'Hỏa' | 'Thổ';
+  voidBranches?: [string, string];
   castingTime?: string;
   primaryHexagram: {
     no: number;
@@ -118,7 +123,12 @@ export interface InterpretHexagramPayload {
 }
 
 export type InterpretStreamEvent =
-  | { type: 'meta'; model: string; numCtx: number }
+  | {
+      type: 'meta';
+      model: string;
+      numCtx: number;
+      engine?: 'local-ollama' | 'browser-ollama' | 'cloud-ai' | 'algorithmic-rag';
+    }
   | { type: 'citations'; citations: RagCitation[] }
   | { type: 'thinking'; delta: string }
   | { type: 'delta'; delta: string }

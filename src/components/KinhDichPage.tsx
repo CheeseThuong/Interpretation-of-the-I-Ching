@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Compass,
   RotateCcw,
+  Scale,
   Send,
   SlidersHorizontal,
   Sparkles,
@@ -16,11 +17,17 @@ import type {
   RagCitation,
 } from '../types/rag';
 import { computeManualHexagramState } from '../utils/hexagram';
+import { computeDivinationCalendar } from '../utils/lunarCalendar';
+import { computeFullAlgorithmicAnalysis } from '../utils/ichingDeterministic';
 import { getHexagramFull, HEXAGRAMS_FULL } from '../data/hexagramsFull';
 import { coinLineOptions } from '../data/shared';
 import { heavenlyStems } from '../data/canchi';
 import { synthesizeKinhDichReading } from '../lib/readings/synthesis';
 import { saveReadingToLocalMemory } from '../lib/memory/localReadingMemory';
+import {
+  probeBrowserDirectOllama,
+  streamFromBrowserDirectOllama,
+} from '../lib/ai/browserOllama';
 import CoinFlip from './ui/CoinFlip';
 import HexagramSvg from './ui/HexagramSvg';
 import OllamaStatusBar from './iching/OllamaStatusBar';
@@ -38,17 +45,17 @@ type EntryTab = 'auto' | 'manual' | 'compendium';
 
 const TOPICS = [
   'Sự nghiệp & Công danh',
-  'Tài chính & Đầu tư',
+  'Tài chính & Mua sắm tài sản',
   'Tình duyên & Gia đạo',
-  'Học vấn & Thi cử',
+  'Học vấn & Hợp đồng',
   'Nhân sự & Hợp tác',
   'Quyết định cá nhân',
-  'Tu dưỡng & Nội tâm',
+  'Tu dưỡng & Bình an nội tâm',
 ];
 
 const QUICK_QUESTIONS = [
   'Tôi có nên chuyển sang công việc mới trong giai đoạn này không?',
-  'Dự án hợp tác hiện tại cần lưu ý rủi ro gì để đi đường dài?',
+  'Tôi có nên mua xe / tài sản lớn vào thời điểm hiện tại không?',
   'Mối quan hệ này nên chủ động tiến thêm hay giữ khoảng lặng quan sát?',
 ];
 
@@ -61,15 +68,17 @@ interface KinhDichPageProps {
 }
 
 const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }) => {
+  const initialCalendar = useMemo(() => computeDivinationCalendar(new Date()), []);
+
   const [entryTab, setEntryTab] = useState<EntryTab>(
     defaultMode === 'manual' ? 'manual' : defaultMode === 'ai-reading' ? 'compendium' : 'auto',
   );
 
-  // Form state
+  // Form state (auto-initialized from real astronomical Can Chi date!)
   const [topic, setTopic] = useState(TOPICS[0]);
   const [question, setQuestion] = useState('');
   const [notes, setNotes] = useState('');
-  const [dayStem, setDayStem] = useState('Giáp');
+  const [dayStem, setDayStem] = useState(initialCalendar.dayStem);
   const [selectedCompendiumNo, setSelectedCompendiumNo] = useState<number>(11);
 
   // Coin casting state
@@ -84,78 +93,133 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
   const [metadata, setMetadata] = useState<CastingMetadata | null>(null);
   const [hexagramState, setHexagramState] = useState<ManualHexagramState | null>(null);
 
-  // Ollama Health & Model Selection
+  // Ollama / Cloud / Algorithmic Health & Model Selection
   const [health, setHealth] = useState<OllamaHealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
   const [selectedModel, setSelectedModel] = useState('qwen3:8b');
+  const [browserOllamaUrl, setBrowserOllamaUrl] = useState<string | null>(null);
 
   // Streaming Interpretation State
   const [enableThinking, setEnableThinking] = useState(false);
-  const [streamStatus, setStreamStatus] = useState<'idle' | 'streaming' | 'done' | 'error'>('idle');
+  const [activeEngineLabel, setActiveEngineLabel] = useState<string>('');
+  const [streamStatus, setStreamStatus] = useState<'idle' | 'streaming' | 'done'>('idle');
   const [thinkingText, setThinkingText] = useState('');
   const [isThinkingActive, setIsThinkingActive] = useState(false);
   const [markdownAnswer, setMarkdownAnswer] = useState('');
   const [citations, setCitations] = useState<RagCitation[]>([]);
-  const [streamError, setStreamError] = useState<{ message: string; guideLine?: string } | null>(
-    null,
-  );
   const [streamDurationMs, setStreamDurationMs] = useState<number | undefined>(undefined);
 
   const abortRef = useRef<AbortController | null>(null);
 
-  const fetchHealthSnapshot = useCallback(async (): Promise<OllamaHealthResponse> => {
-    try {
-      const resp = await fetch('/api/ai/health');
-      if (!resp.ok) throw new Error('Health API error');
-      return (await resp.json()) as OllamaHealthResponse;
-    } catch {
+  const resolveSystemHealth = useCallback(
+    async (customUrl?: string): Promise<{
+      snapshot: OllamaHealthResponse;
+      directUrl: string | null;
+    }> => {
+      // 1. Check backend /api/ai/health first (gets RAG index status + server Ollama or Cloud AI)
+      let backendData: OllamaHealthResponse | null = null;
+      try {
+        const resp = await fetch('/api/ai/health');
+        if (resp.ok) {
+          backendData = (await resp.json()) as OllamaHealthResponse;
+        }
+      } catch {
+        // ignore network error
+      }
+
+      // If backend already has direct local-ollama access (e.g. npm run dev), use it!
+      if (backendData?.online && backendData.mode === 'local-ollama') {
+        return { snapshot: backendData, directUrl: null };
+      }
+
+      // 2. Otherwise (e.g. deployed on Vercel), probe Browser-Direct Ollama (`127.0.0.1:11434` or custom tunnel)
+      const direct = await probeBrowserDirectOllama(customUrl);
+      if (direct?.reachable && direct.chatModels.length > 0) {
+        const mergedModels = Array.from(
+          new Set([...direct.chatModels, ...(backendData?.chatModels ?? [])]),
+        );
+        return {
+          directUrl: direct.baseUrl,
+          snapshot: {
+            online: true,
+            mode: 'browser-ollama',
+            baseUrl: direct.baseUrl,
+            configuredChatModel: direct.chatModels[0],
+            configuredEmbedModel: backendData?.configuredEmbedModel ?? 'qwen3-embedding:0.6b',
+            numCtx: 8192,
+            models: mergedModels.map((name) => ({ name, size: 0 })),
+            chatModels: mergedModels,
+            embedModels: [],
+            hasConfiguredChatModel: true,
+            hasConfiguredEmbedModel: false,
+            ragIndex: backendData?.ragIndex ?? { ready: true, chunkCount: 1102, hasVectors: false },
+          },
+        };
+      }
+
+      if (backendData) {
+        return { snapshot: backendData, directUrl: null };
+      }
+
       return {
-        online: false,
-        baseUrl: 'http://localhost:11434',
-        configuredChatModel: 'qwen3:8b',
-        configuredEmbedModel: 'qwen3-embedding:0.6b',
-        numCtx: 8192,
-        models: [],
-        chatModels: [],
-        embedModels: [],
-        hasConfiguredChatModel: false,
-        hasConfiguredEmbedModel: false,
-        ragIndex: { ready: false, chunkCount: 0, hasVectors: false },
-        guideLine: 'Chạy lệnh trong terminal để bật AI cục bộ: ollama serve && ollama pull qwen3:8b',
+        directUrl: null,
+        snapshot: {
+          online: false,
+          mode: 'algorithmic-rag',
+          baseUrl: 'http://127.0.0.1:11434',
+          configuredChatModel: 'algorithmic-rag',
+          configuredEmbedModel: 'qwen3-embedding:0.6b',
+          numCtx: 8192,
+          models: [],
+          chatModels: [],
+          embedModels: [],
+          hasConfiguredChatModel: false,
+          hasConfiguredEmbedModel: false,
+          ragIndex: { ready: false, chunkCount: 0, hasVectors: false },
+        },
       };
-    }
-  }, []);
+    },
+    [],
+  );
 
-  const applyHealthSnapshot = useCallback((data: OllamaHealthResponse) => {
-    setHealth(data);
-    if (data.configuredChatModel) {
-      setSelectedModel((prev) =>
-        data.chatModels.length > 0 && !data.chatModels.includes(prev)
-          ? data.configuredChatModel
-          : prev || data.configuredChatModel,
-      );
-    }
-    setHealthLoading(false);
-  }, []);
+  const applyResolvedHealth = useCallback(
+    (res: { snapshot: OllamaHealthResponse; directUrl: string | null }) => {
+      setBrowserOllamaUrl(res.directUrl);
+      setHealth(res.snapshot);
+      if (res.snapshot.chatModels.length > 0) {
+        setSelectedModel((prev) =>
+          res.snapshot.chatModels.includes(prev) ? prev : res.snapshot.configuredChatModel,
+        );
+      } else {
+        setSelectedModel('algorithmic-rag');
+      }
+      setHealthLoading(false);
+    },
+    [],
+  );
 
-  const checkOllamaHealth = useCallback(async () => {
-    setHealthLoading(true);
-    const data = await fetchHealthSnapshot();
-    applyHealthSnapshot(data);
-  }, [fetchHealthSnapshot, applyHealthSnapshot]);
+  const checkOllamaHealth = useCallback(
+    async (customUrl?: string) => {
+      setHealthLoading(true);
+      const result = await resolveSystemHealth(customUrl);
+      applyResolvedHealth(result);
+    },
+    [resolveSystemHealth, applyResolvedHealth],
+  );
 
   useEffect(() => {
     let active = true;
-    void fetchHealthSnapshot().then((data) => {
-      if (active) applyHealthSnapshot(data);
+    void resolveSystemHealth().then((result) => {
+      if (active) applyResolvedHealth(result);
     });
     return () => {
       active = false;
     };
-  }, [fetchHealthSnapshot, applyHealthSnapshot]);
+  }, [resolveSystemHealth, applyResolvedHealth]);
 
   const buildCurrentMetadata = (qText: string): CastingMetadata => {
     const now = new Date();
+    const cal = computeDivinationCalendar(now);
     return {
       question: qText.trim() || 'Xin quẻ soi sáng phương hướng ứng xử hiện tại',
       topic,
@@ -163,7 +227,12 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
       gregorianDate: now.toLocaleDateString('vi-VN'),
       localTime: now.toLocaleTimeString('vi-VN'),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      manualOverride: false,
+      manualOverride: dayStem !== cal.dayStem,
+      dayCanChi: cal.dayCanChi,
+      hourCanChi: cal.hourCanChi,
+      monthBranch: cal.monthCanChi,
+      solarTerm: cal.solarTermHint,
+      voidBranch: cal.voidBranches.join(' - '),
     };
   };
 
@@ -174,8 +243,8 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     setIsThinkingActive(false);
     setMarkdownAnswer('');
     setCitations([]);
-    setStreamError(null);
     setStreamDurationMs(undefined);
+    setActiveEngineLabel('');
   };
 
   const finalizeHexagramWithCoins = useCallback(
@@ -202,7 +271,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     const f1 = tossFace();
     const f2 = tossFace();
     const f3 = tossFace();
-    const sum = f1 + f2 + f3; // 6, 7, 8, 9
+    const sum = f1 + f2 + f3;
     setCurrentFaces([f1, f2, f3]);
 
     setTimeout(() => {
@@ -214,10 +283,9 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
         }
         return next;
       });
-    }, 1150);
+    }, 1100);
   };
 
-  // Instant 6-line toss
   const tossAllSixImmediately = () => {
     if (isFlipping) return;
     const tossFace = () => (Math.random() < 0.5 ? 2 : 3);
@@ -226,12 +294,10 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     finalizeHexagramWithCoins(coins);
   };
 
-  // Manual submission
   const handleManualSubmit = () => {
     finalizeHexagramWithCoins(manualCoins);
   };
 
-  // Select directly from 64 Compendium (static hexagram lookup)
   const handleSelectCompendiumHexagram = (no: number) => {
     setSelectedCompendiumNo(no);
     const hex = getHexagramFull(no);
@@ -246,6 +312,91 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
 
   const primaryFull = hexagramState ? getHexagramFull(hexagramState.primaryInfo.no) : undefined;
   const changedFull = hexagramState ? getHexagramFull(hexagramState.changedInfo.no) : undefined;
+
+  const buildPayload = useCallback(
+    (effectiveQuestion: string, updatedMeta: CastingMetadata): InterpretHexagramPayload | null => {
+      if (!hexagramState) return null;
+      const movingTexts = (primaryFull?.lines ?? [])
+        .filter((l) => hexagramState.movingLines.includes(l.lineNo))
+        .map((l) => ({
+          lineNo: l.lineNo,
+          originalText: l.originalText,
+          translationVi: l.translationVi,
+          modernAdvice: l.modernAdvice,
+        }));
+
+      return {
+        question: effectiveQuestion,
+        topic,
+        notes: notes.trim() || undefined,
+        model: selectedModel,
+        enableThinking,
+        dayStem,
+        dayCanChi: initialCalendar.dayCanChi,
+        monthCanChi: initialCalendar.monthCanChi,
+        monthElement: initialCalendar.monthElement,
+        voidBranches: initialCalendar.voidBranches,
+        castingTime: `${updatedMeta.localTime} ${updatedMeta.gregorianDate}`,
+        primaryHexagram: {
+          no: hexagramState.primaryInfo.no,
+          name: hexagramState.primaryInfo.name,
+          chineseName: primaryFull?.chineseName,
+          symbol: primaryFull?.symbol,
+          palace: hexagramState.primaryInfo.palace,
+          palaceStage: hexagramState.primaryInfo.palaceStage,
+          palaceElement: String(hexagramState.primaryInfo.palaceElement ?? ''),
+          judgmentZh: primaryFull?.judgmentZh,
+          judgment: primaryFull?.judgment,
+          imageZh: primaryFull?.imageZh,
+          image: primaryFull?.image,
+        },
+        changedHexagram: {
+          no: hexagramState.changedInfo.no,
+          name: hexagramState.changedInfo.name,
+          chineseName: changedFull?.chineseName,
+          symbol: changedFull?.symbol,
+          judgmentZh: changedFull?.judgmentZh,
+          judgment: changedFull?.judgment,
+          imageZh: changedFull?.imageZh,
+          image: changedFull?.image,
+        },
+        nuclearHexagram: {
+          no: hexagramState.nuclearInfo.no,
+          name: hexagramState.nuclearInfo.name,
+          chineseName: getHexagramFull(hexagramState.nuclearInfo.no)?.chineseName,
+        },
+        movingLines: hexagramState.movingLines,
+        movingLineTexts: movingTexts,
+        lineDetails: hexagramState.primaryDetails,
+      };
+    },
+    [
+      hexagramState,
+      primaryFull,
+      changedFull,
+      topic,
+      notes,
+      selectedModel,
+      enableThinking,
+      dayStem,
+      initialCalendar,
+    ],
+  );
+
+  // Live Algorithmic Insight (Chu Hy 0..6 rule + Dụng Thần + Thế-Ứng + Không Vong)
+  const algoPreview = useMemo(() => {
+    if (!hexagramState) return null;
+    const effectiveQ = question.trim() || metadata?.question || QUICK_QUESTIONS[0];
+    const dummyMeta = metadata ?? buildCurrentMetadata(effectiveQ);
+    const p = buildPayload(effectiveQ, dummyMeta);
+    if (!p) return null;
+    return computeFullAlgorithmicAnalysis({
+      payload: p,
+      monthElement: initialCalendar.monthElement,
+      voidBranches: initialCalendar.voidBranches,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hexagramState, question, metadata, buildPayload, initialCalendar]);
 
   const localSynthesis = useMemo(() => {
     if (!hexagramState || !metadata) return null;
@@ -264,12 +415,15 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     });
   }, [hexagramState, metadata, primaryFull, changedFull]);
 
-  // Trigger Streaming Interpretation via POST /api/ai/interpret
+  // Trigger Streaming Interpretation (Browser-Direct Ollama OR Backend Multi-Tier SSE)
   const handleStartStreamingInterpret = async () => {
     if (!hexagramState) return;
     const effectiveQuestion = question.trim() || metadata?.question || QUICK_QUESTIONS[0];
     const updatedMeta = buildCurrentMetadata(effectiveQuestion);
     setMetadata(updatedMeta);
+
+    const payload = buildPayload(effectiveQuestion, updatedMeta);
+    if (!payload) return;
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -280,122 +434,123 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     setIsThinkingActive(false);
     setMarkdownAnswer('');
     setCitations([]);
-    setStreamError(null);
     setStreamDurationMs(undefined);
-
-    const movingTexts = (primaryFull?.lines ?? [])
-      .filter((l) => hexagramState.movingLines.includes(l.lineNo))
-      .map((l) => ({
-        lineNo: l.lineNo,
-        originalText: l.originalText,
-        translationVi: l.translationVi,
-        modernAdvice: l.modernAdvice,
-      }));
-
-    const payload: InterpretHexagramPayload = {
-      question: effectiveQuestion,
-      topic,
-      notes: notes.trim() || undefined,
-      model: selectedModel,
-      enableThinking,
-      dayStem,
-      castingTime: `${updatedMeta.localTime} ${updatedMeta.gregorianDate}`,
-      primaryHexagram: {
-        no: hexagramState.primaryInfo.no,
-        name: hexagramState.primaryInfo.name,
-        chineseName: primaryFull?.chineseName,
-        symbol: primaryFull?.symbol,
-        palace: hexagramState.primaryInfo.palace,
-        palaceStage: hexagramState.primaryInfo.palaceStage,
-        palaceElement: String(hexagramState.primaryInfo.palaceElement ?? ''),
-        judgmentZh: primaryFull?.judgmentZh,
-        judgment: primaryFull?.judgment,
-        imageZh: primaryFull?.imageZh,
-        image: primaryFull?.image,
-      },
-      changedHexagram: {
-        no: hexagramState.changedInfo.no,
-        name: hexagramState.changedInfo.name,
-        chineseName: changedFull?.chineseName,
-        symbol: changedFull?.symbol,
-        judgmentZh: changedFull?.judgmentZh,
-        judgment: changedFull?.judgment,
-        imageZh: changedFull?.imageZh,
-        image: changedFull?.image,
-      },
-      nuclearHexagram: {
-        no: hexagramState.nuclearInfo.no,
-        name: hexagramState.nuclearInfo.name,
-        chineseName: getHexagramFull(hexagramState.nuclearInfo.no)?.chineseName,
-      },
-      movingLines: hexagramState.movingLines,
-      movingLineTexts: movingTexts,
-      lineDetails: hexagramState.primaryDetails,
-    };
+    setActiveEngineLabel('');
 
     let accumulatedAnswer = '';
 
     try {
-      const resp = await fetch('/api/ai/interpret', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+      // Path A: Browser-Direct Ollama (e.g. user is on Vercel and has local Ollama running!)
+      const isCloudOnlySlug =
+        selectedModel.startsWith('qwen/qwen3-') ||
+        selectedModel.startsWith('llama-3.3-') ||
+        selectedModel.startsWith('openai/');
 
-      if (!resp.ok || !resp.body) {
-        const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.error || `HTTP ${resp.status}`);
-      }
+      if (browserOllamaUrl && !isCloudOnlySlug && selectedModel !== 'algorithmic-rag') {
+        try {
+          const citResp = await fetch('/api/ai/interpret', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, citationsOnly: true }),
+            signal: controller.signal,
+          });
+          const citJson = citResp.ok
+            ? ((await citResp.json()) as { citations?: RagCitation[] })
+            : { citations: [] };
+          const fetchedCitations = citJson.citations ?? [];
+          setCitations(fetchedCitations);
+          setActiveEngineLabel(`Ollama Cục Bộ (${selectedModel})`);
 
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let sseBuffer = '';
+          const res = await streamFromBrowserDirectOllama({
+            baseUrl: browserOllamaUrl,
+            model: selectedModel,
+            payload,
+            citations: fetchedCitations,
+            signal: controller.signal,
+            onThinking: (d) => {
+              setIsThinkingActive(true);
+              setThinkingText((prev) => prev + d);
+            },
+            onDelta: (d) => {
+              setIsThinkingActive(false);
+              accumulatedAnswer += d;
+              setMarkdownAnswer(accumulatedAnswer);
+            },
+          });
 
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        sseBuffer += decoder.decode(value, { stream: true });
-
-        const frames = sseBuffer.split('\n\n');
-        sseBuffer = frames.pop() ?? '';
-
-        for (const frame of frames) {
-          const dataLine = frame
-            .split('\n')
-            .find((l) => l.startsWith('data: '));
-          if (!dataLine) continue;
-
-          let evt: InterpretStreamEvent;
-          try {
-            evt = JSON.parse(dataLine.slice(6)) as InterpretStreamEvent;
-          } catch {
-            continue;
-          }
-
-          if (evt.type === 'citations') {
-            setCitations(evt.citations);
-          } else if (evt.type === 'thinking') {
-            setIsThinkingActive(true);
-            setThinkingText((prev) => prev + evt.delta);
-          } else if (evt.type === 'delta') {
-            setIsThinkingActive(false);
-            accumulatedAnswer += evt.delta;
-            setMarkdownAnswer(accumulatedAnswer);
-          } else if (evt.type === 'error') {
-            setIsThinkingActive(false);
-            setStreamError({ message: evt.message, guideLine: evt.guideLine });
-            setStreamStatus('error');
-            return;
-          } else if (evt.type === 'done') {
-            setIsThinkingActive(false);
-            setStreamDurationMs(evt.durationMs);
-            setStreamStatus('done');
-          }
+          setIsThinkingActive(false);
+          setStreamDurationMs(res.durationMs);
+          setStreamStatus('done');
+        } catch (directErr) {
+          if (controller.signal.aborted) throw directErr;
+          // Fall through seamlessly to Server Multi-Tier SSE below!
+          accumulatedAnswer = '';
+          setMarkdownAnswer('');
         }
       }
 
-      setStreamStatus((prev) => (prev === 'error' ? 'error' : 'done'));
+      // Path B: Server Multi-Tier SSE (Local Ollama -> Cloud Qwen3/Groq -> Algorithmic RAG)
+      if (!accumulatedAnswer) {
+        const resp = await fetch('/api/ai/interpret', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+
+        if (!resp.ok || !resp.body) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let sseBuffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          sseBuffer += decoder.decode(value, { stream: true });
+
+          const frames = sseBuffer.split('\n\n');
+          sseBuffer = frames.pop() ?? '';
+
+          for (const frame of frames) {
+            const dataLine = frame.split('\n').find((l) => l.startsWith('data: '));
+            if (!dataLine) continue;
+
+            let evt: InterpretStreamEvent;
+            try {
+              evt = JSON.parse(dataLine.slice(6)) as InterpretStreamEvent;
+            } catch {
+              continue;
+            }
+
+            if (evt.type === 'meta') {
+              const label =
+                evt.engine === 'local-ollama'
+                  ? `Ollama Cục Bộ (${evt.model})`
+                  : evt.engine === 'cloud-ai'
+                    ? `Cloud AI (${evt.model})`
+                    : `Thuật Toán Chu Dịch & RAG Cổ Thư`;
+              setActiveEngineLabel(label);
+            } else if (evt.type === 'citations') {
+              setCitations(evt.citations);
+            } else if (evt.type === 'thinking') {
+              setIsThinkingActive(true);
+              setThinkingText((prev) => prev + evt.delta);
+            } else if (evt.type === 'delta') {
+              setIsThinkingActive(false);
+              accumulatedAnswer += evt.delta;
+              setMarkdownAnswer(accumulatedAnswer);
+            } else if (evt.type === 'done') {
+              setIsThinkingActive(false);
+              setStreamDurationMs(evt.durationMs);
+              setStreamStatus('done');
+            }
+          }
+        }
+        setStreamStatus('done');
+      }
 
       if (accumulatedAnswer.trim()) {
         saveReadingToLocalMemory({
@@ -447,21 +602,9 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
           },
         });
       }
-    } catch (err) {
-      if (controller.signal.aborted) {
-        setIsThinkingActive(false);
-        setStreamStatus(accumulatedAnswer ? 'done' : 'idle');
-        return;
-      }
+    } catch {
       setIsThinkingActive(false);
-      setStreamError({
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Không thể kết nối luồng AI. Phần kinh văn bên trái vẫn hiển thị đầy đủ.',
-        guideLine: `Bật Ollama local: ollama serve && ollama pull ${selectedModel}`,
-      });
-      setStreamStatus('error');
+      setStreamStatus(accumulatedAnswer ? 'done' : 'idle');
     }
   };
 
@@ -477,7 +620,6 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     setActiveCoins(undefined);
   };
 
-  // Partial preview lines while tossing coins
   const partialAutoLines: LineType[] = Array.from({ length: 6 }, (_, i) => {
     const val = autoCoins[i];
     if (!val) return 'yin';
@@ -489,20 +631,23 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
 
   return (
     <div className="kd-zen-shell fade-in">
-      <div className="kd-zen-inner mx-auto w-[min(var(--container),calc(100%-32px))] py-8 md:py-11">
-        {/* Workspace Header + Compact Ollama Status Bar */}
+      <div className="kd-zen-inner mx-auto w-[min(var(--container),calc(100%-32px))] py-8 md:py-10">
+        {/* Workspace Header + Compact AI Status Bar */}
         <div className="mb-7 flex flex-col justify-between gap-4 border-b border-border pb-6 lg:flex-row lg:items-end">
           <div>
-            <div className="mb-1.5 inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] text-gold-soft uppercase">
+            <div className="mb-1.5 inline-flex flex-wrap items-center gap-2 text-xs font-bold tracking-[0.16em] text-gold-soft uppercase">
               <span className="seal-stamp size-5 text-[0.65rem]">卜</span>
-              <span>Không Gian Vấn Đạo · Lục Hào Chu Dịch</span>
+              <span>
+                Tứ Trụ Hôm Nay: Năm {initialCalendar.yearCanChi} · Tháng {initialCalendar.monthCanChi} · Ngày{' '}
+                {initialCalendar.dayCanChi} (Tuần Không: {initialCalendar.voidBranches.join('-')})
+              </span>
             </div>
             <h1 className="m-0 font-heading text-2xl font-bold text-foreground md:text-3xl">
               Lập Quẻ Kinh Dịch & Đối Chiếu Cổ Thư
             </h1>
           </div>
 
-          <div className="w-full lg:max-w-[500px]">
+          <div className="w-full lg:max-w-[520px]">
             <OllamaStatusBar
               health={health}
               loading={healthLoading}
@@ -517,85 +662,109 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
             STAGE 1: RITUAL CASTING / HEXAGRAM INPUT (Before Result)
         ============================================================ */}
         {!hexagramState && (
-          <div className="mx-auto max-w-[980px] space-y-6">
-            {/* Step 1: Question & Context Card */}
-            <div className="oriental-card p-6">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="m-0 font-heading text-lg font-bold text-foreground">
-                  1. Định Tâm & Khởi Ý Niệm Câu Hỏi
-                </h2>
-                <span className="text-xs text-muted-foreground">
-                  Nhất sự nhất chiếm — Mỗi quẻ soi rõ một việc trọng tâm
-                </span>
-              </div>
+          <div className="mx-auto max-w-[1040px] space-y-6">
+            {/* Step 1: Question & Context Card + Ritual Illustration */}
+            <div className="oriental-card overflow-hidden">
+              <div className="grid grid-cols-1 lg:grid-cols-[1.28fr_0.72fr]">
+                <div className="p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="m-0 font-heading text-lg font-bold text-foreground">
+                      1. Định Tâm & Khởi Ý Niệm Câu Hỏi
+                    </h2>
+                    <span className="text-xs text-muted-foreground">
+                      Nhất sự nhất chiếm — Mỗi quẻ soi rõ một việc
+                    </span>
+                  </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="kd-topic">Lĩnh vực cần soi chiếu</label>
-                  <select
-                    id="kd-topic"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
-                  >
-                    {TOPICS.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="kd-topic">Lĩnh vực cần soi chiếu (xác định Dụng Thần)</label>
+                      <select
+                        id="kd-topic"
+                        value={topic}
+                        onChange={(e) => setTopic(e.target.value)}
+                        className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                      >
+                        {TOPICS.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="kd-stem">
+                        Thiên can ngày gieo (tự động: {initialCalendar.dayCanChi})
+                      </label>
+                      <select
+                        id="kd-stem"
+                        value={dayStem}
+                        onChange={(e) => setDayStem(e.target.value)}
+                        className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                      >
+                        {heavenlyStems.map((s) => (
+                          <option key={s.name} value={s.name}>
+                            Can ngày {s.name} ({s.element} · {s.polarity})
+                            {s.name === initialCalendar.dayStem ? ' — Hôm nay' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <label htmlFor="kd-question">Câu hỏi của bạn</label>
+                    <Textarea
+                      id="kd-question"
+                      rows={2}
+                      placeholder="Ví dụ: Tôi có nên mua xe mới vào thời điểm này không?"
+                      value={question}
+                      onChange={(e) => setQuestion(e.target.value)}
+                      className="rounded-xl bg-background text-sm"
+                    />
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {QUICK_QUESTIONS.map((sampleQ) => (
+                        <button
+                          key={sampleQ}
+                          type="button"
+                          onClick={() => setQuestion(sampleQ)}
+                          className="rounded-lg border border-border bg-card-soft/70 px-2.5 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-gold hover:text-foreground"
+                        >
+                          + {sampleQ}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <label htmlFor="kd-notes">Bối cảnh bổ sung (tùy chọn)</label>
+                    <Input
+                      id="kd-notes"
+                      placeholder="Ngân sách hiện có, thời hạn cần quyết hoặc điều bạn đang phân vân..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className="h-10 rounded-xl bg-background text-sm"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label htmlFor="kd-stem">Thiên can ngày gieo (tính Lục Thú)</label>
-                  <select
-                    id="kd-stem"
-                    value={dayStem}
-                    onChange={(e) => setDayStem(e.target.value)}
-                    className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
-                  >
-                    {heavenlyStems.map((s) => (
-                      <option key={s.name} value={s.name}>
-                        Can ngày {s.name} ({s.element} · {s.polarity})
-                      </option>
-                    ))}
-                  </select>
+                {/* Ritual Desk Illustration Side Panel */}
+                <div className="relative hidden border-l border-border bg-card-soft/50 lg:flex lg:flex-col lg:justify-between">
+                  <img
+                    src="/assets/illustrations/casting-coins-ritual.jpg"
+                    alt="Ba đồng xu cổ, bó cỏ thi và kinh thư trên bàn gỗ"
+                    className="h-full w-full object-cover object-center dark:brightness-90"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 text-xs leading-relaxed text-[#F9F6F0]">
+                    <p className="m-0 font-cjk text-sm font-semibold text-[#E5C98B]">
+                      至誠之道，可以前知 · Chí thành như thần
+                    </p>
+                    <p className="mt-0.5 mb-0 opacity-90">
+                      Tĩnh tâm định ý trước khi gieo ba đồng xu để khí cảm ứng thông suốt sáu hào.
+                    </p>
+                  </div>
                 </div>
-              </div>
-
-              <div className="mt-4">
-                <label htmlFor="kd-question">Câu hỏi của bạn</label>
-                <Textarea
-                  id="kd-question"
-                  rows={2}
-                  placeholder="Ví dụ: Tôi có nên chuyển sang vị trí mới trong quý này không?"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  className="rounded-xl bg-background text-sm"
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {QUICK_QUESTIONS.map((sampleQ) => (
-                    <button
-                      key={sampleQ}
-                      type="button"
-                      onClick={() => setQuestion(sampleQ)}
-                      className="rounded-lg border border-border bg-card-soft/70 px-2.5 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-gold hover:text-foreground"
-                    >
-                      + {sampleQ}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <label htmlFor="kd-notes">Bối cảnh bổ sung (tùy chọn)</label>
-                <Input
-                  id="kd-notes"
-                  placeholder="Hoàn cảnh thực tế, thời hạn hoặc điều bạn đang phân vân nhất..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="h-10 rounded-xl bg-background text-sm"
-                />
               </div>
             </div>
 
@@ -775,7 +944,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                     </Button>
                   </div>
 
-                  {/* Live SVG Preview of Manual Selection */}
+                  {/* Live SVG Preview */}
                   <div className="rounded-xl border border-border bg-card-soft/50 p-5 text-center">
                     <p className="m-0 text-xs font-bold tracking-wider text-gold-soft uppercase">
                       Xem Trước Sơ Đồ Quẻ
@@ -804,7 +973,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                             />
                           </div>
                           {preview.movingLines.length > 0 && (
-                            <p className="m-0 text-xs text-cinnabar-text font-medium">
+                            <p className="m-0 text-xs font-medium text-cinnabar-text">
                               Biến sang: {preview.changedInfo.name}
                             </p>
                           )}
@@ -815,12 +984,12 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                 </div>
               )}
 
-              {/* TAB C: 64 Hexagrams Quick Compendium Selector */}
+              {/* TAB C: 64 Hexagrams Compendium */}
               {entryTab === 'compendium' && (
                 <div>
                   <p className="mt-0 mb-3 text-xs text-muted-foreground">
                     Chọn bất kỳ quẻ nào trong 64 quẻ Chu Dịch để đọc nguyên văn Thoán từ, Đại Tượng
-                    truyện, 6 Hào từ và vấn đạo cùng Qwen AI:
+                    truyện, 6 Hào từ và vấn đạo:
                   </p>
                   <div className="grid max-h-[340px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
                     {HEXAGRAMS_FULL.map((h) => (
@@ -860,14 +1029,17 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
         ============================================================ */}
         {hexagramState && (
           <div className="space-y-6">
-            {/* Action Bar */}
+            {/* Action & Calendar Metadata Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="rounded-md bg-card-soft px-2.5 py-1 font-semibold text-foreground">
                   {metadata?.topic}
                 </span>
                 <span>· Lập lúc {metadata?.localTime} ({metadata?.gregorianDate})</span>
-                <span>· Can ngày {dayStem}</span>
+                <span>· Ngày {initialCalendar.dayCanChi}</span>
+                <span className="rounded border border-border px-2 py-0.5 text-[0.7rem]">
+                  Tuần Không: {initialCalendar.voidBranches.join(' - ')}
+                </span>
               </div>
               <Button
                 variant="outline"
@@ -892,25 +1064,54 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                 />
               </div>
 
-              {/* RIGHT COLUMN (7/12): Question Box + Qwen Streaming Interpretation + RAG Citations */}
+              {/* RIGHT COLUMN (7/12): Algorithmic Lục Hào Card + AI Streaming + RAG Citations */}
               <div className="space-y-5 lg:col-span-7">
+                {/* Algorithmic Chu Hy & Dụng Thần Insight Box */}
+                {algoPreview && (
+                  <div className="oriental-card p-5">
+                    <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <Scale className="size-4 text-gold-soft" />
+                        <h3 className="m-0 font-heading text-sm font-bold text-foreground">
+                          Định Trục Thuật Toán: Chu Dịch Bản Nghĩa & Dụng Thần Lục Hào
+                        </h3>
+                      </div>
+                      <span className="rounded-md border border-border-gold bg-card-soft px-2 py-0.5 text-[0.68rem] font-semibold text-gold-soft">
+                        Dụng Thần: {algoPreview.dungThan.dungThan}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 text-xs leading-relaxed text-muted-foreground">
+                      <p className="m-0">
+                        <strong className="text-foreground">{algoPreview.chuHy.ruleTitle}: </strong>
+                        {algoPreview.chuHy.ruleExplanation}
+                      </p>
+                      <p className="m-0">
+                        <strong className="text-foreground">Trục Thế – Ứng & Lệnh Tháng ({initialCalendar.monthElement}): </strong>
+                        {algoPreview.dungThan.theLineSummary} {algoPreview.dungThan.theUngRelation}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* AI & RAG Streaming Card */}
                 <div className="oriental-card-gold p-5 md:p-6">
                   <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3.5">
                     <div className="flex items-center gap-2.5">
                       <span className="seal-stamp size-8 text-sm">論</span>
                       <div>
                         <h2 className="m-0 font-heading text-lg font-bold text-foreground">
-                          Không Gian Luận Giải AI & Cổ Thư
+                          Không Gian Luận Giải Chuyên Sâu & Cổ Thư
                         </h2>
                         <p className="m-0 text-xs text-muted-foreground">
-                          Mô hình cục bộ <strong className="text-foreground">{selectedModel}</strong>{' '}
-                          kết hợp truy xuất RAG song ngữ Trung–Việt
+                          Kết hợp định trục Dụng Thần Lục Hào, mô hình{' '}
+                          <strong className="text-foreground">{selectedModel}</strong> và kho trích dẫn RAG song ngữ
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Question Editor for immediate or follow-up inquiry */}
+                  {/* Question Editor */}
                   <div className="rounded-xl border border-border bg-card-soft/45 p-3.5">
                     <label
                       htmlFor="interpret-question-box"
@@ -974,12 +1175,11 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                   {streamStatus === 'idle' && (
                     <div className="mt-5 rounded-xl border border-dashed border-border-gold/60 bg-background/50 p-6 text-center">
                       <p className="m-0 font-heading text-base font-semibold text-foreground">
-                        Sẵn sàng đối chiếu Kinh Văn & Luận Giải
+                        Sẵn sàng đối chiếu Kinh Văn & Luận Giải 4 Phần
                       </p>
-                      <p className="mx-auto mt-1.5 mb-0 max-w-[460px] text-xs leading-relaxed text-muted-foreground">
-                        Nhấn <strong>“Khởi Sự Luận Giải AI”</strong> để truy xuất các điển tịch tương
-                        ứng từ Tứ Thư, Kinh Thi, Sở Từ và khởi chạy phân tích 4 phần trực tiếp từ{' '}
-                        <code>{selectedModel}</code>.
+                      <p className="mx-auto mt-1.5 mb-0 max-w-[480px] text-xs leading-relaxed text-muted-foreground">
+                        Nhấn <strong>“Khởi Sự Luận Giải AI”</strong> để hệ thống truy xuất điển tịch
+                        từ Tứ Thư · Kinh Thi · Sở Từ và phân tích chi tiết theo câu hỏi của bạn.
                       </p>
                     </div>
                   )}
@@ -996,40 +1196,23 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
 
                   {/* Streaming / Completed Markdown Interpretation */}
                   {(markdownAnswer || (streamStatus === 'streaming' && !isThinkingActive)) && (
-                    <div className="mt-5 rounded-xl border border-border bg-background/70 p-5 md:p-6">
+                    <div className="mt-5 rounded-xl border border-border bg-background/75 p-5 md:p-6">
                       <MarkdownRenderer
                         content={markdownAnswer}
                         streaming={streamStatus === 'streaming'}
                       />
 
-                      {streamStatus === 'done' && streamDurationMs !== undefined && (
-                        <div className="mt-5 flex items-center justify-between border-t border-border pt-3 text-[0.72rem] text-muted-foreground">
-                          <span>Hoàn tất luận giải bởi {selectedModel}</span>
-                          <span>{(streamDurationMs / 1000).toFixed(1)}s · Đã lưu vào Nhật ký</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Graceful Resilience Fallback when Ollama is Offline */}
-                  {streamStatus === 'error' && streamError && (
-                    <div className="mt-5 space-y-3 rounded-xl border border-amber-500/40 bg-card-soft p-4 text-sm">
-                      <div className="font-semibold text-foreground">
-                        Chưa thể kết nối luồng AI cục bộ
-                      </div>
-                      <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-                        {streamError.message}
-                      </p>
-                      {streamError.guideLine && (
-                        <div className="rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-gold-soft">
-                          {streamError.guideLine}
-                        </div>
-                      )}
-                      {localSynthesis && (
-                        <div className="border-t border-border pt-3 text-xs leading-relaxed text-foreground/90">
-                          <strong>Tóm lược nhanh theo luật Dịch học truyền thống: </strong>
-                          {localSynthesis.overview} {localSynthesis.primaryHexagramSummary}{' '}
-                          {localSynthesis.movingLinesSummary} {localSynthesis.changedHexagramSummary}
+                      {streamStatus === 'done' && (
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[0.72rem] text-muted-foreground">
+                          <span>
+                            Nguồn luận giải: <strong className="text-foreground">{activeEngineLabel || selectedModel}</strong>
+                          </span>
+                          <span>
+                            {streamDurationMs !== undefined
+                              ? `${(streamDurationMs / 1000).toFixed(1)}s · `
+                              : ''}
+                            Đã lưu vào Nhật ký chiêm nghiệm
+                          </span>
                         </div>
                       )}
                     </div>

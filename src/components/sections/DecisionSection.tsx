@@ -12,17 +12,23 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent } from '@/components/ui/card';
 
-const DEFAULT_CONTEXT = 'Tôi đang phân vân vì cơ hội này có lợi lâu dài nhưng cần thời gian, tiền bạc và sự tập trung.';
-const DEFAULT_CHOICES = 'Làm ngay trong tuần này\nChờ thêm thông tin rồi quyết\nTừ chối để tập trung việc khác';
+const DEFAULT_CONTEXT =
+  'Tôi đang phân vân vì cơ hội này có lợi lâu dài nhưng cần thời gian, tiền bạc và sự tập trung.';
+const DEFAULT_CHOICES =
+  'Chuẩn bị kỹ nền tảng và thử nghiệm từng bước nhỏ trước\nLàm ngay toàn bộ trong tuần này\nChờ thêm thông tin rõ ràng rồi mới quyết';
 
 const DecisionSection: React.FC = () => {
-  const [context,    setContext]    = useState(DEFAULT_CONTEXT);
+  const [context, setContext] = useState(DEFAULT_CONTEXT);
   const [choicesRaw, setChoicesRaw] = useState(DEFAULT_CHOICES);
-  const [riskLevel,  setRiskLevel]  = useState<RiskLevel>('medium');
-  const [urgency,    setUrgency]    = useState<UrgencyLevel>('medium');
+  const [riskLevel, setRiskLevel] = useState<RiskLevel>('medium');
+  const [urgency, setUrgency] = useState<UrgencyLevel>('medium');
 
   const choices = useMemo(
-    () => choicesRaw.split('\n').map((c) => c.trim()).filter(Boolean),
+    () =>
+      choicesRaw
+        .split('\n')
+        .map((c) => c.trim())
+        .filter(Boolean),
     [choicesRaw],
   );
 
@@ -32,25 +38,25 @@ const DecisionSection: React.FC = () => {
   );
 
   return (
-    <section className="section dark-section section-anchor" id="decision">
+    <section className="section dark-section section-anchor border-t border-border" id="decision">
       <div className="container">
-        <div className="section-title reveal light-title">
-          <p className="eyebrow">Tính năng 03</p>
-          <h2>Random quyết định nhưng có thuật toán</h2>
+        <div className="section-title reveal">
+          <p className="eyebrow">Ma Trận Quyết Định Đa Tiêu Chí (MCDA)</p>
+          <h2>Định lượng phương án khi đang phân vân</h2>
           <p>
-            Hợp cho người đang phân vân. Hệ thống vẫn có yếu tố random nhẹ,
-            nhưng quyết định chính dựa trên scoring theo dữ kiện người dùng nhập.
+            Thuật toán chấm điểm từng phương án trên 4 trục: Khả thi thực tế, Giá trị dài hạn (Lợi Trinh),
+            Độ an toàn rủi ro và Khả năng đảo ngược khi biến động.
           </p>
         </div>
 
         <div className="two-column">
-          {/* ── Form ── */}
+          {/* Form */}
           <Card className="reveal border border-border-gold bg-card text-card-foreground">
             <form id="decisionForm" onSubmit={(e) => e.preventDefault()}>
-              <CardContent className="flex flex-col gap-5">
+              <CardContent className="flex flex-col gap-5 pt-2">
                 <div className="flex flex-col gap-2">
                   <label htmlFor="decisionContext" className="text-sm font-bold text-gold-soft">
-                    Việc đang phân vân
+                    Bối cảnh việc đang phân vân
                   </label>
                   <Textarea
                     id="decisionContext"
@@ -62,7 +68,7 @@ const DecisionSection: React.FC = () => {
 
                 <div className="flex flex-col gap-2">
                   <label htmlFor="choices" className="text-sm font-bold text-gold-soft">
-                    Các lựa chọn, mỗi dòng một lựa chọn
+                    Các phương án (mỗi dòng một lựa chọn)
                   </label>
                   <Textarea
                     id="choices"
@@ -77,27 +83,33 @@ const DecisionSection: React.FC = () => {
                     <label htmlFor="riskLevel" className="text-sm font-bold text-gold-soft">
                       Khả năng chịu rủi ro
                     </label>
-                    <Select value={riskLevel} onValueChange={(value) => setRiskLevel(value as RiskLevel)}>
+                    <Select
+                      value={riskLevel}
+                      onValueChange={(value) => setRiskLevel(value as RiskLevel)}
+                    >
                       <SelectTrigger id="riskLevel" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="low">Thấp</SelectItem>
-                        <SelectItem value="medium">Trung bình</SelectItem>
-                        <SelectItem value="high">Cao</SelectItem>
+                        <SelectItem value="low">Thấp (Ưu tiên an toàn)</SelectItem>
+                        <SelectItem value="medium">Trung bình (Cân bằng)</SelectItem>
+                        <SelectItem value="high">Cao (Chấp nhận mạo hiểm)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="flex flex-col gap-2">
                     <label htmlFor="urgency" className="text-sm font-bold text-gold-soft">
-                      Độ gấp
+                      Độ gấp thời gian
                     </label>
-                    <Select value={urgency} onValueChange={(value) => setUrgency(value as UrgencyLevel)}>
+                    <Select
+                      value={urgency}
+                      onValueChange={(value) => setUrgency(value as UrgencyLevel)}
+                    >
                       <SelectTrigger id="urgency" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="low">Không gấp</SelectItem>
+                        <SelectItem value="low">Thong thả</SelectItem>
                         <SelectItem value="medium">Vừa phải</SelectItem>
                         <SelectItem value="high">Cần quyết nhanh</SelectItem>
                       </SelectContent>
@@ -108,58 +120,50 @@ const DecisionSection: React.FC = () => {
             </form>
           </Card>
 
-          {/* ── Result ── */}
+          {/* Result */}
           <Card className="reveal border border-border-gold bg-card text-card-foreground">
-            <CardContent className="flex flex-col gap-5">
-              <div className="flex items-start justify-between gap-5">
+            <CardContent className="flex flex-col gap-5 pt-2">
+              <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="eyebrow">Gợi ý quyết định</p>
-                  <h3 id="bestChoice" className="m-0 font-heading text-2xl text-foreground">
+                  <p className="eyebrow">Phương Án Ưu Tiên Nhất</p>
+                  <h3 id="bestChoice" className="m-0 font-heading text-xl font-bold text-foreground md:text-2xl">
                     {results[0]?.choice ?? 'Nhập lựa chọn'}
                   </h3>
                 </div>
-                <div
-                  className="grid size-[52px] shrink-0 place-items-center rounded-2xl border border-gold-soft/30 bg-gold-soft/[0.07]"
-                  aria-hidden="true"
-                >
-                  <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" className="block size-7">
-                    {/* Abstract decision / balance sigil */}
-                    <circle cx="14" cy="14" r="11" stroke="#d4af37" strokeWidth="1.2" opacity="0.6"/>
-                    <line x1="14" y1="3" x2="14" y2="25" stroke="#d4af37" strokeWidth="1.2"/>
-                    <line x1="3" y1="14" x2="25" y2="14" stroke="#d4af37" strokeWidth="1.2"/>
-                    <circle cx="14" cy="14" r="2.5" fill="#d4af37" opacity="0.9"/>
-                    <circle cx="14" cy="7" r="1.2" fill="#d4af37" opacity="0.5"/>
-                    <circle cx="14" cy="21" r="1.2" fill="#d4af37" opacity="0.5"/>
-                    <circle cx="7" cy="14" r="1.2" fill="#d4af37" opacity="0.5"/>
-                    <circle cx="21" cy="14" r="1.2" fill="#d4af37" opacity="0.5"/>
-                  </svg>
-                </div>
+                <span className="seal-stamp size-11 shrink-0 text-base">決</span>
               </div>
 
-              <div className="flex flex-col gap-3" id="scoreList">
+              <div className="flex flex-col gap-3.5" id="scoreList">
                 {results.map((item, i) => (
                   <div
                     key={item.choice}
-                    className="rounded-[22px] border border-border-gold/40 bg-card-soft/50 p-4"
+                    className="rounded-2xl border border-border bg-card-soft/55 p-4"
                   >
-                    <div className="flex items-center justify-between gap-3 font-extrabold text-foreground">
-                      <span>{i + 1}. {item.choice}</span>
-                      <span className="shrink-0 rounded-full border border-border-gold/50 bg-accent px-2.5 py-1 text-sm text-gold-soft">
-                        {item.score}%
+                    <div className="flex items-center justify-between gap-3 font-semibold text-foreground">
+                      <span className="text-sm">
+                        {i + 1}. {item.choice}
+                      </span>
+                      <span className="shrink-0 rounded-full border border-border-gold bg-background px-2.5 py-0.5 text-xs font-bold text-gold-soft">
+                        {item.score} điểm
                       </span>
                     </div>
-                    <Progress value={item.score} className="mt-3" />
+                    <Progress value={item.score} className="mt-2.5" />
+
+                    {item.metrics && (
+                      <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[0.7rem] text-muted-foreground sm:grid-cols-4">
+                        <span>Khả thi: <strong className="text-foreground">{item.metrics.feasibility}</strong></span>
+                        <span>Dài hạn: <strong className="text-foreground">{item.metrics.longTermValue}</strong></span>
+                        <span>An toàn: <strong className="text-foreground">{item.metrics.safety}</strong></span>
+                        <span>Đường lui: <strong className="text-foreground">{item.metrics.reversibility}</strong></span>
+                      </div>
+                    )}
+                    {item.rationale && (
+                      <p className="mt-1.5 mb-0 text-xs text-muted-foreground italic">
+                        {item.rationale}
+                      </p>
+                    )}
                   </div>
                 ))}
-              </div>
-
-              <div className="rounded-3xl border border-border-gold/45 bg-accent/70 p-5 leading-relaxed text-muted-foreground">
-                <strong className="text-foreground">Vì sao hệ thống chọn vậy?</strong>
-                <p className="mb-0 mt-2">
-                  Thuật toán cân bằng giữa độ gấp, rủi ro, tín hiệu hành động,
-                  khả năng đảo ngược quyết định và mức rõ ràng của ngữ cảnh.
-                  Kết quả là bộ lọc suy nghĩ, không phải mệnh lệnh tuyệt đối.
-                </p>
               </div>
             </CardContent>
           </Card>
