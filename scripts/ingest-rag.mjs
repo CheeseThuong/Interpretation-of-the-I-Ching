@@ -125,6 +125,8 @@ async function loadProjectModules() {
       HEXAGRAMS_FULL: hexMod.HEXAGRAMS_FULL,
       extractConceptKeywords: conceptMod.extractConceptKeywords,
       buildCrossLingualQuery: conceptMod.buildCrossLingualQuery,
+      scoreCrossLingualLexical: conceptMod.scoreCrossLingualLexical,
+      stripVietnameseAccents: conceptMod.stripVietnameseAccents,
     };
   } finally {
     await vite.close();
@@ -215,7 +217,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
         title: `Đại Học · Tiết ${idx + 1}`,
         content_zh: p,
         content_vi: 'Đạo tu thân, chính tâm, thành ý, tề gia, trị quốc và biết điểm dừng (tri chỉ) trong Đại Học.',
-        keywords: extractConceptKeywords(p, 'đạo đức tu thân gia đạo công danh', 'đạo đức'),
+        keywords: extractConceptKeywords(p, '', 'đạo đức'),
         category: 'classical_reference',
       });
     });
@@ -234,7 +236,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
         title: `Trung Dung · Chương ${idx + 1}`,
         content_zh: p,
         content_vi: 'Triết lý giữ đạo Trung Hòa, chí thành cảm thông trời đất và "quân tử cư dị dĩ sĩ mệnh" trong Trung Dung.',
-        keywords: extractConceptKeywords(p, 'đạo đức âm dương thời vận thành tín', 'đạo đức'),
+        keywords: extractConceptKeywords(p, '', 'đạo đức'),
         category: 'classical_reference',
       });
     });
@@ -255,7 +257,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
           title: `Luận Ngữ · ${sec.chapter} (${gIdx + 1})`,
           content_zh: text,
           content_vi: `Lời dạy của Khổng Tử và học trò trong thiên ${sec.chapter} về đạo xử thế, nhân nghĩa, tri nhân và hành tàng.`,
-          keywords: extractConceptKeywords(text, 'đạo đức nhân sự công danh', 'đạo đức'),
+          keywords: extractConceptKeywords(text, '', 'đạo đức'),
           category: 'classical_reference',
         });
       });
@@ -277,7 +279,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
           title: `Mạnh Tử · ${sec.chapter} (${gIdx + 1})`,
           content_zh: text,
           content_vi: `Tư tưởng Mạnh Tử (${sec.chapter}) về nhân nghĩa, thiên thời địa lợi nhân hòa và rèn luyện bản lĩnh trước nghịch cảnh.`,
-          keywords: extractConceptKeywords(text, 'đạo đức nhân sự thời vận công danh', 'đạo đức'),
+          keywords: extractConceptKeywords(text, '', 'đạo đức'),
           category: 'classical_reference',
         });
       });
@@ -302,7 +304,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
         title: `Kinh Thi · ${poem.title}`,
         content_zh: text.slice(0, 420),
         content_vi: `Thiên "${poem.title}" (${poem.chapter} · ${poem.section}) trong Kinh Thi — phản ánh tình cảm chân thành, đạo vợ chồng, tình thân và chí người quân tử.`,
-        keywords: extractConceptKeywords(text, 'gia đạo nhân sự đạo đức', 'gia đạo'),
+        keywords: extractConceptKeywords(text, '', 'gia đạo'),
         category: 'classical_reference',
       });
       if (items.length >= 120) break;
@@ -326,7 +328,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
           title: `${piece.title} · ${piece.author || 'Khuất Nguyên'} (${gIdx + 1})`,
           content_zh: text,
           content_vi: `Sở Từ (${piece.title}): Khí phách thanh cao, lòng trung chính trước thời cuộc đục trong và sự lựa chọn tiến thoái của bậc hiền sĩ.`,
-          keywords: extractConceptKeywords(text, 'thời vận đạo đức ẩn nhẫn công danh', 'thời vận'),
+          keywords: extractConceptKeywords(text, '', 'thời vận'),
           category: 'classical_reference',
         });
       });
@@ -348,7 +350,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
           title: `Tăng Quảng Hiền Văn · ${sec.chapter} (${gIdx + 1})`,
           content_zh: text,
           content_vi: 'Cách ngôn đúc kết kinh nghiệm nhân tình thế thái, thời vận thịnh suy, tri nhân và giữ mình tỉnh táo.',
-          keywords: extractConceptKeywords(text, 'nhân sự thời vận tài lộc cẩn trọng', 'nhân sự'),
+          keywords: extractConceptKeywords(text, '', 'nhân sự'),
           category: 'classical_reference',
         });
       });
@@ -365,7 +367,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
       title: `Chu Tử Gia Huấn · Đoạn ${idx + 1}`,
       content_zh: text,
       content_vi: 'Lời răn của Chu Bá Lư về đạo trị gia, cần kiệm, phòng xa ("nghi vị vũ nhi trù mậu") và giữ hòa khí gia đình.',
-      keywords: extractConceptKeywords(text, 'gia đạo tài lộc đạo đức', 'gia đạo'),
+      keywords: extractConceptKeywords(text, '', 'gia đạo'),
       category: 'classical_reference',
     }));
     buckets.push(items);
@@ -389,7 +391,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
             title: `Ấu Học Quỳnh Lâm · ${ch.chapter} (${gIdx + 1})`,
             content_zh: text,
             content_vi: `Điển tích cổ điển Trung Hoa thuộc chủ đề "${ch.chapter}" (Ấu Học Quỳnh Lâm).`,
-            keywords: extractConceptKeywords(text, 'âm dương nhân sự gia đạo công danh', 'nhân sự'),
+            keywords: extractConceptKeywords(text, '', 'nhân sự'),
             category: 'classical_reference',
           });
         });
@@ -409,7 +411,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
       title: `U Mộng Ảnh · Triết Ngôn ${idx + 1}`,
       content_zh: text,
       content_vi: 'Tùy bút triết lý nhân sinh thanh nhã của Trương Triều về tri kỷ, bốn mùa, tâm cảnh và đạo thưởng thức cuộc sống.',
-      keywords: extractConceptKeywords(text, 'đạo đức nhân sự ngũ hành', 'đạo đức'),
+      keywords: extractConceptKeywords(text, '', 'đạo đức'),
       category: 'classical_reference',
     }));
     buckets.push(items);
@@ -430,7 +432,7 @@ function buildClassicalReferenceChunks(extractConceptKeywords) {
             title: `${essay.chapter} (${(essay.author || '').trim()})`,
             content_zh: grouped[0],
             content_vi: `Trích thiên cổ văn kinh điển "${essay.chapter}" (${essay.source || vol.title}) bàn về đạo trị sự, nhân nghĩa và nhìn xa trông rộng.`,
-            keywords: extractConceptKeywords(grouped[0], 'công danh đạo đức thời vận nhân sự', 'công danh'),
+            keywords: extractConceptKeywords(grouped[0], '', 'công danh'),
             category: 'classical_reference',
           });
         }
@@ -470,8 +472,31 @@ function l2Normalize(vec) {
   return out;
 }
 
-async function embedTextsViaOllama(texts) {
-  const BATCH_SIZE = 32;
+async function resolveActiveEmbedModel() {
+  try {
+    const resp = await fetch(`${OLLAMA_BASE_URL}/api/tags`);
+    if (!resp.ok) return OLLAMA_EMBED_MODEL;
+    const data = await resp.json();
+    const names = (data.models || []).map((m) => m.name);
+    if (names.includes(OLLAMA_EMBED_MODEL)) return OLLAMA_EMBED_MODEL;
+    const dedicatedEmbed = names.find((n) => /embed|bge|minilm/i.test(n));
+    if (dedicatedEmbed) {
+      console.log(`[ingest] ℹ Model "${OLLAMA_EMBED_MODEL}" chưa tải, chuyển sang model embed sẵn có: "${dedicatedEmbed}".`);
+      return dedicatedEmbed;
+    }
+    const qwenFallback = names.find((n) => n.toLowerCase().startsWith('qwen3:8b')) || names[0];
+    if (qwenFallback) {
+      console.log(`[ingest] ℹ Model "${OLLAMA_EMBED_MODEL}" chưa tải, dùng "${qwenFallback}" qua Ollama /api/embed.`);
+      return qwenFallback;
+    }
+  } catch {
+    // ignore and try default
+  }
+  return OLLAMA_EMBED_MODEL;
+}
+
+async function embedTextsViaOllama(texts, modelName) {
+  const BATCH_SIZE = 16;
   const allVectors = [];
   let dimensions = 0;
 
@@ -481,7 +506,7 @@ async function embedTextsViaOllama(texts) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: OLLAMA_EMBED_MODEL,
+        model: modelName,
         input: batch,
       }),
     });
@@ -502,20 +527,32 @@ async function embedTextsViaOllama(texts) {
     }
 
     const done = Math.min(texts.length, start + BATCH_SIZE);
-    process.stdout.write(`\r[ingest] Đang tạo vector (${OLLAMA_EMBED_MODEL}): ${done}/${texts.length} chunks...`);
+    process.stdout.write(`\r[ingest] Đang tạo vector (${modelName}): ${done}/${texts.length} chunks...`);
   }
   process.stdout.write('\n');
   return { vectors: allVectors, dimensions };
 }
 
-async function runCliQueryTest(query, corpus, vectorsBuffer, dimensions, buildCrossLingualQuery) {
+async function runCliQueryTest(
+  query,
+  corpus,
+  vectorsBuffer,
+  dimensions,
+  embedModelUsed,
+  buildCrossLingualQuery,
+  scoreCrossLingualLexical,
+  stripVietnameseAccents,
+) {
   console.log(`\n[ingest] 🔎 Kiểm thử truy vấn RAG: "${query}"`);
-  const { expandedQuery, matchedConcepts } = buildCrossLingualQuery({ question: query });
+  const { expandedQuery, matchedConcepts, zhSearchTerms } = buildCrossLingualQuery({ question: query });
   console.log(`[ingest]    Khái niệm ánh xạ: ${matchedConcepts.join(', ') || '(mặc định)'}`);
+  const viTokens = stripVietnameseAccents(query)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
 
   let scored = [];
   if (vectorsBuffer && dimensions > 0) {
-    const { vectors } = await embedTextsViaOllama([expandedQuery]);
+    const { vectors } = await embedTextsViaOllama([expandedQuery], embedModelUsed);
     const qVec = vectors[0];
     const floatView = new Float32Array(
       vectorsBuffer.buffer,
@@ -529,14 +566,28 @@ async function runCliQueryTest(query, corpus, vectorsBuffer, dimensions, buildCr
       for (let d = 0; d < dimensions; d++) {
         dot += qVec[d] * floatView[offset + d];
       }
-      const conceptBoost = chunk.keywords.some((k) => matchedConcepts.includes(k)) ? 0.04 : 0;
-      return { chunk, score: dot + conceptBoost };
+      const lex = scoreCrossLingualLexical({
+        contentZh: chunk.content_zh,
+        searchableVi: `${chunk.title} ${chunk.chapter} ${chunk.content_vi || ''}`,
+        chunkKeywords: chunk.keywords,
+        matchedConcepts,
+        zhSearchTerms,
+        viTokens,
+      });
+      return { chunk, score: dot * 0.8 + lex * 0.2 };
     });
   } else {
-    scored = corpus.map((chunk) => {
-      const overlap = chunk.keywords.filter((k) => matchedConcepts.includes(k)).length;
-      return { chunk, score: overlap * 0.2 };
-    });
+    scored = corpus.map((chunk) => ({
+      chunk,
+      score: scoreCrossLingualLexical({
+        contentZh: chunk.content_zh,
+        searchableVi: `${chunk.title} ${chunk.chapter} ${chunk.content_vi || ''}`,
+        chunkKeywords: chunk.keywords,
+        matchedConcepts,
+        zhSearchTerms,
+        viTokens,
+      }),
+    }));
   }
 
   const topClassical = scored
@@ -563,8 +614,13 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
-  const { HEXAGRAMS_FULL, extractConceptKeywords, buildCrossLingualQuery } =
-    await loadProjectModules();
+  const {
+    HEXAGRAMS_FULL,
+    extractConceptKeywords,
+    buildCrossLingualQuery,
+    scoreCrossLingualLexical,
+    stripVietnameseAccents,
+  } = await loadProjectModules();
 
   if (opts.query && fs.existsSync(CORPUS_FILE) && fs.existsSync(MANIFEST_FILE) && !opts.limit) {
     const corpus = JSON.parse(fs.readFileSync(CORPUS_FILE, 'utf8'));
@@ -572,7 +628,16 @@ async function main() {
     const vecBuf = manifest.hasVectors && fs.existsSync(VECTORS_FILE)
       ? fs.readFileSync(VECTORS_FILE)
       : null;
-    await runCliQueryTest(opts.query, corpus, vecBuf, manifest.dimensions || 0, buildCrossLingualQuery);
+    await runCliQueryTest(
+      opts.query,
+      corpus,
+      vecBuf,
+      manifest.dimensions || 0,
+      manifest.embedModel || OLLAMA_EMBED_MODEL,
+      buildCrossLingualQuery,
+      scoreCrossLingualLexical,
+      stripVietnameseAccents,
+    );
     return;
   }
 
@@ -603,11 +668,13 @@ async function main() {
 
   let hasVectors = false;
   let dimensions = 0;
+  let usedEmbedModel = OLLAMA_EMBED_MODEL;
 
   if (!opts.skipEmbed) {
     try {
+      usedEmbedModel = await resolveActiveEmbedModel();
       const textsToEmbed = selected.map(formatTextForEmbedding);
-      const result = await embedTextsViaOllama(textsToEmbed);
+      const result = await embedTextsViaOllama(textsToEmbed, usedEmbedModel);
       dimensions = result.dimensions;
       const flat = new Float32Array(result.vectors.length * dimensions);
       result.vectors.forEach((v, i) => flat.set(v, i * dimensions));
@@ -622,7 +689,7 @@ async function main() {
   const manifest = {
     version: '1.0.0',
     createdAt: new Date().toISOString(),
-    embedModel: OLLAMA_EMBED_MODEL,
+    embedModel: usedEmbedModel,
     dimensions,
     chunkCount: selected.length,
     ichingCoreCount: selected.filter((c) => c.category === 'iching_core').length,
@@ -634,7 +701,16 @@ async function main() {
 
   if (opts.query) {
     const vecBuf = hasVectors ? fs.readFileSync(VECTORS_FILE) : null;
-    await runCliQueryTest(opts.query, selected, vecBuf, dimensions, buildCrossLingualQuery);
+    await runCliQueryTest(
+      opts.query,
+      selected,
+      vecBuf,
+      dimensions,
+      usedEmbedModel,
+      buildCrossLingualQuery,
+      scoreCrossLingualLexical,
+      stripVietnameseAccents,
+    );
   }
 }
 

@@ -4,10 +4,6 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import aiHealthHandler from './api/ai/health'
-import aiInterpretHandler from './api/ai/interpret'
-import readHexagram from './api/read-hexagram'
-import readTarot from './api/read-tarot'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -23,6 +19,7 @@ type DevApiResponse = {
 }
 
 type DevApiHandler = (req: DevApiRequest, res: DevApiResponse) => unknown | Promise<unknown>
+type RawNodeHandler = (req: IncomingMessage, res: ServerResponse) => unknown | Promise<unknown>
 
 async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
@@ -35,9 +32,10 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(raw)
 }
 
-function createDevApiMiddleware(handler: DevApiHandler) {
+function createDevApiMiddleware(loadHandler: () => Promise<DevApiHandler>) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     try {
+      const handler = await loadHandler()
       const body = await readJsonBody(req)
       let statusCode = 200
       let sent = false
@@ -88,14 +86,31 @@ export default defineConfig(({ mode }) => {
       {
         name: 'local-api-middleware',
         configureServer(server) {
-          server.middlewares.use('/api/ai/health', (req, res) => {
-            void aiHealthHandler(req, res)
+          // Load API handlers via ssrLoadModule so editing src/ or api/ files
+          // hot-reloads handlers on the next request WITHOUT restarting the HTTP server
+          // or dropping long-lived Ollama SSE streams.
+          server.middlewares.use('/api/ai/health', async (req, res) => {
+            const mod = await server.ssrLoadModule('/api/ai/health.ts')
+            await (mod.default as RawNodeHandler)(req, res)
           })
-          server.middlewares.use('/api/ai/interpret', (req, res) => {
-            void aiInterpretHandler(req, res)
+          server.middlewares.use('/api/ai/interpret', async (req, res) => {
+            const mod = await server.ssrLoadModule('/api/ai/interpret.ts')
+            await (mod.default as RawNodeHandler)(req, res)
           })
-          server.middlewares.use('/api/read-tarot', createDevApiMiddleware(readTarot as unknown as DevApiHandler))
-          server.middlewares.use('/api/read-hexagram', createDevApiMiddleware(readHexagram as unknown as DevApiHandler))
+          server.middlewares.use(
+            '/api/read-tarot',
+            createDevApiMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/read-tarot.ts')
+              return mod.default as DevApiHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/read-hexagram',
+            createDevApiMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/read-hexagram.ts')
+              return mod.default as DevApiHandler
+            }),
+          )
         },
       },
     ],

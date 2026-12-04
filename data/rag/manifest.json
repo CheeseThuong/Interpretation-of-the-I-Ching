@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "createdAt": "2026-12-04T11:20:17.179Z",
+  "embedModel": "qwen3-embedding:0.6b",
+  "dimensions": 0,
+  "chunkCount": 1102,
+  "ichingCoreCount": 448,
+  "classicalRefCount": 654,
+  "hasVectors": false
+}

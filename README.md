@@ -1,193 +1,145 @@
-# Kinh Dịch AI — Lục Hào & Tử Vi Tool
+# Chu Dịch Thư Viện · Kinh Dịch AI & Cổ Thư RAG
 
-Ứng dụng web hỗ trợ tra cứu, lập quẻ Kinh Dịch (Lục Hào) và tham khảo Tử Vi / Bát Tự theo phương pháp truyền thống. Được xây dựng bằng **React + TypeScript + Vite**.
+Ứng dụng web tra cứu **Lục Hào Chu Dịch (64 quẻ · 384 hào)**, đối chiếu kho điển tịch Á Đông chọn lọc (**Tứ Thư · Kinh Thi · Sở Từ · Mông Học · U Mộng Ảnh**) và luận giải trực tiếp qua mô hình ngôn ngữ **Qwen chạy cục bộ trên Ollama** với giao diện **Thủy Mặc Hiện Đại (Modern Neo-Oriental / Zen-Tech)**.
 
-> ⚠️ Đây là công cụ phản tư và tham khảo văn hoá. Không thay thế chuyên gia trong pháp lý, y tế, tài chính hoặc an toàn cá nhân.
-
----
-
-## Tính năng hiện tại
-
-| Tính năng | Trạng thái | Ghi chú |
-|---|---|---|
-| Lập quẻ thủ công (Lục Hào) | ✅ Hoạt động | Nhập 6/7/8/9, tính quẻ chính / quẻ hỗ / quẻ biến |
-| Validation 6 hào | ✅ Hoạt động | Throw lỗi nếu input sai, hiển thị error cho user |
-| Nạp giáp / Lục Thần | ✅ Hoạt động | Tính Can Chi, Lục Thân, Lục Thú theo Thiên Can ngày |
-| Quẻ hỗ (Nuclear hexagram) | ✅ Hoạt động | Hào 2-3-4 (hạ) và 3-4-5 (thượng) |
-| Xuất hình PNG / SVG | ✅ Hoạt động | Build client-side, không cần server |
-| AI Oracle Reading | 🟡 Mock | Dùng hash deterministc, chưa kết nối AI thật |
-| Decision Scorer | 🟡 Mock | Scoring bằng keyword, không phải AI |
-| Dữ liệu 64 quẻ (diễn giải) | 🔴 Một phần | Có 3 quẻ mẫu, còn 61 quẻ TODO |
-| Bát Tự (Tứ Trụ) | 🔴 TODO | Cần lịch vạn niên + thuật toán Can Chi ngày |
-| Tử Vi (An sao) | 🔴 TODO | Cần thuật toán an sao đầy đủ |
-| Cơ sở dữ liệu 384 hào | 🔴 TODO | Mỗi hào cần: nghĩa gốc, lời khuyên, cảnh báo |
-| AI luận giải | 🔴 TODO | Cần kết nối LLM API + RAG trên 64 quẻ / 384 hào |
+> ⚠️ **Lưu ý văn hóa & trách nhiệm**: Đây là không gian tra cứu triết học cổ điển, chiêm nghiệm nhân sinh và hỗ trợ phản tư khi ra quyết định. Không mê tín hóa và không thay thế tư vấn chuyên môn về y tế, pháp lý hay tài chính.
 
 ---
 
-## Cấu trúc thư mục
+## Điểm Nổi Bật Kiến Trúc
 
-```
-src/
-├── components/
-│   ├── sections/          # Các section trang chủ
-│   │   ├── CoinSection.tsx      # Lập quẻ thủ công (UI chính)
-│   │   ├── ReadingSection.tsx   # Oracle reading (mock)
-│   │   ├── DecisionSection.tsx  # Decision scorer (mock)
-│   │   ├── DataSection.tsx      # Giới thiệu data layer
-│   │   ├── FoundationSection.tsx
-│   │   ├── GallerySection.tsx
-│   │   └── HeroSection.tsx
-│   ├── ui/
-│   │   ├── HexagramDisplay.tsx  # Vẽ quẻ (6 hào SVG-like)
-│   │   └── GalleryModal.tsx     # Modal gallery
-│   ├── Header.tsx
-│   └── Footer.tsx
-│
+1. **Kho Dữ Liệu Kép (`iching_core` + `classical_reference`)**:
+   - **64/64 Quẻ Chu Dịch cốt lõi** (`src/data/iching64.ts`, `src/data/hexagramsFull.ts`): Đầy đủ tên Hán tự, Bính âm, ký hiệu Unicode (`䷀`–`䷿`), nguyên văn **Quái từ (Thoán từ)**, **Đại Tượng truyện**, **384 Hào từ** kèm bảng tính **Bát Cung, Thế/Ứng, Nạp Giáp Can Chi, Lục Thân, Lục Thú**.
+   - **Tuyển chọn tinh hoa từ `chinese-poetry`**: Chỉ nạp các bộ sách triết lý, đạo đức và điển tích cao (*Đại Học*, *Trung Dung*, *Luận Ngữ*, *Mạnh Tử*, *Kinh Thi*, *Sở Từ*, *Tăng Quảng Hiền Văn*, *Chu Tử Gia Huấn*, *Ấu Học Quỳnh Lâm*, *Cổ Văn Quan Chỉ*, *U Mộng Ảnh*) — loại bỏ hàng trăm nghìn bài thơ Đường/Tống gây nhiễu ngữ cảnh.
+2. **Cross-Lingual Hybrid RAG (Trung – Việt)**:
+   - Ánh xạ khái niệm song ngữ Việt ↔ Hán (*âm dương, ngũ hành, đạo đức, thời vận, nhân sự, công danh, gia đạo, tài lộc, ẩn nhẫn*) kết hợp **Dense Vector Cosine Similarity** (`Ollama /api/embed`) và **Lexical Fallback**.
+   - Chỉ mục nhị phân siêu nhẹ (`data/rag/corpus.json` + `data/rag/vectors.bin`), không cần cài đặt C++/Docker phức tạp.
+3. **Ollama Streaming & Qwen3 Reasoning (`<think>`)**:
+   - Luồng SSE (`POST /api/ai/interpret`) trả tức thì thẻ trích dẫn cổ thư RAG, tách riêng luồng suy luận nội tâm `<think>...</think>` của dòng model Qwen3 thành khối đóng/mở gọn gàng và render Markdown thời gian thực.
+   - Cơ chế **Resilience**: Nếu Ollama đang tắt hoặc chưa tải model, phần tra cứu 64 quẻ, 6 hào và bảng Lục Hào vẫn hoạt động độc lập 100% kèm hướng dẫn 1 dòng để bật AI.
+4. **Giao Diện Thủy Mặc Hiện Đại (Light & Dark Mode)**:
+   - **Light Mode (Giấy Tuyên Chỉ `#F9F6F0`, Mực Tàu `#1C1917`)** & **Dark Mode (Huyền Mặc `#0F1115`, Chữ Ngà `#E7E5E4`)**, nhấn **Đỏ Chu Sa (`#B91C1C`)** cho Hào Động / ấn triện và **Vàng Đồng Cổ (`#C5A059`)** cho đường viền tinh tế.
+   - Bộ font `Noto Serif` + `Noto Serif SC` + `Be Vietnam Pro` hiển thị sắc nét cả tiếng Việt có dấu lẫn chữ Hán phồn/giản thể.
+
+---
+
+## Cấu Trúc Thư Mục Chính
+
+```text
+kinh_dich/
+├── api/
+│   ├── ai/
+│   │   ├── health.ts            # GET /api/ai/health (Trạng thái Ollama, danh sách model, RAG status)
+│   │   └── interpret.ts         # POST /api/ai/interpret (Hybrid RAG + Ollama SSE Streaming + <think> parser)
+│   ├── read-hexagram.ts         # Legacy endpoint
+│   └── read-tarot.ts            # Endpoint luận bài Tarot
 ├── data/
-│   ├── hexagrams.ts       # 64 quẻ + cung họ + nạp giáp + selfResponseByStage
-│   ├── hexagramsFull.ts   # Diễn giải đầy đủ (HexagramFull) — 3/64 quẻ có data
-│   ├── trigrams.ts        # 8 quái cơ bản
-│   ├── canchi.ts          # Thiên Can, Địa Chi, Lục Thú, ngũ hành Chi
-│   ├── shared.ts          # coinLineOptions, dataSources, gallery, decisionKeywords
-│   ├── battu.ts           # Dữ liệu Bát Tự (cấu trúc có, thuật toán TODO)
-│   └── tuvi.ts            # Dữ liệu Tử Vi (cấu trúc có, thuật toán TODO)
-│
-├── hooks/
-│   ├── useManualHexagram.ts  # State + validation + error cho CoinSection
-│   ├── useReading.ts         # Oracle reading hook (mock)
-│   └── useScrollEffects.ts   # Scroll reveal + active nav
-│
-├── types/
-│   └── index.ts           # Tất cả TypeScript interfaces/types
-│
-├── utils/
-│   ├── hexagram.ts        # Logic lập quẻ, validation, nuclear hexagram
-│   ├── decision.ts        # Scoring lựa chọn
-│   └── export/
-│       ├── index.ts             # Barrel export
-│       ├── downloadFile.ts      # Browser download helper
-│       ├── svgElements.ts       # SVG primitives (escapeXml, svgLine, svgTable)
-│       └── buildManualChartSvg.ts  # Build + download PNG/SVG chart
-│
-└── styles/
-    └── index.css          # CSS duy nhất của project
+│   └── rag/                     # Kho tri thức đã chuẩn hóa (corpus.json, manifest.json, vectors.bin)
+├── data_sources/
+│   └── chinese-poetry/          # Kho cổ văn gốc clone tạm (đã loại trừ trong .gitignore)
+├── scripts/
+│   └── ingest-rag.mjs           # CLI ETL nạp dữ liệu Kinh Dịch + chinese-poetry & tạo vector index
+└── src/
+    ├── components/
+    │   ├── iching/              # Bộ UI Thủy Mặc: HexagramClassicalPanel, OllamaStatusBar,
+    │   │                        # ThinkingAccordion, MarkdownRenderer, ClassicalCitationsPanel
+    │   ├── ui/
+    │   │   └── HexagramSvg.tsx  # Trực quan hóa 6 hào bằng SVG sắc nét (○ / × Hào Động Đỏ Chu Sa)
+    │   ├── Header.tsx           # Thanh điều hướng + chuyển đổi Tuyên Chỉ / Huyền Mặc
+    │   └── KinhDichPage.tsx     # Không gian Lập Quẻ & Luận Giải 2 cột (Desktop) / xếp dọc (Mobile)
+    ├── data/
+    │   ├── iching64.ts          # Điển tịch đầy đủ 64 quẻ Chu Dịch (Hán - Việt)
+    │   ├── hexagramsFull.ts     # Hợp nhất dữ liệu chi tiết 64 quẻ & 384 hào
+    │   └── hexagrams.ts         # Cấu trúc nhị phân, Bát Cung, Nạp Giáp
+    └── lib/
+        ├── ai/
+        │   ├── ichingPrompt.ts  # System Prompt 4 phần & chống bịa trích dẫn cổ văn
+        │   └── thinkParser.ts   # Streaming parser tách thẻ <think>...</think>
+        └── rag/
+            ├── concepts.ts      # Từ điển ánh xạ khái niệm Việt ↔ Cổ văn Hán tự
+            └── retriever.ts     # Hybrid Vector + Lexical RAG Retriever
 ```
 
 ---
 
-## Cài đặt & Chạy
+## Hướng Dẫn Cài Đặt & Vận Hành
 
-### Yêu cầu
-- Node.js ≥ 18
-- npm ≥ 9
+### 1. Yêu cầu hệ thống
+- **Node.js** >= 20 (khuyến nghị Node 22/24)
+- **Ollama** cài đặt tại máy local: [https://ollama.com/download](https://ollama.com/download)
 
-### Cài package
+### 2. Cài đặt thư viện dự án
 ```bash
-npm ci
+npm install
 ```
 
-### Dev server
+### 3. Khởi chạy Ollama & Tải mô hình Qwen
+Mở terminal và kéo mô hình hội thoại cùng mô hình tạo vector:
+```bash
+# Khởi động Ollama server (nếu chưa chạy nền)
+ollama serve
+
+# Tải mô hình luận giải tiếng Việt / chữ Hán (mặc định)
+ollama pull qwen3:8b
+
+# Tải mô hình tạo vector đa ngôn ngữ nhẹ (khuyến nghị)
+ollama pull qwen3-embedding:0.6b
+```
+
+Tạo file `.env.local` (hoặc sao chép từ `.env.example`):
+```env
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_CHAT_MODEL=qwen3:8b
+OLLAMA_EMBED_MODEL=qwen3-embedding:0.6b
+OLLAMA_NUM_CTX=8192
+```
+
+### 4. Tải dữ liệu cổ văn `chinese-poetry` & Chạy Pipeline ETL (RAG)
+Để tránh tải toàn bộ hàng trăm MB thơ Đường/Tống không cần thiết, sử dụng sparse checkout gọn nhẹ:
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/chinese-poetry/chinese-poetry data_sources/chinese-poetry
+git -C data_sources/chinese-poetry sparse-checkout set 四书五经 论语 诗经 楚辞 蒙学 幽梦影
+```
+
+Chạy script chuẩn hóa dữ liệu và đánh chỉ mục vector:
+```bash
+# Chạy thử nhanh với 100 hoặc 200 đoạn (khuyến nghị để kiểm tra nhanh)
+npm run ingest -- --limit 100
+
+# Hoặc nạp toàn bộ kho tri thức chọn lọc (64 quẻ + cổ thư)
+npm run ingest
+
+# Kiểm thử truy vấn RAG trực tiếp trên CLI
+npm run ingest -- --query "Tôi có nên chuyển công việc mới lúc này không?"
+```
+> *Lưu ý*: Nếu máy chưa tải `qwen3-embedding:0.6b`, script `ingest` sẽ tự động dùng mô hình Qwen sẵn có trên Ollama hoặc lưu `corpus.json` để hoạt động ở chế độ Lexical RAG mà không gây lỗi.
+
+### 5. Khởi chạy ứng dụng
 ```bash
 npm run dev
-# → http://localhost:5173
 ```
-
-### Build production
-```bash
-npm run build
-# Output: dist/
-```
-
-### Preview build
-```bash
-npm run preview
-```
+Mở trình duyệt tại `http://localhost:5173`.
 
 ---
 
-## Kiểm tra code
+## Kiểm Thử & Chất Lượng Mã Nguồn
 
 ```bash
-# TypeScript strict check (cả tsconfig.app.json + tsconfig.node.json)
+# Kiểm tra kiểu TypeScript nghiêm ngặt (Frontend + Vite/API Node)
 npm run typecheck
 
-# ESLint
+# Kiểm tra chuẩn ESLint
 npm run lint
 
-# Unit tests (Vitest)
-npm run test:run   # chạy một lần
-npm run test       # watch mode
+# Chạy bộ Unit Tests (Vitest)
+npm run test:run
 
-# Coverage
-npm run coverage
+# Build bản Production
+npm run build
 ```
 
 ---
 
-## Logic lập quẻ (Lục Hào)
-
-### Thứ tự nhập hào
-- **Hào 1** = dưới cùng (index 0 trong array)
-- **Hào 6** = trên cùng (index 5 trong array)
-- Form hiển thị từ hào 6 xuống hào 1 để dễ hình dung quẻ
-
-### Giá trị hợp lệ
-| Giá trị | Tên | Trạng thái |
-|---|---|---|
-| 6 | Lão Âm | Âm động → đổi thành Dương |
-| 7 | Thiếu Dương | Dương tĩnh |
-| 8 | Thiếu Âm | Âm tĩnh |
-| 9 | Lão Dương | Dương động → đổi thành Âm |
-
-### Quẻ hỗ (Nuclear hexagram)
-- Hạ quái: hào 2, 3, 4
-- Thượng quái: hào 3, 4, 5
-
----
-
-## TODO rõ ràng
-
-### Bát Tự (Tứ Trụ / Four Pillars)
-- Cần thuật toán đổi lịch Dương → Âm (lịch vạn niên)
-- Cần bảng tra tháng lệnh chính xác theo tiết khí
-- Cần tính Giờ trụ theo kinh độ địa phương
-- File: `src/data/battu.ts`, `src/types/index.ts` (comment TODO dòng ~200)
-
-### Tử Vi
-- Cần thuật toán an sao đầy đủ (Tử Vi, Thiên Phủ, các phụ tinh)
-- Cần bảng cung an theo Can Chi năm sinh
-- File: `src/data/tuvi.ts`
-
-### Dữ liệu 64 quẻ đầy đủ
-- Hiện có 3 quẻ mẫu trong `src/data/hexagramsFull.ts`
-- Cần bổ sung 61 quẻ còn lại với đủ: `judgment`, `image`, `keywords`, `overallMeaning`, `workMeaning`, `loveMeaning`, `financeMeaning`, `healthNote`, 6 `lines`
-
-### Dữ liệu 384 hào
-- Mỗi hào cần: `originalText`, `translationVi`, `modernAdvice`, `warning`, `reflectionQuestion`
-- Tương đương 384 entries → nên lưu từng file JSON hoặc database
-
-### AI luận giải
-- Đã kết nối LLM API qua Groq (`llama-3.3-70b-versatile`, xem `api/read-hexagram.ts` / `api/read-tarot.ts`)
-- Cần RAG trên corpus 64 quẻ + 384 hào
-- Cần prompt engineering cho luận quẻ theo ngữ cảnh
-
----
-
-## Tech Stack
-
-| Layer | Công nghệ |
-|---|---|
-| UI | React 19, TypeScript |
-| Build | Vite 8 |
-| Styling | Vanilla CSS (`src/styles/index.css`) |
-| Testing | Vitest 4 |
-| Linting | ESLint 10 + typescript-eslint |
-| Export | Canvas API (PNG), Blob (SVG) |
-
----
-
-## License
-
-Dữ liệu Kinh Dịch gốc (cổ văn) là public domain.  
-Code project: MIT.
+## Bản Quyền
+- Bản văn gốc Kinh Dịch và kho cổ tịch từ [chinese-poetry](https://github.com/chinese-poetry/chinese-poetry) thuộc phạm vi di sản công cộng / giấy phép MIT.
+- Mã nguồn ứng dụng: MIT License.

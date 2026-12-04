@@ -30,6 +30,7 @@
   "exclude": [
     "src/lib/ai/tarotReference.ts",
     "src/lib/astrology/zodiacReference.ts",
-    "src/lib/rag/retriever.ts"
+    "src/lib/rag/retriever.ts",
+    "src/lib/ai/apiHandlers.test.ts"
   ]
 }

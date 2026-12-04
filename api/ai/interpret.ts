@@ -70,6 +70,8 @@ export default async function interpretHandler(
   const numCtx = Number(process.env.OLLAMA_NUM_CTX) || 8192;
 
   // Open SSE stream immediately so UI gets RAG citations right away
+  req.socket?.setTimeout(0);
+  res.socket?.setTimeout(0);
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -78,7 +80,13 @@ export default async function interpretHandler(
   res.flushHeaders?.();
 
   const abortController = new AbortController();
+  const keepAliveTimer = setInterval(() => {
+    if (!res.writableEnded) {
+      res.write(': keepalive\n\n');
+    }
+  }, 15000);
   res.on('close', () => {
+    clearInterval(keepAliveTimer);
     abortController.abort();
   });
 
@@ -117,6 +125,7 @@ export default async function interpretHandler(
       body: JSON.stringify({
         model: selectedModel,
         stream: true,
+        think: payload.enableThinking ?? false,
         messages: [
           { role: 'system', content: ICHING_OLLAMA_SYSTEM_PROMPT },
           { role: 'user', content: userPrompt },
@@ -210,6 +219,7 @@ export default async function interpretHandler(
       writeSseEvent(res, { type: 'delta', delta: flushed.contentDelta });
     }
 
+    clearInterval(keepAliveTimer);
     writeSseEvent(res, {
       type: 'done',
       durationMs: Date.now() - startedAt,
@@ -217,10 +227,83 @@ export default async function interpretHandler(
     });
     res.end();
   } catch (err) {
+    clearInterval(keepAliveTimer);
     if (abortController.signal.aborted) {
       res.end();
       return;
     }
+
+    // Cloud SSE Fallback on Vercel when localhost Ollama is absent and GROQ_API_KEY is set
+    const groqKey = process.env.GROQ_API_KEY;
+    if (groqKey) {
+      try {
+        const cloudResp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqKey}`,
+          },
+          signal: abortController.signal,
+          body: JSON.stringify({
+            model: 'qwen/qwen3-32b',
+            stream: true,
+            reasoning_effort: payload.enableThinking ? 'default' : 'none',
+            temperature: 0.65,
+            max_tokens: 2048,
+            messages: [
+              { role: 'system', content: ICHING_OLLAMA_SYSTEM_PROMPT },
+              { role: 'user', content: userPrompt },
+            ],
+          }),
+        });
+
+        if (cloudResp.ok && cloudResp.body) {
+          const reader = cloudResp.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          const thinkParser = new ThinkTagStreamParser();
+          let sseBuf = '';
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            sseBuf += decoder.decode(value, { stream: true });
+            const lines = sseBuf.split('\n');
+            sseBuf = lines.pop() ?? '';
+
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data: ') || trimmed === 'data: [DONE]') continue;
+              try {
+                const json = JSON.parse(trimmed.slice(6)) as {
+                  choices?: Array<{ delta?: { content?: string; reasoning?: string } }>;
+                };
+                const deltaObj = json.choices?.[0]?.delta;
+                if (deltaObj?.reasoning) {
+                  writeSseEvent(res, { type: 'thinking', delta: deltaObj.reasoning });
+                }
+                if (deltaObj?.content) {
+                  const { thinkingDelta, contentDelta } = thinkParser.push(deltaObj.content);
+                  if (thinkingDelta) writeSseEvent(res, { type: 'thinking', delta: thinkingDelta });
+                  if (contentDelta) writeSseEvent(res, { type: 'delta', delta: contentDelta });
+                }
+              } catch {
+                // skip malformed chunk
+              }
+            }
+          }
+
+          const rest = thinkParser.flush();
+          if (rest.thinkingDelta) writeSseEvent(res, { type: 'thinking', delta: rest.thinkingDelta });
+          if (rest.contentDelta) writeSseEvent(res, { type: 'delta', delta: rest.contentDelta });
+          writeSseEvent(res, { type: 'done', durationMs: Date.now() - startedAt });
+          res.end();
+          return;
+        }
+      } catch {
+        // fall through to offline resilience message
+      }
+    }
+
     const msg = err instanceof Error ? err.message : 'Mất kết nối tới Ollama';
     writeSseEvent(res, {
       type: 'error',
@@ -228,6 +311,8 @@ export default async function interpretHandler(
       guideLine: `Để bật luận giải AI cục bộ, hãy chạy: ollama serve && ollama pull ${selectedModel}`,
     });
     res.end();
+  } finally {
+    clearInterval(keepAliveTimer);
   }
 }
 

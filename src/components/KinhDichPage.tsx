@@ -1,49 +1,59 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import type { CastingMetadata, ManualHexagramState } from '../types';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Compass,
+  RotateCcw,
+  Send,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  Zap,
+} from 'lucide-react';
+import type { CastingMetadata, LineType, ManualHexagramState } from '../types';
+import type {
+  InterpretHexagramPayload,
+  InterpretStreamEvent,
+  OllamaHealthResponse,
+  RagCitation,
+} from '../types/rag';
 import { computeManualHexagramState } from '../utils/hexagram';
-import { getHexagramFull } from '../data/hexagramsFull';
+import { getHexagramFull, HEXAGRAMS_FULL } from '../data/hexagramsFull';
 import { coinLineOptions } from '../data/shared';
 import { heavenlyStems } from '../data/canchi';
-import { mockAIHexagramReading } from '../utils/mockAI';
-import type { AIReadingResponse } from '../utils/mockAI';
 import { synthesizeKinhDichReading } from '../lib/readings/synthesis';
-import type { KinhDichSynthesis } from '../lib/readings/synthesis';
-import { KinhDichSynthesisDisplay } from './ui/ReadingSynthesis';
-import { HexagramChart } from './ui/HexagramChart';
+import { saveReadingToLocalMemory } from '../lib/memory/localReadingMemory';
 import CoinFlip from './ui/CoinFlip';
-import AIReadingDisplay from './ui/AIReadingDisplay';
-import ReadingSection from './sections/ReadingSection';
-import { saveReadingToLocalMemory, getLocalReadingHistory } from '../lib/memory/localReadingMemory';
-import { buildUserProfileFromHistory, buildMemorySummaryForPrompt } from '../lib/memory/userProfile';
+import HexagramSvg from './ui/HexagramSvg';
+import OllamaStatusBar from './iching/OllamaStatusBar';
+import HexagramClassicalPanel from './iching/HexagramClassicalPanel';
+import ThinkingAccordion from './iching/ThinkingAccordion';
+import MarkdownRenderer from './iching/MarkdownRenderer';
+import ClassicalCitationsPanel from './iching/ClassicalCitationsPanel';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import '../styles/kinh-dich-vip.css';
 
-type RitualStep = 'intro' | 'quick' | 'method' | 'casting' | 'result';
-type CastingMethod = 'auto' | 'manual';
+type EntryTab = 'auto' | 'manual' | 'compendium';
 
 const TOPICS = [
-  'Tình yêu / Love',
-  'Sự nghiệp / Career',
-  'Tài chính / Money',
-  'Học tập / Study',
-  'Gia đình / Family',
-  'Quyết định cá nhân / Personal Decision',
-  'Chữa lành nội tâm / Inner Healing',
+  'Sự nghiệp & Công danh',
+  'Tài chính & Đầu tư',
+  'Tình duyên & Gia đạo',
+  'Học vấn & Thi cử',
+  'Nhân sự & Hợp tác',
+  'Quyết định cá nhân',
+  'Tu dưỡng & Nội tâm',
 ];
 
-const DEFAULT_COIN_LINES = [7, 7, 7, 7, 7, 7];
-const DISPLAY_ORDER = [5, 4, 3, 2, 1, 0]; // hào 6 (trên) xuống hào 1 (dưới)
+const QUICK_QUESTIONS = [
+  'Tôi có nên chuyển sang công việc mới trong giai đoạn này không?',
+  'Dự án hợp tác hiện tại cần lưu ý rủi ro gì để đi đường dài?',
+  'Mối quan hệ này nên chủ động tiến thêm hay giữ khoảng lặng quan sát?',
+];
+
+const DEFAULT_MANUAL_COINS = [7, 7, 7, 7, 7, 7];
+const DISPLAY_ORDER = [5, 4, 3, 2, 1, 0]; // Hào 6 (trên) → Hào 1 (dưới)
 
 interface KinhDichPageProps {
   defaultMode?: 'casting' | 'manual' | 'ai-reading';
@@ -51,521 +61,984 @@ interface KinhDichPageProps {
 }
 
 const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }) => {
-  const [step, setStep] = useState<RitualStep>(
-    defaultMode === 'ai-reading' ? 'quick' : 'intro',
-  );
-  const [method, setMethod] = useState<CastingMethod | null>(
-    defaultMode === 'manual' ? 'manual' : defaultMode === 'casting' ? null : null,
+  const [entryTab, setEntryTab] = useState<EntryTab>(
+    defaultMode === 'manual' ? 'manual' : defaultMode === 'ai-reading' ? 'compendium' : 'auto',
   );
 
-  // Shared ritual form state
+  // Form state
   const [topic, setTopic] = useState(TOPICS[0]);
   const [question, setQuestion] = useState('');
   const [notes, setNotes] = useState('');
-  const [manualDate, setManualDate] = useState('');
-  const [manualTime, setManualTime] = useState('');
-  const [dayStem, setDayStem] = useState('Mậu');
+  const [dayStem, setDayStem] = useState('Giáp');
+  const [selectedCompendiumNo, setSelectedCompendiumNo] = useState<number>(11);
 
-  // Casting state
-  const [coinLines, setCoinLines] = useState<number[]>(DEFAULT_COIN_LINES);
+  // Coin casting state
+  const [autoCoins, setAutoCoins] = useState<number[]>([]);
+  const [manualCoins, setManualCoins] = useState<number[]>(DEFAULT_MANUAL_COINS);
   const [isFlipping, setIsFlipping] = useState(false);
   const [currentFaces, setCurrentFaces] = useState<number[]>([3, 3, 3]);
   const [flipId, setFlipId] = useState(0);
 
+  // Finalized Hexagram State
+  const [activeCoins, setActiveCoins] = useState<number[] | undefined>(undefined);
   const [metadata, setMetadata] = useState<CastingMetadata | null>(null);
   const [hexagramState, setHexagramState] = useState<ManualHexagramState | null>(null);
 
-  // AI reading state
-  const [aiState, setAiState] = useState<'idle' | 'loading' | 'done'>('idle');
-  const [aiResponse, setAiResponse] = useState<AIReadingResponse | null>(null);
-  const [readingId, setReadingId] = useState<string | undefined>(undefined);
+  // Ollama Health & Model Selection
+  const [health, setHealth] = useState<OllamaHealthResponse | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
+  const [selectedModel, setSelectedModel] = useState('qwen3:8b');
 
-  const goToMethodStep = () => {
-    setStep('method');
-    if (onModeChange) onModeChange('casting');
-  };
+  // Streaming Interpretation State
+  const [enableThinking, setEnableThinking] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<'idle' | 'streaming' | 'done' | 'error'>('idle');
+  const [thinkingText, setThinkingText] = useState('');
+  const [isThinkingActive, setIsThinkingActive] = useState(false);
+  const [markdownAnswer, setMarkdownAnswer] = useState('');
+  const [citations, setCitations] = useState<RagCitation[]>([]);
+  const [streamError, setStreamError] = useState<{ message: string; guideLine?: string } | null>(
+    null,
+  );
+  const [streamDurationMs, setStreamDurationMs] = useState<number | undefined>(undefined);
 
-  const goToQuickStep = () => {
-    setStep('quick');
-    if (onModeChange) onModeChange('ai-reading');
-  };
+  const abortRef = useRef<AbortController | null>(null);
 
-  const buildMetadata = (): CastingMetadata => {
+  const fetchHealthSnapshot = useCallback(async (): Promise<OllamaHealthResponse> => {
+    try {
+      const resp = await fetch('/api/ai/health');
+      if (!resp.ok) throw new Error('Health API error');
+      return (await resp.json()) as OllamaHealthResponse;
+    } catch {
+      return {
+        online: false,
+        baseUrl: 'http://localhost:11434',
+        configuredChatModel: 'qwen3:8b',
+        configuredEmbedModel: 'qwen3-embedding:0.6b',
+        numCtx: 8192,
+        models: [],
+        chatModels: [],
+        embedModels: [],
+        hasConfiguredChatModel: false,
+        hasConfiguredEmbedModel: false,
+        ragIndex: { ready: false, chunkCount: 0, hasVectors: false },
+        guideLine: 'Chạy lệnh trong terminal để bật AI cục bộ: ollama serve && ollama pull qwen3:8b',
+      };
+    }
+  }, []);
+
+  const applyHealthSnapshot = useCallback((data: OllamaHealthResponse) => {
+    setHealth(data);
+    if (data.configuredChatModel) {
+      setSelectedModel((prev) =>
+        data.chatModels.length > 0 && !data.chatModels.includes(prev)
+          ? data.configuredChatModel
+          : prev || data.configuredChatModel,
+      );
+    }
+    setHealthLoading(false);
+  }, []);
+
+  const checkOllamaHealth = useCallback(async () => {
+    setHealthLoading(true);
+    const data = await fetchHealthSnapshot();
+    applyHealthSnapshot(data);
+  }, [fetchHealthSnapshot, applyHealthSnapshot]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchHealthSnapshot().then((data) => {
+      if (active) applyHealthSnapshot(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchHealthSnapshot, applyHealthSnapshot]);
+
+  const buildCurrentMetadata = (qText: string): CastingMetadata => {
     const now = new Date();
-    const manualOverride = Boolean(manualDate || manualTime);
     return {
-      question,
+      question: qText.trim() || 'Xin quẻ soi sáng phương hướng ứng xử hiện tại',
       topic,
-      notes,
-      gregorianDate: manualDate || now.toLocaleDateString('vi-VN'),
-      localTime: manualTime || now.toLocaleTimeString('vi-VN'),
+      notes: notes.trim() || undefined,
+      gregorianDate: now.toLocaleDateString('vi-VN'),
+      localTime: now.toLocaleTimeString('vi-VN'),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      manualOverride,
+      manualOverride: false,
     };
   };
 
-  const handleChooseMethod = (chosen: CastingMethod) => {
-    if (!question.trim()) return;
-    setMetadata(buildMetadata());
-    setMethod(chosen);
-    setCoinLines(chosen === 'auto' ? [] : DEFAULT_COIN_LINES);
-    setHexagramState(null);
-    setStep('casting');
+  const resetInterpretationStream = () => {
+    abortRef.current?.abort();
+    setStreamStatus('idle');
+    setThinkingText('');
+    setIsThinkingActive(false);
+    setMarkdownAnswer('');
+    setCitations([]);
+    setStreamError(null);
+    setStreamDurationMs(undefined);
   };
 
-  // ── Auto-toss branch: one hào at a time, mirrors the original coin-flip ritual ──
-  const castSingleLine = useCallback(() => {
-    if (isFlipping || coinLines.length >= 6) return;
-    setIsFlipping(true);
-    setFlipId((id) => id + 1);
+  const finalizeHexagramWithCoins = useCallback(
+    (coins: number[], customQuestion?: string) => {
+      const effectiveQ = (customQuestion ?? question).trim() || QUICK_QUESTIONS[0];
+      if (!question.trim()) setQuestion(effectiveQ);
+      const state = computeManualHexagramState(coins, dayStem, effectiveQ);
+      setActiveCoins(coins);
+      setMetadata(buildCurrentMetadata(effectiveQ));
+      setHexagramState(state);
+      resetInterpretationStream();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dayStem, notes, question, topic],
+  );
 
-    const flip = () => (Math.random() < 0.5 ? 2 : 3); // 2 = Yin, 3 = Yang
-    const f1 = flip();
-    const f2 = flip();
-    const f3 = flip();
-    const sum = f1 + f2 + f3; // 6, 7, 8, or 9
+  // Toss single coin line (1..6)
+  const tossNextAutoLine = () => {
+    if (isFlipping || autoCoins.length >= 6) return;
+    setIsFlipping(true);
+    setFlipId((n) => n + 1);
+
+    const tossFace = () => (Math.random() < 0.5 ? 2 : 3);
+    const f1 = tossFace();
+    const f2 = tossFace();
+    const f3 = tossFace();
+    const sum = f1 + f2 + f3; // 6, 7, 8, 9
     setCurrentFaces([f1, f2, f3]);
 
     setTimeout(() => {
       setIsFlipping(false);
-      setCoinLines((prev) => {
+      setAutoCoins((prev) => {
         const next = [...prev, sum];
         if (next.length === 6) {
-          try {
-            const finalState = computeManualHexagramState(next, dayStem, question);
-            setHexagramState(finalState);
-          } catch (err) {
-            console.error(err);
-          }
-          setTimeout(() => setStep('result'), 1500);
+          finalizeHexagramWithCoins(next);
         }
         return next;
       });
-    }, 1400);
-  }, [isFlipping, coinLines.length, dayStem, question]);
-
-  // ── Manual-entry branch ──
-  const handleUpdateManualLine = (index: number, value: number) => {
-    const next = [...coinLines];
-    next[index] = value;
-    setCoinLines(next);
+    }, 1150);
   };
 
-  const handleSubmitManualLines = () => {
-    try {
-      const finalState = computeManualHexagramState(coinLines, dayStem, question);
-      setHexagramState(finalState);
-      setStep('result');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (err) {
-      console.error(err);
-    }
+  // Instant 6-line toss
+  const tossAllSixImmediately = () => {
+    if (isFlipping) return;
+    const tossFace = () => (Math.random() < 0.5 ? 2 : 3);
+    const coins = Array.from({ length: 6 }, () => tossFace() + tossFace() + tossFace());
+    setAutoCoins(coins);
+    finalizeHexagramWithCoins(coins);
+  };
+
+  // Manual submission
+  const handleManualSubmit = () => {
+    finalizeHexagramWithCoins(manualCoins);
+  };
+
+  // Select directly from 64 Compendium (static hexagram lookup)
+  const handleSelectCompendiumHexagram = (no: number) => {
+    setSelectedCompendiumNo(no);
+    const hex = getHexagramFull(no);
+    if (!hex) return;
+    const bits = `${hex.lower}${hex.upper}`;
+    const coins = bits.split('').map((b) => (b === '1' ? 7 : 8));
+    finalizeHexagramWithCoins(
+      coins,
+      question.trim() || `Chiêm nghiệm ý nghĩa quẻ ${hex.name} (${hex.chineseName ?? ''})`,
+    );
   };
 
   const primaryFull = hexagramState ? getHexagramFull(hexagramState.primaryInfo.no) : undefined;
   const changedFull = hexagramState ? getHexagramFull(hexagramState.changedInfo.no) : undefined;
 
-  const synthesis: KinhDichSynthesis | null = useMemo(() => {
+  const localSynthesis = useMemo(() => {
     if (!hexagramState || !metadata) return null;
     return synthesizeKinhDichReading({
       question: metadata.question,
       topic: metadata.topic,
       primaryHexagram: hexagramState.primaryInfo.name,
+      primaryHexagramMeaning: primaryFull?.overallMeaning,
       changedHexagram: hexagramState.changedInfo.name,
-      movingLines: hexagramState.movingLines.length > 0 ? hexagramState.movingLines.join(', ') : 'Không có',
+      changedHexagramMeaning: changedFull?.overallMeaning,
+      movingLines:
+        hexagramState.movingLines.length > 0
+          ? hexagramState.movingLines.join(', ')
+          : 'Không có',
       sixLines: hexagramState.primaryLines.join(', '),
     });
-  }, [hexagramState, metadata]);
+  }, [hexagramState, metadata, primaryFull, changedFull]);
 
-  const handleGetAIReading = async () => {
-    if (!hexagramState || !metadata) return;
-    setAiState('loading');
+  // Trigger Streaming Interpretation via POST /api/ai/interpret
+  const handleStartStreamingInterpret = async () => {
+    if (!hexagramState) return;
+    const effectiveQuestion = question.trim() || metadata?.question || QUICK_QUESTIONS[0];
+    const updatedMeta = buildCurrentMetadata(effectiveQuestion);
+    setMetadata(updatedMeta);
 
-    const payload = {
-      question: metadata.question,
-      topic: metadata.topic,
-      userNotes: metadata.notes,
-      primaryHexagram: hexagramState.primaryInfo.name,
-      changedHexagram: hexagramState.changedInfo.name,
-      primaryHexagramNo: hexagramState.primaryInfo.no,
-      changedHexagramNo: hexagramState.changedInfo.no,
-      movingLines: hexagramState.movingLines.length > 0 ? hexagramState.movingLines.join(', ') : 'Không có',
-      sixLines: hexagramState.primaryLines.join(', '),
-      castingDateTime: `${metadata.localTime} ${metadata.gregorianDate}`,
-      timezone: metadata.timezone,
-      readingTone: 'kinhdichai_signature',
-      method: method === 'manual' ? 'manual-real-life' : 'auto-casting',
-      synthesisContext: synthesis,
-      userMemorySummary: buildMemorySummaryForPrompt(
-        buildUserProfileFromHistory(getLocalReadingHistory()),
-        getLocalReadingHistory(5),
-      ),
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setStreamStatus('streaming');
+    setThinkingText('');
+    setIsThinkingActive(false);
+    setMarkdownAnswer('');
+    setCitations([]);
+    setStreamError(null);
+    setStreamDurationMs(undefined);
+
+    const movingTexts = (primaryFull?.lines ?? [])
+      .filter((l) => hexagramState.movingLines.includes(l.lineNo))
+      .map((l) => ({
+        lineNo: l.lineNo,
+        originalText: l.originalText,
+        translationVi: l.translationVi,
+        modernAdvice: l.modernAdvice,
+      }));
+
+    const payload: InterpretHexagramPayload = {
+      question: effectiveQuestion,
+      topic,
+      notes: notes.trim() || undefined,
+      model: selectedModel,
+      enableThinking,
+      dayStem,
+      castingTime: `${updatedMeta.localTime} ${updatedMeta.gregorianDate}`,
+      primaryHexagram: {
+        no: hexagramState.primaryInfo.no,
+        name: hexagramState.primaryInfo.name,
+        chineseName: primaryFull?.chineseName,
+        symbol: primaryFull?.symbol,
+        palace: hexagramState.primaryInfo.palace,
+        palaceStage: hexagramState.primaryInfo.palaceStage,
+        palaceElement: String(hexagramState.primaryInfo.palaceElement ?? ''),
+        judgmentZh: primaryFull?.judgmentZh,
+        judgment: primaryFull?.judgment,
+        imageZh: primaryFull?.imageZh,
+        image: primaryFull?.image,
+      },
+      changedHexagram: {
+        no: hexagramState.changedInfo.no,
+        name: hexagramState.changedInfo.name,
+        chineseName: changedFull?.chineseName,
+        symbol: changedFull?.symbol,
+        judgmentZh: changedFull?.judgmentZh,
+        judgment: changedFull?.judgment,
+        imageZh: changedFull?.imageZh,
+        image: changedFull?.image,
+      },
+      nuclearHexagram: {
+        no: hexagramState.nuclearInfo.no,
+        name: hexagramState.nuclearInfo.name,
+        chineseName: getHexagramFull(hexagramState.nuclearInfo.no)?.chineseName,
+      },
+      movingLines: hexagramState.movingLines,
+      movingLineTexts: movingTexts,
+      lineDetails: hexagramState.primaryDetails,
     };
 
+    let accumulatedAnswer = '';
+
     try {
-      let finalRes: AIReadingResponse;
-      try {
-        const response = await fetch('/api/read-hexagram', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!response.ok) throw new Error('API failed');
-        finalRes = await response.json();
-      } catch (err) {
-        console.warn('Backend API failed, using mock:', err);
-        finalRes = await mockAIHexagramReading(metadata, hexagramState, 'kinhdichai_signature');
+      const resp = await fetch('/api/ai/interpret', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      if (!resp.ok || !resp.body) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${resp.status}`);
       }
 
-      setAiResponse(finalRes);
-      setAiState('done');
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let sseBuffer = '';
 
-      const id = saveReadingToLocalMemory({
-        type: 'iching',
-        question: metadata.question,
-        topic: metadata.topic,
-        hexagram: {
-          primary: hexagramState.primaryInfo.name,
-          changed: hexagramState.changedInfo.name,
-          movingLines: hexagramState.movingLines,
-        },
-        synthesis,
-        aiAnswer: finalRes,
-      });
-      setReadingId(id);
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        sseBuffer += decoder.decode(value, { stream: true });
+
+        const frames = sseBuffer.split('\n\n');
+        sseBuffer = frames.pop() ?? '';
+
+        for (const frame of frames) {
+          const dataLine = frame
+            .split('\n')
+            .find((l) => l.startsWith('data: '));
+          if (!dataLine) continue;
+
+          let evt: InterpretStreamEvent;
+          try {
+            evt = JSON.parse(dataLine.slice(6)) as InterpretStreamEvent;
+          } catch {
+            continue;
+          }
+
+          if (evt.type === 'citations') {
+            setCitations(evt.citations);
+          } else if (evt.type === 'thinking') {
+            setIsThinkingActive(true);
+            setThinkingText((prev) => prev + evt.delta);
+          } else if (evt.type === 'delta') {
+            setIsThinkingActive(false);
+            accumulatedAnswer += evt.delta;
+            setMarkdownAnswer(accumulatedAnswer);
+          } else if (evt.type === 'error') {
+            setIsThinkingActive(false);
+            setStreamError({ message: evt.message, guideLine: evt.guideLine });
+            setStreamStatus('error');
+            return;
+          } else if (evt.type === 'done') {
+            setIsThinkingActive(false);
+            setStreamDurationMs(evt.durationMs);
+            setStreamStatus('done');
+          }
+        }
+      }
+
+      setStreamStatus((prev) => (prev === 'error' ? 'error' : 'done'));
+
+      if (accumulatedAnswer.trim()) {
+        saveReadingToLocalMemory({
+          type: 'iching',
+          question: effectiveQuestion,
+          topic,
+          hexagram: {
+            primary: hexagramState.primaryInfo.name,
+            changed: hexagramState.changedInfo.name,
+            movingLines: hexagramState.movingLines,
+          },
+          synthesis: localSynthesis,
+          aiAnswer: {
+            questionEcho: effectiveQuestion,
+            questionContext: {
+              questionType: 'yes_no_decision',
+              decisionType: 'general_guidance',
+              mainObject: topic,
+              userIntent: effectiveQuestion,
+              riskLevel: 'medium',
+              answerMode: 'reflection',
+              requiredLens: ['iching'],
+            },
+            directAnswer: accumulatedAnswer.slice(0, 260),
+            quickSummary: `${hexagramState.primaryInfo.name} → ${hexagramState.changedInfo.name}`,
+            symbolicReading: {
+              primaryHexagram: hexagramState.primaryInfo.name,
+              changedHexagram: hexagramState.changedInfo.name,
+              movingLines: hexagramState.movingLines.join(', ') || 'Tĩnh',
+            },
+            contextualInterpretation: accumulatedAnswer,
+            synthesisSummary: localSynthesis?.oneLineSummary ?? '',
+            psychologicalInterpretation: '',
+            positionAnalyses: [],
+            personalizationUsed: {
+              memoryUsed: false,
+              zodiacUsed: false,
+              referenceUsed: true,
+              synthesisUsed: true,
+            },
+            practicalAdvice: [],
+            actionableAdvice: [],
+            thingsToAvoid: [],
+            decisionChecklist: [],
+            riskNotes: [],
+            confidenceLevel: 'high',
+            decisionSignal: localSynthesis?.mainSignal ?? 'reflection',
+            finalMessage: primaryFull?.image ?? 'Thuận lý tự nhiên, giữ tâm trung chính.',
+          },
+        });
+      }
     } catch (err) {
-      console.error(err);
-      setAiState('idle');
+      if (controller.signal.aborted) {
+        setIsThinkingActive(false);
+        setStreamStatus(accumulatedAnswer ? 'done' : 'idle');
+        return;
+      }
+      setIsThinkingActive(false);
+      setStreamError({
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Không thể kết nối luồng AI. Phần kinh văn bên trái vẫn hiển thị đầy đủ.',
+        guideLine: `Bật Ollama local: ollama serve && ollama pull ${selectedModel}`,
+      });
+      setStreamStatus('error');
     }
-
-    setTimeout(() => {
-      document.getElementById('ai-reading-result')?.scrollIntoView({ behavior: 'smooth' });
-    }, 100);
   };
 
-  const reset = () => {
-    setStep('intro');
-    setMethod(null);
-    setTopic(TOPICS[0]);
-    setQuestion('');
-    setNotes('');
-    setManualDate('');
-    setManualTime('');
-    setDayStem('Mậu');
-    setCoinLines(DEFAULT_COIN_LINES);
-    setCurrentFaces([3, 3, 3]);
-    setMetadata(null);
+  const handleStopStream = () => {
+    abortRef.current?.abort();
+  };
+
+  const handleReset = () => {
+    resetInterpretationStream();
     setHexagramState(null);
-    setAiState('idle');
-    setAiResponse(null);
-    setReadingId(undefined);
+    setMetadata(null);
+    setAutoCoins([]);
+    setActiveCoins(undefined);
   };
+
+  // Partial preview lines while tossing coins
+  const partialAutoLines: LineType[] = Array.from({ length: 6 }, (_, i) => {
+    const val = autoCoins[i];
+    if (!val) return 'yin';
+    return val === 7 || val === 9 ? 'yang' : 'yin';
+  });
+  const partialAutoMoving = autoCoins
+    .map((v, i) => (v === 6 || v === 9 ? i + 1 : 0))
+    .filter(Boolean);
 
   return (
-    <div className="kd-vip-container fade-in">
-      <div className="kd-vip-glow" />
-      <div className="kd-vip-stars" />
-
-      <div className="kd-motif-left">
-        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="50" cy="50" r="40" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
-          <path d="M50 10 L50 90 M10 50 L90 50" stroke="currentColor" strokeWidth="1" opacity="0.5" />
-        </svg>
-      </div>
-      <div className="kd-motif-right">
-        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="50" cy="50" r="45" stroke="currentColor" strokeWidth="1" opacity="0.3" />
-          <circle cx="50" cy="50" r="30" stroke="currentColor" strokeWidth="2" />
-          <circle cx="50" cy="50" r="15" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" />
-        </svg>
-      </div>
-
-      <div className="kd-vip-content mx-auto max-w-[960px] px-4 pb-20">
-        {step === 'intro' && (
-          <div className="fade-in mx-auto max-w-[640px] py-16 text-center">
-            <p className="mb-3 text-[0.78rem] font-black uppercase tracking-[0.22em] text-gold">Kinh Dịch</p>
-            <h2 className="mb-4 font-heading text-4xl text-gold-soft md:text-5xl">Nghi Lễ Lập Quẻ</h2>
-            <p className="mx-auto mb-10 max-w-[520px] text-foreground/70">
-              Tập trung vào câu hỏi thật của bạn, chọn cách gieo quẻ, rồi để 64 quẻ và AI cùng soi chiếu tình huống hiện tại.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button
-                size="lg"
-                className="h-12 rounded-2xl bg-gold px-6 text-base font-extrabold text-[#000] hover:bg-gold-soft"
-                onClick={goToMethodStep}
-              >
-                Bắt đầu nghi lễ
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-12 rounded-2xl border-gold-soft/40 px-6 text-base text-gold-soft hover:bg-gold-soft/10"
-                onClick={goToQuickStep}
-              >
-                Xem nhanh (quẻ ngẫu nhiên theo chủ đề)
-              </Button>
+    <div className="kd-zen-shell fade-in">
+      <div className="kd-zen-inner mx-auto w-[min(var(--container),calc(100%-32px))] py-8 md:py-11">
+        {/* Workspace Header + Compact Ollama Status Bar */}
+        <div className="mb-7 flex flex-col justify-between gap-4 border-b border-border pb-6 lg:flex-row lg:items-end">
+          <div>
+            <div className="mb-1.5 inline-flex items-center gap-2 text-xs font-bold tracking-[0.18em] text-gold-soft uppercase">
+              <span className="seal-stamp size-5 text-[0.65rem]">卜</span>
+              <span>Không Gian Vấn Đạo · Lục Hào Chu Dịch</span>
             </div>
+            <h1 className="m-0 font-heading text-2xl font-bold text-foreground md:text-3xl">
+              Lập Quẻ Kinh Dịch & Đối Chiếu Cổ Thư
+            </h1>
           </div>
-        )}
 
-        {step === 'quick' && (
-          <div className="fade-in">
-            <Button variant="ghost" className="mb-4 text-muted-foreground" onClick={() => setStep('intro')}>
-              ← Quay lại
-            </Button>
-            <ReadingSection />
+          <div className="w-full lg:max-w-[500px]">
+            <OllamaStatusBar
+              health={health}
+              loading={healthLoading}
+              selectedModel={selectedModel}
+              onSelectModel={setSelectedModel}
+              onRefresh={checkOllamaHealth}
+            />
           </div>
-        )}
+        </div>
 
-        {step === 'method' && (
-          <Card className="fade-in mx-auto max-w-[640px] border-border-gold/30 bg-card-soft">
-            <CardContent className="pt-2">
-              <p className="mb-1 text-[0.78rem] font-black uppercase tracking-[0.2em] text-gold">Tập Trung Ý Niệm</p>
-              <h2 className="mb-2 font-heading text-2xl text-gold-soft">Chọn chủ đề và đặt câu hỏi</h2>
-              <p className="mb-6 text-sm text-muted-foreground">
-                Câu hỏi càng rõ, quẻ càng dễ soi đúng trọng tâm. Sau đó chọn cách lập quẻ phù hợp với bạn.
-              </p>
+        {/* ============================================================
+            STAGE 1: RITUAL CASTING / HEXAGRAM INPUT (Before Result)
+        ============================================================ */}
+        {!hexagramState && (
+          <div className="mx-auto max-w-[980px] space-y-6">
+            {/* Step 1: Question & Context Card */}
+            <div className="oriental-card p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="m-0 font-heading text-lg font-bold text-foreground">
+                  1. Định Tâm & Khởi Ý Niệm Câu Hỏi
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  Nhất sự nhất chiếm — Mỗi quẻ soi rõ một việc trọng tâm
+                </span>
+              </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-sm text-muted-foreground">Chủ đề</label>
-                  <Select value={topic} onValueChange={(v) => v && setTopic(v)}>
-                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {TOPICS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <label htmlFor="kd-topic">Lĩnh vực cần soi chiếu</label>
+                  <select
+                    id="kd-topic"
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                  >
+                    {TOPICS.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+
                 <div>
-                  <label className="mb-1.5 block text-sm text-muted-foreground">Thiên can ngày (tùy chọn)</label>
-                  <Select value={dayStem} onValueChange={(v) => v && setDayStem(v)}>
-                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {heavenlyStems.map((s) => <SelectItem key={s.name} value={s.name}>{s.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <label htmlFor="kd-stem">Thiên can ngày gieo (tính Lục Thú)</label>
+                  <select
+                    id="kd-stem"
+                    value={dayStem}
+                    onChange={(e) => setDayStem(e.target.value)}
+                    className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                  >
+                    {heavenlyStems.map((s) => (
+                      <option key={s.name} value={s.name}>
+                        Can ngày {s.name} ({s.element} · {s.polarity})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
               <div className="mt-4">
-                <label className="mb-1.5 block text-sm text-muted-foreground">Câu hỏi của bạn</label>
+                <label htmlFor="kd-question">Câu hỏi của bạn</label>
                 <Textarea
+                  id="kd-question"
                   rows={2}
-                  placeholder="Ví dụ: Tôi có nên chuyển công việc trong tháng này không?"
+                  placeholder="Ví dụ: Tôi có nên chuyển sang vị trí mới trong quý này không?"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
+                  className="rounded-xl bg-background text-sm"
                 />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {QUICK_QUESTIONS.map((sampleQ) => (
+                    <button
+                      key={sampleQ}
+                      type="button"
+                      onClick={() => setQuestion(sampleQ)}
+                      className="rounded-lg border border-border bg-card-soft/70 px-2.5 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-gold hover:text-foreground"
+                    >
+                      + {sampleQ}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="mt-4">
-                <label className="mb-1.5 block text-sm text-muted-foreground">Ghi chú thêm (tùy chọn)</label>
-                <Textarea
-                  rows={2}
-                  placeholder="Bối cảnh chi tiết..."
+                <label htmlFor="kd-notes">Bối cảnh bổ sung (tùy chọn)</label>
+                <Input
+                  id="kd-notes"
+                  placeholder="Hoàn cảnh thực tế, thời hạn hoặc điều bạn đang phân vân nhất..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
+                  className="h-10 rounded-xl bg-background text-sm"
                 />
               </div>
+            </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1.5 block text-sm text-muted-foreground">Ngày gieo quẻ</label>
-                  <Input type="date" value={manualDate} onChange={(e) => setManualDate(e.target.value)} />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm text-muted-foreground">Giờ (tùy chọn)</label>
-                  <Input type="time" value={manualTime} onChange={(e) => setManualTime(e.target.value)} />
-                </div>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                * Nếu để trống, hệ thống lấy thời gian hiện tại khi bạn bắt đầu gieo.
-              </p>
+            {/* Step 2: Method Tabs */}
+            <div className="oriental-card-gold p-6">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+                <h2 className="m-0 font-heading text-lg font-bold text-foreground">
+                  2. Phương Thức Lập Quẻ
+                </h2>
 
-              <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Button
-                  disabled={!question.trim()}
-                  className="h-12 rounded-2xl bg-gold text-base font-extrabold text-[#000] hover:bg-gold-soft disabled:opacity-40"
-                  onClick={() => handleChooseMethod('auto')}
-                >
-                  Tự gieo (hiệu ứng đồng xu)
-                </Button>
-                <Button
-                  disabled={!question.trim()}
-                  variant="outline"
-                  className="h-12 rounded-2xl border-gold-soft/40 text-base text-gold-soft hover:bg-gold-soft/10 disabled:opacity-40"
-                  onClick={() => handleChooseMethod('manual')}
-                >
-                  Tôi đã gieo ngoài đời, nhập kết quả
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {step === 'casting' && method === 'auto' && (
-          <div className="fade-in grid grid-cols-1 items-start gap-7 md:grid-cols-2">
-            <Card className="border-border-gold/30 bg-card-soft text-center">
-              <CardContent className="pt-2">
-                <h3 className="mb-2 font-heading text-xl text-gold-soft">Hào {coinLines.length + 1} / 6</h3>
-                <p className="mb-6 italic text-muted-foreground">"{question}"</p>
-                <CoinFlip faces={currentFaces} isFlipping={isFlipping} flipId={flipId} />
-                <Button
-                  onClick={castSingleLine}
-                  disabled={isFlipping || coinLines.length >= 6}
-                  className="mt-7 h-12 w-full rounded-2xl bg-gold text-base font-extrabold text-[#000] hover:bg-gold-soft disabled:opacity-60"
-                >
-                  {isFlipping ? 'Đang gieo...' : `Gieo Hào ${coinLines.length + 1}`}
-                </Button>
-                <div className="mt-4 text-[0.78rem] leading-relaxed text-muted-foreground">
-                  <p className="m-0">6 = Lão Âm (Động) &nbsp; 7 = Thiếu Dương</p>
-                  <p className="m-0">8 = Thiếu Âm &nbsp; 9 = Lão Dương (Động)</p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-border-gold/30 bg-card-soft">
-              <CardContent className="pt-2">
-                <h4 className="mb-5 text-center font-heading text-lg text-gold-soft">Sự Hình Thành Quẻ</h4>
-                {coinLines.length === 0 && (
-                  <p className="text-center italic text-muted-foreground">Các hào sẽ xuất hiện từ dưới lên trên...</p>
-                )}
-                <div className="flex min-h-[120px] flex-col-reverse gap-3.5">
-                  {coinLines.map((lineVal, index) => {
-                    const isYang = lineVal === 7 || lineVal === 9;
-                    const isMoving = lineVal === 6 || lineVal === 9;
-                    return (
-                      <div key={index} className={`hex-line build-line fade-in${isMoving ? ' moving' : ''}`}>
-                        {isYang ? (
-                          <div className="line-solid" />
-                        ) : (
-                          <>
-                            <div className="line-half" />
-                            <div className="line-half" />
-                          </>
-                        )}
-                        {isMoving && (
-                          <span className="moving-label">Động ({lineVal === 6 ? 'Lão Âm' : 'Lão Dương'})</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="mt-6 flex justify-center gap-2">
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <div
-                      key={n}
-                      className={cn(
-                        'h-2.5 w-2.5 rounded-full transition-colors',
-                        n <= coinLines.length ? 'bg-gold' : 'bg-white/15',
-                      )}
-                    />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {step === 'casting' && method === 'manual' && (
-          <Card className="fade-in mx-auto max-w-[560px] border-border-gold/30 bg-card-soft">
-            <CardContent className="pt-2">
-              <h3 className="mb-1 font-heading text-xl text-gold-soft">Nhập kết quả 6 lần gieo đồng xu</h3>
-              <p className="mb-6 text-sm text-muted-foreground">
-                Hào 1 là hào dưới cùng, hào 6 là hào trên cùng — đúng thứ tự bạn đã gieo ngoài đời.
-              </p>
-              <div className="grid gap-3">
-                {DISPLAY_ORDER.map((index) => (
-                  <div key={index} className="grid grid-cols-[140px_1fr] items-center gap-3.5">
-                    <label className="text-sm text-muted-foreground">
-                      Hào {index + 1}{index === 5 ? ' — trên cùng' : index === 0 ? ' — dưới cùng' : ''}
-                    </label>
-                    <Select value={String(coinLines[index])} onValueChange={(v) => handleUpdateManualLine(index, Number(v))}>
-                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {coinLineOptions.map((opt) => (
-                          <SelectItem key={opt.value} value={String(opt.value)}>
-                            {opt.value} — {opt.label} ({opt.note})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                ))}
-              </div>
-              <Button
-                onClick={handleSubmitManualLines}
-                className="mt-8 h-12 w-full rounded-2xl bg-gold text-base font-extrabold text-[#000] hover:bg-gold-soft"
-              >
-                Lập quẻ
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {step === 'result' && hexagramState && metadata && (
-          <div className="fade-in">
-            <Card className="mb-6 border-border-gold/30 bg-card-soft">
-              <CardContent className="pt-2">
-                <p className="text-[0.78rem] font-black uppercase tracking-[0.2em] text-gold">Kết Quả Gieo Quẻ</p>
-                <h3 className="mt-1 font-heading text-2xl text-gold-soft">Chủ đề: {metadata.topic}</h3>
-                <p className="mt-2 text-lg"><strong>Hỏi:</strong> "{metadata.question}"</p>
-                {metadata.notes && (
-                  <p className="mt-1 text-sm italic text-muted-foreground">Ghi chú: {metadata.notes}</p>
-                )}
-                <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
-                  <span>Lịch dương: {metadata.gregorianDate}{metadata.manualOverride && ' (Thủ công)'}</span>
-                  <span>Thời gian: {metadata.localTime}</span>
-                  <span>Múi giờ: {metadata.timezone}</span>
-                  <span>Thiên can: {dayStem}</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <HexagramChart state={hexagramState} primaryFull={primaryFull} changedFull={changedFull} />
-
-            {synthesis && (
-              <div className="mt-6">
-                <KinhDichSynthesisDisplay synthesis={synthesis} />
-              </div>
-            )}
-
-            <div className="mt-8 rounded-2xl border border-border bg-[rgba(112,66,163,0.05)] p-7">
-              {aiState === 'idle' && (
-                <div className="text-center">
-                  <h3 className="mb-3 font-heading text-2xl text-gold-soft">Nhận Lời Khuyên Từ Vũ Trụ</h3>
-                  <p className="mb-5 text-foreground/70">
-                    Kinh Dịch AI sẽ tổng hợp hào động, tượng quẻ và câu hỏi của bạn để đưa ra luận giải chi tiết.
-                  </p>
-                  <Button
-                    onClick={handleGetAIReading}
-                    size="lg"
-                    className="h-12 rounded-2xl px-6 text-base font-extrabold text-white"
-                    style={{ background: 'linear-gradient(135deg, #7042a3, #2a4b8d)' }}
+                <div className="inline-flex flex-wrap rounded-xl border border-border bg-card-soft p-1 text-xs font-medium">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEntryTab('auto');
+                      onModeChange?.('casting');
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors',
+                      entryTab === 'auto'
+                        ? 'bg-background font-semibold text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
                   >
-                    Luận Quẻ Bằng AI
-                  </Button>
+                    <Compass className="size-3.5" />
+                    Gieo 3 Đồng Xu
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEntryTab('manual');
+                      onModeChange?.('manual');
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors',
+                      entryTab === 'manual'
+                        ? 'bg-background font-semibold text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <SlidersHorizontal className="size-3.5" />
+                    Nhập 6 Hào Ngoài Đời
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEntryTab('compendium');
+                      onModeChange?.('ai-reading');
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors',
+                      entryTab === 'compendium'
+                        ? 'bg-background font-semibold text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <Sparkles className="size-3.5" />
+                    Tra Cứu 64 Quẻ
+                  </button>
+                </div>
+              </div>
+
+              {/* TAB A: 3-Coin Casting */}
+              {entryTab === 'auto' && (
+                <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-2">
+                  <div className="text-center">
+                    <p className="m-0 text-xs font-semibold tracking-wider text-gold-soft uppercase">
+                      Lần gieo thứ {Math.min(6, autoCoins.length + 1)} / 6 (từ Hào 1 lên Hào 6)
+                    </p>
+                    <CoinFlip faces={currentFaces} isFlipping={isFlipping} flipId={flipId} />
+
+                    <div className="flex flex-wrap justify-center gap-2.5">
+                      <Button
+                        size="lg"
+                        disabled={isFlipping || autoCoins.length >= 6}
+                        onClick={tossNextAutoLine}
+                        className="h-11 rounded-xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
+                      >
+                        {isFlipping
+                          ? 'Đồng xu đang xoay...'
+                          : `Gieo Hào ${autoCoins.length + 1}`}
+                      </Button>
+
+                      <Button
+                        size="lg"
+                        variant="outline"
+                        disabled={isFlipping}
+                        onClick={tossAllSixImmediately}
+                        className="h-11 rounded-xl border-border-gold bg-background px-4 text-sm font-medium text-foreground hover:bg-card-soft"
+                      >
+                        <Zap className="mr-1.5 size-3.5 text-gold-soft" />
+                        Lập nhanh 6 hào
+                      </Button>
+                    </div>
+
+                    <p className="mt-3 mb-0 text-xs text-muted-foreground">
+                      6 = Lão Âm (× Động) · 7 = Thiếu Dương · 8 = Thiếu Âm · 9 = Lão Dương (○ Động)
+                    </p>
+                  </div>
+
+                  {/* Live Formation Preview */}
+                  <div className="rounded-xl border border-border bg-card-soft/50 p-5 text-center">
+                    <h3 className="m-0 font-heading text-base font-bold text-foreground">
+                      Hình Tượng Sáu Hào Đang Lập
+                    </h3>
+                    {autoCoins.length === 0 ? (
+                      <p className="my-10 text-sm italic text-muted-foreground">
+                        Sáu hào sẽ hiển thị tuần tự từ Hào 1 (dưới cùng) lên Hào 6 (trên cùng)...
+                      </p>
+                    ) : (
+                      <div className="mx-auto my-3 max-w-[230px]">
+                        <HexagramSvg
+                          lines={partialAutoLines.map((t, idx) =>
+                            idx < autoCoins.length ? t : 'yin',
+                          )}
+                          movingLines={partialAutoMoving}
+                          coinValues={autoCoins}
+                          size="md"
+                        />
+                      </div>
+                    )}
+                    <div className="mt-2 flex justify-center gap-1.5">
+                      {[1, 2, 3, 4, 5, 6].map((n) => (
+                        <span
+                          key={n}
+                          className={cn(
+                            'inline-block h-1.5 w-6 rounded-full transition-colors',
+                            n <= autoCoins.length ? 'bg-gold' : 'bg-border',
+                          )}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {aiState === 'loading' && (
-                <div className="py-10 text-center">
-                  <div className="pulse-circle mx-auto mb-5 h-[60px] w-[60px]" />
-                  <p className="text-xl font-bold text-gold">Đang kết nối với trí tuệ cổ xưa...</p>
-                  <p className="italic text-foreground/60">Giải mã tượng quẻ theo câu hỏi của bạn.</p>
+              {/* TAB B: Manual 6-Line Input */}
+              {entryTab === 'manual' && (
+                <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[1.2fr_0.8fr]">
+                  <div className="space-y-2.5">
+                    {DISPLAY_ORDER.map((idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-[120px_1fr] items-center gap-3 rounded-xl border border-border bg-card-soft/40 px-3.5 py-2"
+                      >
+                        <span className="text-xs font-semibold text-foreground">
+                          Hào {idx + 1}
+                          {idx === 5 ? ' (Thượng)' : idx === 0 ? ' (Sơ)' : ''}
+                        </span>
+                        <select
+                          aria-label={`Chọn giá trị Hào ${idx + 1}`}
+                          value={manualCoins[idx]}
+                          onChange={(e) => {
+                            const next = [...manualCoins];
+                            next[idx] = Number(e.target.value);
+                            setManualCoins(next);
+                          }}
+                          className="h-9 rounded-lg border border-input bg-background px-2.5 py-0 text-xs font-medium"
+                        >
+                          {coinLineOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.value} — {opt.label} ({opt.note})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+
+                    <Button
+                      size="lg"
+                      onClick={handleManualSubmit}
+                      className="mt-3 h-11 w-full rounded-xl bg-foreground text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
+                    >
+                      An Quẻ Lục Hào & Xem Kinh Văn
+                    </Button>
+                  </div>
+
+                  {/* Live SVG Preview of Manual Selection */}
+                  <div className="rounded-xl border border-border bg-card-soft/50 p-5 text-center">
+                    <p className="m-0 text-xs font-bold tracking-wider text-gold-soft uppercase">
+                      Xem Trước Sơ Đồ Quẻ
+                    </p>
+                    {(() => {
+                      const preview = computeManualHexagramState(
+                        manualCoins,
+                        dayStem,
+                        question || 'Preview',
+                      );
+                      const pFull = getHexagramFull(preview.primaryInfo.no);
+                      return (
+                        <>
+                          <h4 className="mt-1 font-heading text-xl font-bold text-foreground">
+                            {preview.primaryInfo.name}
+                          </h4>
+                          <p className="m-0 font-cjk text-sm text-muted-foreground">
+                            {pFull?.symbol} {pFull?.chineseName}
+                          </p>
+                          <div className="mx-auto my-3 max-w-[220px]">
+                            <HexagramSvg
+                              lines={preview.primaryLines}
+                              movingLines={preview.movingLines}
+                              coinValues={manualCoins}
+                              size="sm"
+                            />
+                          </div>
+                          {preview.movingLines.length > 0 && (
+                            <p className="m-0 text-xs text-cinnabar-text font-medium">
+                              Biến sang: {preview.changedInfo.name}
+                            </p>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
                 </div>
               )}
 
-              {aiState === 'done' && aiResponse && (
-                <div id="ai-reading-result">
-                  <AIReadingDisplay response={aiResponse} readingId={readingId} />
+              {/* TAB C: 64 Hexagrams Quick Compendium Selector */}
+              {entryTab === 'compendium' && (
+                <div>
+                  <p className="mt-0 mb-3 text-xs text-muted-foreground">
+                    Chọn bất kỳ quẻ nào trong 64 quẻ Chu Dịch để đọc nguyên văn Thoán từ, Đại Tượng
+                    truyện, 6 Hào từ và vấn đạo cùng Qwen AI:
+                  </p>
+                  <div className="grid max-h-[340px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
+                    {HEXAGRAMS_FULL.map((h) => (
+                      <button
+                        key={h.no}
+                        type="button"
+                        onClick={() => handleSelectCompendiumHexagram(h.no)}
+                        className={cn(
+                          'flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-colors hover:border-gold',
+                          selectedCompendiumNo === h.no
+                            ? 'border-border-gold bg-card-soft'
+                            : 'border-border bg-background/70',
+                        )}
+                      >
+                        <span className="font-cjk text-2xl leading-none text-gold-soft">
+                          {h.symbol}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold text-foreground">
+                            {h.no}. {h.name}
+                          </div>
+                          <div className="truncate font-cjk text-[0.7rem] text-muted-foreground">
+                            {h.chineseName}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
+          </div>
+        )}
 
-            <div className="mt-8 text-center">
-              <Button variant="outline" className="border-gold text-gold hover:bg-gold/10" onClick={reset}>
-                Gieo Quẻ Khác
+        {/* ============================================================
+            STAGE 2: 2-COLUMN DESKTOP / MOBILE STACK RESULT & STREAMING AI
+        ============================================================ */}
+        {hexagramState && (
+          <div className="space-y-6">
+            {/* Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="rounded-md bg-card-soft px-2.5 py-1 font-semibold text-foreground">
+                  {metadata?.topic}
+                </span>
+                <span>· Lập lúc {metadata?.localTime} ({metadata?.gregorianDate})</span>
+                <span>· Can ngày {dayStem}</span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleReset}
+                className="rounded-lg border-border-gold text-xs"
+              >
+                <RotateCcw className="mr-1.5 size-3.5" />
+                Gieo / Chọn Quẻ Khác
               </Button>
+            </div>
+
+            {/* CORE 2-COLUMN NEO-ORIENTAL WORKSPACE */}
+            <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+              {/* LEFT COLUMN (5/12): SVG Hexagram + Classical Texts */}
+              <div className="lg:col-span-5">
+                <HexagramClassicalPanel
+                  state={hexagramState}
+                  coinValues={activeCoins}
+                  primaryFull={primaryFull}
+                  changedFull={changedFull}
+                />
+              </div>
+
+              {/* RIGHT COLUMN (7/12): Question Box + Qwen Streaming Interpretation + RAG Citations */}
+              <div className="space-y-5 lg:col-span-7">
+                <div className="oriental-card-gold p-5 md:p-6">
+                  <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="seal-stamp size-8 text-sm">論</span>
+                      <div>
+                        <h2 className="m-0 font-heading text-lg font-bold text-foreground">
+                          Không Gian Luận Giải AI & Cổ Thư
+                        </h2>
+                        <p className="m-0 text-xs text-muted-foreground">
+                          Mô hình cục bộ <strong className="text-foreground">{selectedModel}</strong>{' '}
+                          kết hợp truy xuất RAG song ngữ Trung–Việt
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Question Editor for immediate or follow-up inquiry */}
+                  <div className="rounded-xl border border-border bg-card-soft/45 p-3.5">
+                    <label
+                      htmlFor="interpret-question-box"
+                      className="mb-1.5 block text-xs font-semibold text-muted-foreground"
+                    >
+                      Câu hỏi vấn đạo (có thể điều chỉnh để luận sâu khía cạnh khác của quẻ):
+                    </label>
+                    <Textarea
+                      id="interpret-question-box"
+                      rows={2}
+                      value={question}
+                      onChange={(e) => setQuestion(e.target.value)}
+                      className="rounded-lg bg-background text-sm"
+                    />
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {hexagramState.primaryInfo.name}
+                        {hexagramState.movingLines.length > 0
+                          ? ` (Động hào ${hexagramState.movingLines.join(', ')}) → ${hexagramState.changedInfo.name}`
+                          : ' (Quẻ tĩnh)'}
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="m-0 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+                          <input
+                            type="checkbox"
+                            checked={enableThinking}
+                            onChange={(e) => setEnableThinking(e.target.checked)}
+                            className="size-3.5 rounded accent-[var(--gold)]"
+                          />
+                          <span>Suy luận sâu (&lt;think&gt;)</span>
+                        </label>
+
+                        {streamStatus === 'streaming' ? (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={handleStopStream}
+                            className="h-9 rounded-lg px-4 text-xs font-semibold"
+                          >
+                            <Square className="mr-1.5 size-3.5" />
+                            Dừng Luận Giải
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={handleStartStreamingInterpret}
+                            className="h-9 rounded-lg bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
+                          >
+                            <Send className="mr-1.5 size-3.5" />
+                            {streamStatus === 'done'
+                              ? 'Luận Giải Lại Câu Hỏi Này'
+                              : 'Khởi Sự Luận Giải AI'}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Idle Prompt State */}
+                  {streamStatus === 'idle' && (
+                    <div className="mt-5 rounded-xl border border-dashed border-border-gold/60 bg-background/50 p-6 text-center">
+                      <p className="m-0 font-heading text-base font-semibold text-foreground">
+                        Sẵn sàng đối chiếu Kinh Văn & Luận Giải
+                      </p>
+                      <p className="mx-auto mt-1.5 mb-0 max-w-[460px] text-xs leading-relaxed text-muted-foreground">
+                        Nhấn <strong>“Khởi Sự Luận Giải AI”</strong> để truy xuất các điển tịch tương
+                        ứng từ Tứ Thư, Kinh Thi, Sở Từ và khởi chạy phân tích 4 phần trực tiếp từ{' '}
+                        <code>{selectedModel}</code>.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Qwen3 <think>...</think> Collapsible Block */}
+                  {(thinkingText || isThinkingActive) && (
+                    <div className="mt-5">
+                      <ThinkingAccordion
+                        thinkingText={thinkingText}
+                        isThinkingActive={isThinkingActive}
+                      />
+                    </div>
+                  )}
+
+                  {/* Streaming / Completed Markdown Interpretation */}
+                  {(markdownAnswer || (streamStatus === 'streaming' && !isThinkingActive)) && (
+                    <div className="mt-5 rounded-xl border border-border bg-background/70 p-5 md:p-6">
+                      <MarkdownRenderer
+                        content={markdownAnswer}
+                        streaming={streamStatus === 'streaming'}
+                      />
+
+                      {streamStatus === 'done' && streamDurationMs !== undefined && (
+                        <div className="mt-5 flex items-center justify-between border-t border-border pt-3 text-[0.72rem] text-muted-foreground">
+                          <span>Hoàn tất luận giải bởi {selectedModel}</span>
+                          <span>{(streamDurationMs / 1000).toFixed(1)}s · Đã lưu vào Nhật ký</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Graceful Resilience Fallback when Ollama is Offline */}
+                  {streamStatus === 'error' && streamError && (
+                    <div className="mt-5 space-y-3 rounded-xl border border-amber-500/40 bg-card-soft p-4 text-sm">
+                      <div className="font-semibold text-foreground">
+                        Chưa thể kết nối luồng AI cục bộ
+                      </div>
+                      <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+                        {streamError.message}
+                      </p>
+                      {streamError.guideLine && (
+                        <div className="rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-gold-soft">
+                          {streamError.guideLine}
+                        </div>
+                      )}
+                      {localSynthesis && (
+                        <div className="border-t border-border pt-3 text-xs leading-relaxed text-foreground/90">
+                          <strong>Tóm lược nhanh theo luật Dịch học truyền thống: </strong>
+                          {localSynthesis.overview} {localSynthesis.primaryHexagramSummary}{' '}
+                          {localSynthesis.movingLinesSummary} {localSynthesis.changedHexagramSummary}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* RAG Classical Citations Accordion */}
+                <ClassicalCitationsPanel citations={citations} />
+              </div>
             </div>
           </div>
         )}

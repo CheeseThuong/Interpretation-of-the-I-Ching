@@ -108,6 +108,31 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
     });
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Không thể kết nối Ollama';
+    // Cloud fallback on Vercel when local Ollama is unreachable but GROQ_API_KEY is configured
+    if (process.env.GROQ_API_KEY) {
+      const cloudModel = 'qwen/qwen3-32b';
+      return sendJson(res, 200, {
+        online: true,
+        baseUrl: 'cloud://groq-qwen-fallback',
+        configuredChatModel: cloudModel,
+        configuredEmbedModel,
+        numCtx,
+        models: [
+          {
+            name: cloudModel,
+            size: 0,
+            parameterSize: '32B (Cloud Fallback)',
+            isEmbedding: false,
+          },
+        ],
+        chatModels: [cloudModel],
+        embedModels: [],
+        hasConfiguredChatModel: true,
+        hasConfiguredEmbedModel: false,
+        ragIndex,
+      });
+    }
+
     return sendJson(res, 200, {
       online: false,
       baseUrl,

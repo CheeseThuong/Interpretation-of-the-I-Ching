@@ -6,7 +6,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ClassicalRagChunk, RagCitation, RagIndexManifest } from '../../types/rag.js';
-import { buildCrossLingualQuery, stripVietnameseAccents } from './concepts.js';
+import {
+  buildCrossLingualQuery,
+  scoreCrossLingualLexical,
+  stripVietnameseAccents,
+} from './concepts.js';
 
 interface LoadedRagStore {
   mtimeMs: number;
@@ -115,27 +119,10 @@ async function embedQueryWithOllama(
   }
 }
 
-function computeLexicalScore(
-  chunk: ClassicalRagChunk,
-  queryTokensVi: string[],
-  matchedConcepts: string[],
-): number {
-  let score = 0;
-  for (const kw of chunk.keywords) {
-    if (matchedConcepts.includes(kw)) {
-      score += 0.22;
-    }
-  }
-  const searchableVi = stripVietnameseAccents(
-    `${chunk.title} ${chunk.chapter} ${chunk.content_vi ?? ''} ${chunk.keywords.join(' ')}`,
-  );
-  for (const tok of queryTokensVi) {
-    if (tok.length >= 3 && searchableVi.includes(tok)) {
-      score += 0.08;
-    }
-  }
-  return Math.min(0.85, score);
+function _unusedPlaceholder() {
+  return null;
 }
+void _unusedPlaceholder;
 
 export async function retrieveForHexagramReading(params: {
   question: string;
@@ -161,8 +148,8 @@ export async function retrieveForHexagramReading(params: {
   const topKClassical = params.topKClassical ?? 4;
   const baseUrl = params.ollamaBaseUrl || process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
   const embedModel =
-    params.ollamaEmbedModel ||
     store.manifest.embedModel ||
+    params.ollamaEmbedModel ||
     process.env.OLLAMA_EMBED_MODEL ||
     'qwen3-embedding:0.6b';
 
@@ -196,7 +183,7 @@ export async function retrieveForHexagramReading(params: {
 
   // 2. Semantic + Concept Hybrid retrieval on classical_reference (from chinese-poetry)
   const primaryCore = ichingCitations[0];
-  const { expandedQuery, matchedConcepts } = buildCrossLingualQuery({
+  const { expandedQuery, matchedConcepts, zhSearchTerms } = buildCrossLingualQuery({
     question: params.question,
     topic: params.topic,
     primaryHexagramName: params.primaryHexName,
@@ -220,7 +207,14 @@ export async function retrieveForHexagramReading(params: {
   store.corpus.forEach((chunk, index) => {
     if (chunk.category !== 'classical_reference') return;
 
-    const lexScore = computeLexicalScore(chunk, queryTokensVi, matchedConcepts);
+    const lexScore = scoreCrossLingualLexical({
+      contentZh: chunk.content_zh,
+      searchableVi: `${chunk.title} ${chunk.chapter} ${chunk.content_vi ?? ''}`,
+      chunkKeywords: chunk.keywords,
+      matchedConcepts,
+      zhSearchTerms,
+      viTokens: queryTokensVi,
+    });
     let denseScore = 0;
 
     if (queryVec && store.vectors && queryVec.length === dim) {

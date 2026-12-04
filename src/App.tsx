@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Header, { type TabType } from './components/Header';
 import HeroSection from './components/sections/HeroSection';
 import KinhDichPage from './components/KinhDichPage';
@@ -8,6 +8,7 @@ import GallerySection from './components/sections/GallerySection';
 import JournalSection from './components/sections/JournalSection';
 import Footer from './components/Footer';
 import { useScrollReveal } from './hooks/useScrollEffects';
+import { useTheme } from './hooks/useTheme';
 
 const getInitialNavigation = (): {
   activeTab: TabType;
@@ -28,30 +29,47 @@ const getInitialNavigation = (): {
 
 const App: React.FC = () => {
   useScrollReveal();
+  const { theme, toggleTheme } = useTheme();
   const [initialNavigation] = useState(getInitialNavigation);
   const [activeTab, setActiveTab] = useState<TabType>(initialNavigation.activeTab);
-  const [kinhDichMode, setKinhDichMode] = useState<'casting' | 'manual' | 'ai-reading'>(initialNavigation.kinhDichMode);
+  const [kinhDichMode, setKinhDichMode] = useState<'casting' | 'manual' | 'ai-reading'>(
+    initialNavigation.kinhDichMode,
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = getInitialNavigation();
+      setActiveTab(next.activeTab);
+      setKinhDichMode(next.kinhDichMode);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const handleCastingClick = () => {
     setKinhDichMode('casting');
     setActiveTab('kinhdich');
-    window.history.pushState({}, '', '?mode=casting');
+    window.history.pushState({}, '', '?tab=kinhdich&mode=casting');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleManualClick = () => {
     setKinhDichMode('manual');
     setActiveTab('kinhdich');
-    // Update URL without reloading
-    window.history.pushState({}, '', '?mode=manual');
+    window.history.pushState({}, '', '?tab=kinhdich&mode=manual');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
     <>
-      <Header activeTab={activeTab} setActiveTab={setActiveTab} />
+      <Header
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
 
-      <main className="min-h-[80vh]">
+      <main className="min-h-[82vh]">
         {activeTab === 'home' && (
           <div className="fade-in">
             <HeroSection onCastingClick={handleCastingClick} onManualClick={handleManualClick} />
@@ -60,7 +78,11 @@ const App: React.FC = () => {
         )}
 
         {activeTab === 'kinhdich' && (
-          <KinhDichPage defaultMode={kinhDichMode} onModeChange={setKinhDichMode} />
+          <KinhDichPage
+            key={kinhDichMode}
+            defaultMode={kinhDichMode}
+            onModeChange={setKinhDichMode}
+          />
         )}
 
         {activeTab === 'tarot' && (
@@ -70,9 +92,7 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'journal' && (
-          <JournalSection />
-        )}
+        {activeTab === 'journal' && <JournalSection />}
       </main>
 
       <Footer />

@@ -68,6 +68,7 @@ export interface InterpretHexagramPayload {
   topic: string;
   notes?: string;
   model?: string;
+  enableThinking?: boolean;
   dayStem?: string;
   castingTime?: string;
   primaryHexagram: {
