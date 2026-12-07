@@ -6,6 +6,9 @@ import { getHexagramFull } from '../../data/hexagramsFull';
 import { trigrams } from '../../data/trigrams';
 import HexagramSvg from '../ui/HexagramSvg';
 import { Button } from '@/components/ui/button';
+import { BlurFade } from '../ui/BlurFade';
+import { SplitTextReveal } from '../ui/SplitTextReveal';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 interface HeroSectionProps {
   onCastingClick?: () => void;
@@ -41,7 +44,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onCastingClick, onManualClick
             </div>
 
             <h1 className="m-0 max-w-[720px] font-heading text-[clamp(2.15rem,4.8vw,3.75rem)] leading-[1.15] font-bold tracking-tight text-foreground">
-              Soi chiếu biến dịch bằng trí tuệ Chu Dịch & điển tịch cổ thư.
+              <SplitTextReveal text="Soi chiếu biến dịch bằng trí tuệ Chu Dịch & điển tịch cổ thư." />
             </h1>
 
             <p className="mt-5 max-w-[640px] text-base leading-[1.82] text-muted-foreground md:text-[1.05rem]">
@@ -52,22 +55,27 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onCastingClick, onManualClick
             </p>
 
             {/* Illustrated Shan-Shui Scroll Preview Banner */}
-            <div className="mt-6 overflow-hidden rounded-2xl border border-border-gold/60 bg-card shadow-[var(--shadow-card)]">
-              <div className="relative aspect-[21/9] w-full overflow-hidden">
-                <img
-                  src="/assets/illustrations/iching-hero-scroll.jpg"
-                  alt="Tranh thủy mặc Tiên Thiên Bát Quái và núi non mây mù"
-                  className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-[1.03] dark:brightness-90 dark:contrast-105"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-                <div className="absolute right-3.5 bottom-2.5 left-3.5 flex items-center justify-between text-[0.72rem] font-medium text-[#F9F6F0]">
-                  <span className="font-cjk tracking-widest">一陰一陽之謂道 · Nhất âm nhất dương chi vị Đạo</span>
-                  <span className="rounded bg-black/45 px-2 py-0.5 backdrop-blur-xs">
-                    {calendarToday.solarTermHint}
-                  </span>
+            <BlurFade delay={0.12} inView={false}>
+              <div className="mt-6 overflow-hidden rounded-2xl border border-border-gold/60 bg-card shadow-[var(--shadow-card)]">
+                <div className="relative aspect-[21/9] w-full overflow-hidden">
+                  <img
+                    src="/images/demo/hero-fuchun-scroll.jpg"
+                    width={1280}
+                    height={468}
+                    decoding="async"
+                    alt="Phú Xuân Sơn Cư Đồ (Hoàng Công Vọng, Public Domain) — Tranh thủy mặc sơn thủy cổ điển"
+                    className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-[1.03] dark:brightness-90 dark:contrast-105"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
+                  <div className="absolute right-3.5 bottom-2.5 left-3.5 flex flex-wrap items-center justify-between gap-2 text-[0.72rem] font-medium text-[#F8F5EE]">
+                    <span className="font-cjk tracking-widest">一陰一陽之謂道 · Phú Xuân Sơn Cư Đồ</span>
+                    <span className="rounded bg-black/45 px-2 py-0.5 backdrop-blur-xs">
+                      {calendarToday.solarTermHint}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            </BlurFade>
 
             <div className="mt-7 flex flex-wrap gap-3">
               <Button
@@ -158,18 +166,26 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onCastingClick, onManualClick
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
             {trigrams.map((tri) => (
-              <div
-                key={tri.bits}
-                className="flex flex-col items-center rounded-xl border border-border bg-card-soft/45 px-2.5 py-3 text-center transition-colors hover:border-gold"
-              >
-                <span className="font-cjk text-2xl leading-none text-gold-soft">{tri.symbol}</span>
-                <span className="mt-1.5 font-heading text-sm font-bold text-foreground">
-                  {tri.name}
-                </span>
-                <span className="text-[0.7rem] text-muted-foreground">
-                  {tri.nature} · Hành {tri.element}
-                </span>
-              </div>
+              <Tooltip key={tri.bits}>
+                <TooltipTrigger
+                  render={
+                    <div className="flex cursor-help flex-col items-center rounded-xl border border-border bg-card-soft/45 px-2.5 py-3 text-center transition-colors hover:border-gold" />
+                  }
+                >
+                  <span className="font-cjk text-2xl leading-none text-gold-soft">{tri.symbol}</span>
+                  <span className="mt-1.5 font-heading text-sm font-bold text-foreground">
+                    {tri.name}
+                  </span>
+                  <span className="text-[0.7rem] text-muted-foreground">
+                    {tri.nature} · Hành {tri.element}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <span>
+                    Quẻ {tri.name} ({tri.bits}) · Tượng {tri.nature} · {tri.tone}
+                  </span>
+                </TooltipContent>
+              </Tooltip>
             ))}
           </div>
         </div>

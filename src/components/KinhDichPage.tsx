@@ -38,6 +38,8 @@ import ClassicalCitationsPanel from './iching/ClassicalCitationsPanel';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { BorderBeam } from './ui/BorderBeam';
+import { Skeleton } from './ui/skeleton';
 import { cn } from '@/lib/utils';
 import '../styles/kinh-dich-vip.css';
 
@@ -102,14 +104,18 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
   // Streaming Interpretation State
   const [enableThinking, setEnableThinking] = useState(false);
   const [activeEngineLabel, setActiveEngineLabel] = useState<string>('');
-  const [streamStatus, setStreamStatus] = useState<'idle' | 'streaming' | 'done'>('idle');
+  const [streamStatus, setStreamStatus] = useState<'idle' | 'streaming' | 'done' | 'error'>('idle');
   const [thinkingText, setThinkingText] = useState('');
   const [isThinkingActive, setIsThinkingActive] = useState(false);
   const [markdownAnswer, setMarkdownAnswer] = useState('');
   const [citations, setCitations] = useState<RagCitation[]>([]);
+  const [streamError, setStreamError] = useState<{ message: string; guideLine?: string } | null>(
+    null,
+  );
   const [streamDurationMs, setStreamDurationMs] = useState<number | undefined>(undefined);
 
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef(false);
 
   const resolveSystemHealth = useCallback(
     async (customUrl?: string): Promise<{
@@ -238,11 +244,13 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
 
   const resetInterpretationStream = () => {
     abortRef.current?.abort();
+    inFlightRef.current = false;
     setStreamStatus('idle');
     setThinkingText('');
     setIsThinkingActive(false);
     setMarkdownAnswer('');
     setCitations([]);
+    setStreamError(null);
     setStreamDurationMs(undefined);
     setActiveEngineLabel('');
   };
@@ -415,15 +423,24 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     });
   }, [hexagramState, metadata, primaryFull, changedFull]);
 
-  // Trigger Streaming Interpretation (Browser-Direct Ollama OR Backend Multi-Tier SSE)
-  const handleStartStreamingInterpret = async () => {
-    if (!hexagramState) return;
+  // Trigger Streaming Interpretation (Server Multi-Tier SSE -> Optional Browser-Direct Ollama)
+  const handleStartStreamingInterpret = async (
+    e?: React.SyntheticEvent,
+    options?: { skipCache?: boolean },
+  ) => {
+    e?.preventDefault();
+    if (!hexagramState || inFlightRef.current) return;
+    inFlightRef.current = true;
+
     const effectiveQuestion = question.trim() || metadata?.question || QUICK_QUESTIONS[0];
     const updatedMeta = buildCurrentMetadata(effectiveQuestion);
     setMetadata(updatedMeta);
 
     const payload = buildPayload(effectiveQuestion, updatedMeta);
-    if (!payload) return;
+    if (!payload) {
+      inFlightRef.current = false;
+      return;
+    }
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -434,19 +451,37 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     setIsThinkingActive(false);
     setMarkdownAnswer('');
     setCitations([]);
+    setStreamError(null);
     setStreamDurationMs(undefined);
     setActiveEngineLabel('');
 
     let accumulatedAnswer = '';
+    let accumulatedThinking = '';
+    let rafPending = false;
+
+    const scheduleFlush = () => {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        setMarkdownAnswer(accumulatedAnswer);
+        if (accumulatedThinking) setThinkingText(accumulatedThinking);
+      });
+    };
 
     try {
-      // Path A: Browser-Direct Ollama (e.g. user is on Vercel and has local Ollama running!)
+      // Only use Browser-Direct Ollama when backend is NOT local-ollama (e.g. Vercel cloud host)
       const isCloudOnlySlug =
         selectedModel.startsWith('qwen/qwen3-') ||
         selectedModel.startsWith('llama-3.3-') ||
         selectedModel.startsWith('openai/');
 
-      if (browserOllamaUrl && !isCloudOnlySlug && selectedModel !== 'algorithmic-rag') {
+      if (
+        health?.mode === 'browser-ollama' &&
+        browserOllamaUrl &&
+        !isCloudOnlySlug &&
+        selectedModel !== 'algorithmic-rag'
+      ) {
         try {
           const citResp = await fetch('/api/ai/interpret', {
             method: 'POST',
@@ -469,37 +504,42 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
             signal: controller.signal,
             onThinking: (d) => {
               setIsThinkingActive(true);
-              setThinkingText((prev) => prev + d);
+              accumulatedThinking += d;
+              scheduleFlush();
             },
             onDelta: (d) => {
               setIsThinkingActive(false);
               accumulatedAnswer += d;
-              setMarkdownAnswer(accumulatedAnswer);
+              scheduleFlush();
             },
           });
 
+          setThinkingText(accumulatedThinking);
+          setMarkdownAnswer(accumulatedAnswer);
           setIsThinkingActive(false);
           setStreamDurationMs(res.durationMs);
           setStreamStatus('done');
         } catch (directErr) {
           if (controller.signal.aborted) throw directErr;
-          // Fall through seamlessly to Server Multi-Tier SSE below!
           accumulatedAnswer = '';
+          accumulatedThinking = '';
           setMarkdownAnswer('');
+          setThinkingText('');
         }
       }
 
-      // Path B: Server Multi-Tier SSE (Local Ollama -> Cloud Qwen3/Groq -> Algorithmic RAG)
+      // Server Multi-Tier SSE (Local Ollama -> Cloud AI -> Algorithmic RAG)
       if (!accumulatedAnswer) {
         const resp = await fetch('/api/ai/interpret', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...payload, skipCache: Boolean(options?.skipCache) }),
           signal: controller.signal,
         });
 
         if (!resp.ok || !resp.body) {
-          throw new Error(`HTTP ${resp.status}`);
+          const errJson = await resp.json().catch(() => ({}));
+          throw new Error((errJson as { error?: string }).error || `Máy chủ trả về HTTP ${resp.status}`);
         }
 
         const reader = resp.body.getReader();
@@ -537,19 +577,29 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
               setCitations(evt.citations);
             } else if (evt.type === 'thinking') {
               setIsThinkingActive(true);
-              setThinkingText((prev) => prev + evt.delta);
+              accumulatedThinking += evt.delta;
+              scheduleFlush();
             } else if (evt.type === 'delta') {
               setIsThinkingActive(false);
               accumulatedAnswer += evt.delta;
-              setMarkdownAnswer(accumulatedAnswer);
+              scheduleFlush();
+            } else if (evt.type === 'error') {
+              setIsThinkingActive(false);
+              setStreamError({ message: evt.message, guideLine: evt.guideLine });
+              setStreamStatus('error');
+              return;
             } else if (evt.type === 'done') {
+              setThinkingText(accumulatedThinking);
+              setMarkdownAnswer(accumulatedAnswer);
               setIsThinkingActive(false);
               setStreamDurationMs(evt.durationMs);
               setStreamStatus('done');
             }
           }
         }
-        setStreamStatus('done');
+        setThinkingText(accumulatedThinking);
+        setMarkdownAnswer(accumulatedAnswer);
+        setStreamStatus((prev) => (prev === 'error' ? 'error' : 'done'));
       }
 
       if (accumulatedAnswer.trim()) {
@@ -602,13 +652,27 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
           },
         });
       }
-    } catch {
+    } catch (err) {
       setIsThinkingActive(false);
-      setStreamStatus(accumulatedAnswer ? 'done' : 'idle');
+      if (controller.signal.aborted) {
+        setStreamStatus(accumulatedAnswer ? 'done' : 'idle');
+      } else {
+        setStreamError({
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Mất kết nối tạm thời khi đang nhận luồng luận giải.',
+          guideLine: `Kiểm tra Ollama: ollama serve && ollama pull ${selectedModel}`,
+        });
+        setStreamStatus(accumulatedAnswer ? 'done' : 'error');
+      }
+    } finally {
+      inFlightRef.current = false;
     }
   };
 
-  const handleStopStream = () => {
+  const handleStopStream = (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
     abortRef.current?.abort();
   };
 
@@ -752,8 +816,12 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                 {/* Ritual Desk Illustration Side Panel */}
                 <div className="relative hidden border-l border-border bg-card-soft/50 lg:flex lg:flex-col lg:justify-between">
                   <img
-                    src="/assets/illustrations/casting-coins-ritual.jpg"
-                    alt="Ba đồng xu cổ, bó cỏ thi và kinh thư trên bàn gỗ"
+                    src="/images/demo/casting-coins-antique.jpg"
+                    width={1280}
+                    height={912}
+                    loading="lazy"
+                    decoding="async"
+                    alt="Ba đồng xu đồng cổ lỗ vuông Trung Hoa dùng gieo quẻ Lục Hào (CC0 — Wikimedia Commons)"
                     className="h-full w-full object-cover object-center dark:brightness-90"
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 text-xs leading-relaxed text-[#F9F6F0]">
@@ -840,6 +908,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
 
                     <div className="flex flex-wrap justify-center gap-2.5">
                       <Button
+                        type="button"
                         size="lg"
                         disabled={isFlipping || autoCoins.length >= 6}
                         onClick={tossNextAutoLine}
@@ -851,6 +920,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                       </Button>
 
                       <Button
+                        type="button"
                         size="lg"
                         variant="outline"
                         disabled={isFlipping}
@@ -936,6 +1006,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                     ))}
 
                     <Button
+                      type="button"
                       size="lg"
                       onClick={handleManualSubmit}
                       className="mt-3 h-11 w-full rounded-xl bg-foreground text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
@@ -1095,7 +1166,8 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                 )}
 
                 {/* AI & RAG Streaming Card */}
-                <div className="oriental-card-gold p-5 md:p-6">
+                <div className="oriental-card-gold relative overflow-hidden p-5 md:p-6">
+                  <BorderBeam active={streamStatus === 'streaming'} />
                   <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3.5">
                     <div className="flex items-center gap-2.5">
                       <span className="seal-stamp size-8 text-sm">論</span>
@@ -1147,24 +1219,28 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
 
                         {streamStatus === 'streaming' ? (
                           <Button
+                            type="button"
                             variant="destructive"
                             size="sm"
                             onClick={handleStopStream}
                             className="h-9 rounded-lg px-4 text-xs font-semibold"
                           >
                             <Square className="mr-1.5 size-3.5" />
-                            Dừng Luận Giải
+                            Dừng tạo
                           </Button>
                         ) : (
                           <Button
+                            type="button"
                             size="sm"
-                            onClick={handleStartStreamingInterpret}
+                            onClick={(e) => handleStartStreamingInterpret(e, { skipCache: streamStatus === 'done' })}
                             className="h-9 rounded-lg bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
                           >
                             <Send className="mr-1.5 size-3.5" />
                             {streamStatus === 'done'
-                              ? 'Luận Giải Lại Câu Hỏi Này'
-                              : 'Khởi Sự Luận Giải AI'}
+                              ? 'Luận giải lại'
+                              : streamStatus === 'error'
+                                ? 'Thử lại'
+                                : 'Luận giải bằng AI'}
                           </Button>
                         )}
                       </div>
@@ -1178,9 +1254,36 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                         Sẵn sàng đối chiếu Kinh Văn & Luận Giải 4 Phần
                       </p>
                       <p className="mx-auto mt-1.5 mb-0 max-w-[480px] text-xs leading-relaxed text-muted-foreground">
-                        Nhấn <strong>“Khởi Sự Luận Giải AI”</strong> để hệ thống truy xuất điển tịch
+                        Nhấn <strong>“Luận giải bằng AI”</strong> để hệ thống truy xuất điển tịch
                         từ Tứ Thư · Kinh Thi · Sở Từ và phân tích chi tiết theo câu hỏi của bạn.
                       </p>
+                    </div>
+                  )}
+
+                  {/* Controlled Error / Retry Banner */}
+                  {streamStatus === 'error' && streamError && (
+                    <div className="mt-5 space-y-2.5 rounded-xl border border-cinnabar/40 bg-cinnabar-soft p-4 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-cinnabar-text">
+                          Luồng AI tạm thời gián đoạn
+                        </span>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={(e) => handleStartStreamingInterpret(e, { skipCache: true })}
+                          className="border-cinnabar/40 text-foreground hover:bg-background"
+                        >
+                          <RotateCcw className="mr-1 size-3" />
+                          Thử lại
+                        </Button>
+                      </div>
+                      <p className="m-0 leading-relaxed text-foreground/90">{streamError.message}</p>
+                      {streamError.guideLine && (
+                        <div className="rounded-lg border border-border bg-background/80 px-3 py-1.5 font-mono text-[0.7rem] text-muted-foreground">
+                          {streamError.guideLine}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1194,8 +1297,21 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                     </div>
                   )}
 
+                  {/* First-Token Connecting Skeleton (prevents layout jump before stream arrives) */}
+                  {streamStatus === 'streaming' && !markdownAnswer && !thinkingText && !isThinkingActive && (
+                    <div className="mt-5 space-y-2.5 rounded-xl border border-border bg-background/60 p-5">
+                      <div className="flex items-center gap-2 text-xs font-medium text-gold-soft">
+                        <Sparkles className="size-3.5 animate-spin motion-reduce:animate-none" />
+                        <span>Đang khởi tạo luồng Qwen &amp; đối chiếu điển tịch RAG...</span>
+                      </div>
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                    </div>
+                  )}
+
                   {/* Streaming / Completed Markdown Interpretation */}
-                  {(markdownAnswer || (streamStatus === 'streaming' && !isThinkingActive)) && (
+                  {(markdownAnswer || (streamStatus === 'streaming' && !isThinkingActive && Boolean(thinkingText))) && (
                     <div className="mt-5 rounded-xl border border-border bg-background/75 p-5 md:p-6">
                       <MarkdownRenderer
                         content={markdownAnswer}

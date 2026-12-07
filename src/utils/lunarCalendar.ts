@@ -189,3 +189,4 @@ export function computeDivinationCalendar(date: Date = new Date()): DivinationCa
     solarTermHint,
   };
 }
+

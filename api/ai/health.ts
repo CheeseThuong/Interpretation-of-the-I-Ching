@@ -54,7 +54,7 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
   const configuredChatModel = process.env.OLLAMA_CHAT_MODEL || 'qwen3:8b';
   const configuredEmbedModel = process.env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:0.6b';
   const numCtx = Number(process.env.OLLAMA_NUM_CTX) || 8192;
-  const ragIndex = getRagIndexStatus();
+  const ragIndex = await getRagIndexStatus();
 
   const isVercelCloud = Boolean(process.env.VERCEL) && /localhost|127\.0\.0\.1/.test(configuredUrl);
 

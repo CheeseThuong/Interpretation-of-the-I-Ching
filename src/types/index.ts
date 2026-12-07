@@ -298,4 +298,7 @@ export interface GalleryProject {
   image: string;
   alt: string;
   description: string;
+  width?: number;
+  height?: number;
+  credit?: string;
 }

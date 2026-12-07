@@ -142,8 +142,9 @@ const TarotSection: React.FC = () => {
     runRevealAndSynthesis(allDrawn, selectedSpread);
   };
 
-  const handleGetAIReading = async () => {
-    if (!selectedSpread || drawnCards.length === 0) return;
+  const handleGetAIReading = async (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    if (!selectedSpread || drawnCards.length === 0 || aiState === 'loading') return;
     setAiState('loading');
 
     const payload = {
@@ -547,6 +548,7 @@ const TarotSection: React.FC = () => {
                       AI sẽ kết nối ý nghĩa của tất cả các lá bài trong trải bài của bạn để đưa ra thông điệp tổng hợp.
                     </p>
                     <Button
+                      type="button"
                       onClick={handleGetAIReading}
                       size="lg"
                       className="h-12 rounded-2xl bg-gold px-6 text-base font-extrabold text-[#000] hover:bg-gold-soft"

@@ -22,9 +22,11 @@ interface ModalImageProps {
   src: string;
   alt: string;
   title: string;
+  width?: number;
+  height?: number;
 }
 
-const ModalImage: React.FC<ModalImageProps> = ({ src, alt, title }) => {
+const ModalImage: React.FC<ModalImageProps> = ({ src, alt, title, width, height }) => {
   const [loaded, setLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
@@ -39,7 +41,10 @@ const ModalImage: React.FC<ModalImageProps> = ({ src, alt, title }) => {
         <img
           src={src}
           alt={alt}
+          width={width ?? 1200}
+          height={height ?? 800}
           loading="lazy"
+          decoding="async"
           onLoad={() => setLoaded(true)}
           onError={() => setHasError(true)}
           className="relative z-[2] h-full w-full object-cover"
@@ -69,7 +74,14 @@ const GalleryModal: React.FC<GalleryModalProps> = ({ project, onClose }) => {
           <>
             {/* key=image ensures ModalImage remounts (and resets its state)
                 every time a different project is opened — no setState-in-effect needed */}
-            <ModalImage key={displayProject.image} src={displayProject.image} alt={displayProject.alt} title={displayProject.title} />
+            <ModalImage
+              key={displayProject.image}
+              src={displayProject.image}
+              alt={displayProject.alt}
+              title={displayProject.title}
+              width={displayProject.width}
+              height={displayProject.height}
+            />
             <DialogHeader className="gap-0 p-[26px] text-left">
               <span className={badgeClasses}>{displayProject.tag}</span>
               <DialogTitle className="mt-[13px] mb-2.5 font-heading text-[2rem] leading-tight font-normal text-foreground">
@@ -78,6 +90,11 @@ const GalleryModal: React.FC<GalleryModalProps> = ({ project, onClose }) => {
               <DialogDescription className="m-0 text-[1rem] leading-[1.75] text-[var(--text-secondary)]">
                 {displayProject.description}
               </DialogDescription>
+              {displayProject.credit && (
+                <p className="mt-3 mb-0 text-xs text-muted-foreground">
+                  Tư liệu: {displayProject.credit}
+                </p>
+              )}
             </DialogHeader>
           </>
         )}

@@ -102,5 +102,5 @@ export const ClassicalCitationsPanel: React.FC<ClassicalCitationsPanelProps> = (
   );
 };
 
-export default ClassicalCitationsPanel;
+export default React.memo(ClassicalCitationsPanel);
 

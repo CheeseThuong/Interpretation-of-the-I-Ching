@@ -1,9 +1,9 @@
 /**
- * Server-only Hybrid RAG Retriever (Cross-lingual Dense Cosine + Lexical/Concept RRF)
- * Reads `data/rag/corpus.json`, `data/rag/vectors.bin`, and `data/rag/manifest.json`.
+ * Server-only Hybrid RAG Retriever (Async Singleton Cache + O(1) Hexagram Index + Query LRU Cache)
+ * Reads `data/rag/corpus.json`, `data/rag/vectors.bin`, and `data/rag/manifest.json` ONCE into memory.
  */
 
-import fs from 'node:fs';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ClassicalRagChunk, RagCitation, RagIndexManifest } from '../../types/rag.js';
 import {
@@ -13,13 +13,25 @@ import {
 } from './concepts.js';
 
 interface LoadedRagStore {
-  mtimeMs: number;
   manifest: RagIndexManifest;
   corpus: ClassicalRagChunk[];
+  ichingByHexNo: Map<number, ClassicalRagChunk[]>;
+  classicalItems: Array<{ chunk: ClassicalRagChunk; index: number }>;
   vectors: Float32Array | null;
 }
 
+interface CachedRetrievalResult {
+  ichingCitations: RagCitation[];
+  classicalCitations: RagCitation[];
+  cachedAt: number;
+}
+
 let cachedStore: LoadedRagStore | null = null;
+let loadPromise: Promise<LoadedRagStore | null> | null = null;
+
+const RAG_QUERY_CACHE = new Map<string, CachedRetrievalResult>();
+const RAG_CACHE_MAX = 120;
+const RAG_CACHE_TTL_MS = 15 * 60 * 1000;
 
 function getRagPaths() {
   const root = process.cwd();
@@ -31,58 +43,95 @@ function getRagPaths() {
   };
 }
 
-export function getRagIndexStatus(): {
+function getOllamaCandidateUrls(rawUrl: string): string[] {
+  const cleaned = rawUrl.replace(/\/+$/, '');
+  if (cleaned.includes('localhost')) {
+    return [cleaned.replace('localhost', '127.0.0.1'), cleaned];
+  }
+  return [cleaned];
+}
+
+async function loadRagStoreOnce(): Promise<LoadedRagStore | null> {
+  if (cachedStore) return cachedStore;
+  if (loadPromise) return loadPromise;
+
+  loadPromise = (async () => {
+    const { corpusPath, vectorsPath, manifestPath } = getRagPaths();
+    try {
+      const [manifestRaw, corpusRaw] = await Promise.all([
+        fs.readFile(manifestPath, 'utf8'),
+        fs.readFile(corpusPath, 'utf8'),
+      ]);
+
+      const manifest = JSON.parse(manifestRaw) as RagIndexManifest;
+      const corpus = JSON.parse(corpusRaw) as ClassicalRagChunk[];
+
+      const ichingByHexNo = new Map<number, ClassicalRagChunk[]>();
+      const classicalItems: Array<{ chunk: ClassicalRagChunk; index: number }> = [];
+
+      corpus.forEach((chunk, index) => {
+        if (chunk.category === 'iching_core' && typeof chunk.hexagram_no === 'number') {
+          const arr = ichingByHexNo.get(chunk.hexagram_no) ?? [];
+          arr.push(chunk);
+          ichingByHexNo.set(chunk.hexagram_no, arr);
+        } else if (chunk.category === 'classical_reference') {
+          classicalItems.push({ chunk, index });
+        }
+      });
+
+      let vectors: Float32Array | null = null;
+      if (manifest.hasVectors && manifest.dimensions > 0) {
+        try {
+          const buf = await fs.readFile(vectorsPath);
+          const aligned = new Uint8Array(buf.byteLength);
+          aligned.set(buf);
+          vectors = new Float32Array(aligned.buffer);
+        } catch {
+          vectors = null;
+        }
+      }
+
+      cachedStore = {
+        manifest,
+        corpus,
+        ichingByHexNo,
+        classicalItems,
+        vectors,
+      };
+      return cachedStore;
+    } catch {
+      return null;
+    } finally {
+      loadPromise = null;
+    }
+  })();
+
+  return loadPromise;
+}
+
+/**
+ * Pre-warms the RAG corpus & vector index asynchronously on server startup.
+ */
+export async function prewarmRagStore(): Promise<void> {
+  await loadRagStoreOnce();
+}
+
+export async function getRagIndexStatus(): Promise<{
   ready: boolean;
   chunkCount: number;
   hasVectors: boolean;
   embedModel?: string;
-} {
-  const { manifestPath, corpusPath } = getRagPaths();
-  if (!fs.existsSync(manifestPath) || !fs.existsSync(corpusPath)) {
+}> {
+  const store = await loadRagStoreOnce();
+  if (!store) {
     return { ready: false, chunkCount: 0, hasVectors: false };
   }
-  try {
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as RagIndexManifest;
-    return {
-      ready: manifest.chunkCount > 0,
-      chunkCount: manifest.chunkCount,
-      hasVectors: Boolean(manifest.hasVectors),
-      embedModel: manifest.embedModel,
-    };
-  } catch {
-    return { ready: false, chunkCount: 0, hasVectors: false };
-  }
-}
-
-function loadRagStore(): LoadedRagStore | null {
-  const { corpusPath, vectorsPath, manifestPath } = getRagPaths();
-  if (!fs.existsSync(corpusPath) || !fs.existsSync(manifestPath)) {
-    return null;
-  }
-
-  const stat = fs.statSync(manifestPath);
-  if (cachedStore && cachedStore.mtimeMs === stat.mtimeMs) {
-    return cachedStore;
-  }
-
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as RagIndexManifest;
-  const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8')) as ClassicalRagChunk[];
-
-  let vectors: Float32Array | null = null;
-  if (manifest.hasVectors && manifest.dimensions > 0 && fs.existsSync(vectorsPath)) {
-    const buf = fs.readFileSync(vectorsPath);
-    const aligned = new Uint8Array(buf.byteLength);
-    aligned.set(buf);
-    vectors = new Float32Array(aligned.buffer);
-  }
-
-  cachedStore = {
-    mtimeMs: stat.mtimeMs,
-    manifest,
-    corpus,
-    vectors,
+  return {
+    ready: store.manifest.chunkCount > 0,
+    chunkCount: store.manifest.chunkCount,
+    hasVectors: Boolean(store.manifest.hasVectors && store.vectors),
+    embedModel: store.manifest.embedModel,
   };
-  return cachedStore;
 }
 
 function l2Normalize(vec: number[]): Float32Array {
@@ -99,30 +148,28 @@ async function embedQueryWithOllama(
   baseUrl: string,
   embedModel: string,
 ): Promise<Float32Array | null> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const resp = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/embed`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: embedModel, input: text }),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as { embeddings?: number[][] };
-    const first = data.embeddings?.[0];
-    if (!first || first.length === 0) return null;
-    return l2Normalize(first);
-  } catch {
-    return null;
+  for (const candidateUrl of getOllamaCandidateUrls(baseUrl)) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const resp = await fetch(`${candidateUrl}/api/embed`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: embedModel, input: text }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!resp.ok) continue;
+      const data = (await resp.json()) as { embeddings?: number[][] };
+      const first = data.embeddings?.[0];
+      if (!first || first.length === 0) continue;
+      return l2Normalize(first);
+    } catch {
+      // try next candidate
+    }
   }
-}
-
-function _unusedPlaceholder() {
   return null;
 }
-void _unusedPlaceholder;
 
 export async function retrieveForHexagramReading(params: {
   question: string;
@@ -140,48 +187,62 @@ export async function retrieveForHexagramReading(params: {
   ichingCitations: RagCitation[];
   classicalCitations: RagCitation[];
 }> {
-  const store = loadRagStore();
+  const store = await loadRagStoreOnce();
   if (!store || store.corpus.length === 0) {
     return { ichingCitations: [], classicalCitations: [] };
   }
 
+  const movingSorted = [...(params.movingLines ?? [])].sort((a, b) => a - b);
+  const cacheKey = JSON.stringify({
+    q: params.question.trim().toLowerCase(),
+    t: params.topic ?? '',
+    p: params.primaryHexNo,
+    c: params.changedHexNo ?? 0,
+    m: movingSorted,
+    k: params.topKClassical ?? 4,
+  });
+
+  const cached = RAG_QUERY_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.cachedAt < RAG_CACHE_TTL_MS) {
+    return {
+      ichingCitations: cached.ichingCitations,
+      classicalCitations: cached.classicalCitations,
+    };
+  }
+
   const topKClassical = params.topKClassical ?? 4;
-  const baseUrl = params.ollamaBaseUrl || process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
+  const baseUrl = params.ollamaBaseUrl || process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
   const embedModel =
     store.manifest.embedModel ||
     params.ollamaEmbedModel ||
     process.env.OLLAMA_EMBED_MODEL ||
     'qwen3-embedding:0.6b';
 
-  // 1. Exact structural matches from iching_core (Primary Hexagram + Moving Lines + Changed Hexagram)
+  // 1. O(1) Structural Lookup from ichingByHexNo Map
   const ichingCitations: RagCitation[] = [];
-  const movingSet = new Set(params.movingLines ?? []);
+  const movingSet = new Set(movingSorted);
 
-  for (const chunk of store.corpus) {
-    if (chunk.category !== 'iching_core') continue;
-    if (chunk.hexagram_no === params.primaryHexNo && !chunk.line_no) {
+  for (const chunk of store.ichingByHexNo.get(params.primaryHexNo) ?? []) {
+    if (!chunk.line_no) {
       ichingCitations.push({ ...chunk, score: 1.0, matchReason: 'Quẻ Chủ' });
-    } else if (
-      chunk.hexagram_no === params.primaryHexNo &&
-      chunk.line_no &&
-      movingSet.has(chunk.line_no)
-    ) {
+    } else if (movingSet.has(chunk.line_no)) {
       ichingCitations.push({
         ...chunk,
         score: 0.98,
         matchReason: `Hào Động ${chunk.line_no}`,
       });
-    } else if (
-      params.changedHexNo &&
-      params.changedHexNo !== params.primaryHexNo &&
-      chunk.hexagram_no === params.changedHexNo &&
-      !chunk.line_no
-    ) {
-      ichingCitations.push({ ...chunk, score: 0.94, matchReason: 'Quẻ Biến' });
     }
   }
 
-  // 2. Semantic + Concept Hybrid retrieval on classical_reference (from chinese-poetry)
+  if (params.changedHexNo && params.changedHexNo !== params.primaryHexNo) {
+    for (const chunk of store.ichingByHexNo.get(params.changedHexNo) ?? []) {
+      if (!chunk.line_no) {
+        ichingCitations.push({ ...chunk, score: 0.94, matchReason: 'Quẻ Biến' });
+      }
+    }
+  }
+
+  // 2. Semantic + Cross-lingual Okapi BM25 Hybrid retrieval on classical_reference
   const primaryCore = ichingCitations[0];
   const { expandedQuery, matchedConcepts, zhSearchTerms } = buildCrossLingualQuery({
     question: params.question,
@@ -202,11 +263,10 @@ export async function retrieveForHexagramReading(params: {
   }
 
   const dim = store.manifest.dimensions;
-  const classicalScored: RagCitation[] = [];
+  const classicalScored: RagCitation[] = new Array(store.classicalItems.length);
 
-  store.corpus.forEach((chunk, index) => {
-    if (chunk.category !== 'classical_reference') return;
-
+  for (let i = 0; i < store.classicalItems.length; i++) {
+    const { chunk, index } = store.classicalItems[i];
     const lexScore = scoreCrossLingualLexical({
       contentZh: chunk.content_zh,
       searchableVi: `${chunk.title} ${chunk.chapter} ${chunk.content_vi ?? ''}`,
@@ -229,16 +289,15 @@ export async function retrieveForHexagramReading(params: {
     }
 
     const finalScore = queryVec ? denseScore * 0.82 + lexScore * 0.18 : lexScore;
-    classicalScored.push({
+    classicalScored[i] = {
       ...chunk,
       score: Number(finalScore.toFixed(4)),
       matchReason: matchedConcepts.find((c) => chunk.keywords.includes(c)) || chunk.keywords[0],
-    });
-  });
+    };
+  }
 
   classicalScored.sort((a, b) => b.score - a.score);
 
-  // Diversify across books so AI gets rich multi-classic perspective (max 2 from the same book)
   const diversified: RagCitation[] = [];
   const perBookCount = new Map<string, number>();
   for (const item of classicalScored) {
@@ -249,9 +308,18 @@ export async function retrieveForHexagramReading(params: {
     if (diversified.length >= topKClassical) break;
   }
 
+  RAG_QUERY_CACHE.set(cacheKey, {
+    ichingCitations,
+    classicalCitations: diversified,
+    cachedAt: Date.now(),
+  });
+  if (RAG_QUERY_CACHE.size > RAG_CACHE_MAX) {
+    const oldestKey = RAG_QUERY_CACHE.keys().next().value;
+    if (oldestKey) RAG_QUERY_CACHE.delete(oldestKey);
+  }
+
   return {
     ichingCitations,
     classicalCitations: diversified,
   };
 }
-

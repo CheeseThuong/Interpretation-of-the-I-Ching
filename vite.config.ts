@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, loadEnv } from 'vite'
+import { loadEnv } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -63,9 +64,29 @@ function createDevApiMiddleware(loadHandler: () => Promise<DevApiHandler>) {
       }
     } catch (error) {
       console.error('Dev API middleware error:', error)
-      res.statusCode = 500
-      res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.end(JSON.stringify({ error: 'Dev API failed' }))
+      if (!res.writableEnded) {
+        res.statusCode = 500
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ error: 'Dev API failed' }))
+      }
+    }
+  }
+}
+
+function createSafeRawMiddleware(loadHandler: () => Promise<RawNodeHandler>) {
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    try {
+      const handler = await loadHandler()
+      await handler(req, res)
+    } catch (error) {
+      console.error('Raw API middleware error:', error)
+      if (!res.headersSent) {
+        res.statusCode = 500
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ error: 'Lỗi xử lý API nội bộ.' }))
+      } else if (!res.writableEnded) {
+        res.end()
+      }
     }
   }
 }
@@ -74,10 +95,11 @@ function createDevApiMiddleware(loadHandler: () => Promise<DevApiHandler>) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   process.env.GROQ_API_KEY ||= env.GROQ_API_KEY
-  process.env.OLLAMA_BASE_URL ||= env.OLLAMA_BASE_URL || 'http://localhost:11434'
+  process.env.OLLAMA_BASE_URL ||= env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
   process.env.OLLAMA_CHAT_MODEL ||= env.OLLAMA_CHAT_MODEL || 'qwen3:8b'
   process.env.OLLAMA_EMBED_MODEL ||= env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:0.6b'
   process.env.OLLAMA_NUM_CTX ||= env.OLLAMA_NUM_CTX || '8192'
+  process.env.OLLAMA_KEEP_ALIVE ||= env.OLLAMA_KEEP_ALIVE || '15m'
 
   return {
     plugins: [
@@ -86,17 +108,33 @@ export default defineConfig(({ mode }) => {
       {
         name: 'local-api-middleware',
         configureServer(server) {
-          // Load API handlers via ssrLoadModule so editing src/ or api/ files
-          // hot-reloads handlers on the next request WITHOUT restarting the HTTP server
-          // or dropping long-lived Ollama SSE streams.
-          server.middlewares.use('/api/ai/health', async (req, res) => {
-            const mod = await server.ssrLoadModule('/api/ai/health.ts')
-            await (mod.default as RawNodeHandler)(req, res)
-          })
-          server.middlewares.use('/api/ai/interpret', async (req, res) => {
-            const mod = await server.ssrLoadModule('/api/ai/interpret.ts')
-            await (mod.default as RawNodeHandler)(req, res)
-          })
+          // Disable aggressive Node HTTP request/header timeouts for long Qwen SSE streams
+          if (server.httpServer && 'requestTimeout' in server.httpServer) {
+            server.httpServer.requestTimeout = 0
+            server.httpServer.headersTimeout = 0
+            server.httpServer.keepAliveTimeout = 120_000
+          }
+
+          // Pre-warm RAG corpus & vector index once asynchronously on server startup
+          void server
+            .ssrLoadModule('/src/lib/rag/retriever.ts')
+            .then((mod) => (mod.prewarmRagStore as () => Promise<void>)())
+            .catch(() => {})
+
+          server.middlewares.use(
+            '/api/ai/health',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/ai/health.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/ai/interpret',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/ai/interpret.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
           server.middlewares.use(
             '/api/read-tarot',
             createDevApiMiddleware(async () => {
@@ -114,10 +152,27 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    server: {
+      watch: {
+        // Prevent chokidar EBUSY errors & unintended browser reloads when datasets/references change
+        ignored: [
+          '**/data/**',
+          '**/data_sources/**',
+          '**/_ui_references/**',
+          '**/*.log',
+          '**/coverage/**',
+          '**/dist/**',
+        ],
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
+    },
+    test: {
+      include: ['src/**/*.test.{ts,tsx}'],
+      exclude: ['node_modules/**', 'dist/**', '_ui_references/**', 'data_sources/**'],
     },
   }
 })

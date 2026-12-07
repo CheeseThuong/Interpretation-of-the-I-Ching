@@ -1,14 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import Header, { type TabType } from './components/Header';
 import HeroSection from './components/sections/HeroSection';
-import KinhDichPage from './components/KinhDichPage';
-import TarotSection from './components/sections/TarotSection';
-import DecisionSection from './components/sections/DecisionSection';
 import GallerySection from './components/sections/GallerySection';
-import JournalSection from './components/sections/JournalSection';
 import Footer from './components/Footer';
+import { TooltipProvider } from './components/ui/tooltip';
+import { Skeleton } from './components/ui/skeleton';
 import { useScrollReveal } from './hooks/useScrollEffects';
 import { useTheme } from './hooks/useTheme';
+
+const KinhDichPage = lazy(() => import('./components/KinhDichPage'));
+const TarotSection = lazy(() => import('./components/sections/TarotSection'));
+const DecisionSection = lazy(() => import('./components/sections/DecisionSection'));
+const JournalSection = lazy(() => import('./components/sections/JournalSection'));
+
+function PageFallback() {
+  return (
+    <div className="mx-auto w-[min(var(--container),calc(100%-32px))] space-y-5 py-10">
+      <Skeleton className="h-9 w-72" />
+      <Skeleton className="h-5 w-96 max-w-full" />
+      <div className="grid grid-cols-1 gap-6 pt-2 lg:grid-cols-2">
+        <Skeleton className="h-72 rounded-2xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
+    </div>
+  );
+}
 
 const getInitialNavigation = (): {
   activeTab: TabType;
@@ -61,7 +77,7 @@ const App: React.FC = () => {
   };
 
   return (
-    <>
+    <TooltipProvider>
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -77,26 +93,28 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'kinhdich' && (
-          <KinhDichPage
-            key={kinhDichMode}
-            defaultMode={kinhDichMode}
-            onModeChange={setKinhDichMode}
-          />
-        )}
+        <Suspense fallback={<PageFallback />}>
+          {activeTab === 'kinhdich' && (
+            <KinhDichPage
+              key={kinhDichMode}
+              defaultMode={kinhDichMode}
+              onModeChange={setKinhDichMode}
+            />
+          )}
 
-        {activeTab === 'tarot' && (
-          <div className="fade-in tarot-page-shell">
-            <TarotSection />
-            <DecisionSection />
-          </div>
-        )}
+          {activeTab === 'tarot' && (
+            <div className="fade-in tarot-page-shell">
+              <TarotSection />
+              <DecisionSection />
+            </div>
+          )}
 
-        {activeTab === 'journal' && <JournalSection />}
+          {activeTab === 'journal' && <JournalSection />}
+        </Suspense>
       </main>
 
       <Footer />
-    </>
+    </TooltipProvider>
   );
 };
 

@@ -464,5 +464,5 @@ export const HexagramClassicalPanel: React.FC<HexagramClassicalPanelProps> = ({
   );
 };
 
-export default HexagramClassicalPanel;
+export default React.memo(HexagramClassicalPanel);
 

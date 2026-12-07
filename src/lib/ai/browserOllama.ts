@@ -107,6 +107,7 @@ export async function streamFromBrowserDirectOllama(params: {
       model: params.model,
       stream: true,
       think: params.payload.enableThinking ?? false,
+      keep_alive: '15m',
       messages: [
         { role: 'system', content: ICHING_OLLAMA_SYSTEM_PROMPT },
         { role: 'user', content: userPrompt },
@@ -160,3 +161,4 @@ export async function streamFromBrowserDirectOllama(params: {
 
   return { durationMs: Date.now() - startedAt };
 }
+

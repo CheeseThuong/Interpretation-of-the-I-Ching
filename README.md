@@ -17,9 +17,10 @@
 3. **Ollama Streaming & Qwen3 Reasoning (`<think>`)**:
    - Luồng SSE (`POST /api/ai/interpret`) trả tức thì thẻ trích dẫn cổ thư RAG, tách riêng luồng suy luận nội tâm `<think>...</think>` của dòng model Qwen3 thành khối đóng/mở gọn gàng và render Markdown thời gian thực.
    - Cơ chế **Resilience**: Nếu Ollama đang tắt hoặc chưa tải model, phần tra cứu 64 quẻ, 6 hào và bảng Lục Hào vẫn hoạt động độc lập 100% kèm hướng dẫn 1 dòng để bật AI.
-4. **Giao Diện Thủy Mặc Hiện Đại (Light & Dark Mode)**:
-   - **Light Mode (Giấy Tuyên Chỉ `#F9F6F0`, Mực Tàu `#1C1917`)** & **Dark Mode (Huyền Mặc `#0F1115`, Chữ Ngà `#E7E5E4`)**, nhấn **Đỏ Chu Sa (`#B91C1C`)** cho Hào Động / ấn triện và **Vàng Đồng Cổ (`#C5A059`)** cho đường viền tinh tế.
-   - Bộ font `Noto Serif` + `Noto Serif SC` + `Be Vietnam Pro` hiển thị sắc nét cả tiếng Việt có dấu lẫn chữ Hán phồn/giản thể.
+4. **Giao Diện Thủy Mặc Hiện Đại (Light & Dark Mode — `DESIGN.md`)**:
+   - **Light Mode (Giấy Tuyên Chỉ `#F8F5EE`, Mực Tàu `#1C1917`)** & **Dark Mode (Huyền Mặc `#0E1014`, Chữ Ngà `#E7E5E4`)**, nhấn **Đỏ Chu Sa (`#B91C1C`)** cho Hào Động / ấn triện và **Vàng Đồng Cổ (`#C29B56`)** cho đường viền tinh tế.
+   - Tư liệu hình ảnh 100% thực tế thuộc phạm vi Công cộng (Public Domain / CC0) tại `public/images/demo/` với ghi nhận nguồn đầy đủ trong [CREDITS.md](./public/images/CREDITS.md).
+   - Code-splitting (`React.lazy`), ghi nhớ thành phần (`React.memo`), và gộp cập nhật token theo `requestAnimationFrame` mượt 60fps.
 
 ---
 
@@ -88,10 +89,11 @@ ollama pull qwen3-embedding:0.6b
 
 Tạo file `.env.local` (hoặc sao chép từ `.env.example`):
 ```env
-OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_CHAT_MODEL=qwen3:8b
 OLLAMA_EMBED_MODEL=qwen3-embedding:0.6b
 OLLAMA_NUM_CTX=8192
+OLLAMA_KEEP_ALIVE=15m
 ```
 
 ### 4. Tải dữ liệu cổ văn `chinese-poetry` & Chạy Pipeline ETL (RAG)
@@ -140,6 +142,7 @@ npm run build
 
 ---
 
-## Bản Quyền
+## Bản Quyền & Tư Liệu
 - Bản văn gốc Kinh Dịch và kho cổ tịch từ [chinese-poetry](https://github.com/chinese-poetry/chinese-poetry) thuộc phạm vi di sản công cộng / giấy phép MIT.
+- Hình ảnh cổ họa & tư liệu bảo tàng tại `public/images/demo/`: xem chi tiết tác giả và giấy phép Public Domain / CC0 tại [public/images/CREDITS.md](./public/images/CREDITS.md).
 - Mã nguồn ứng dụng: MIT License.

@@ -71,13 +71,13 @@ const TarotLandingPage: React.FC<TarotLandingPageProps> = ({ onStart, onSelectSp
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <button onClick={onStart} className="button primary-button">
+              <button type="button" onClick={onStart} className="button primary-button">
                 Bắt đầu trải bài
               </button>
-              <button onClick={() => onSelectSpread('daily')} className="button secondary-button">
+              <button type="button" onClick={() => onSelectSpread('daily')} className="button secondary-button">
                 Lá bài hôm nay
               </button>
-              <button onClick={scrollToSpreads} className="button secondary-button">
+              <button type="button" onClick={scrollToSpreads} className="button secondary-button">
                 Xem 6 kiểu trải bài
               </button>
             </div>
@@ -85,8 +85,12 @@ const TarotLandingPage: React.FC<TarotLandingPageProps> = ({ onStart, onSelectSp
 
           <div className="overflow-hidden rounded-2xl border border-border-gold/60 bg-card-soft shadow-[var(--shadow-card)]">
             <img
-              src="/assets/illustrations/celestial-tarot-east.jpg"
-              alt="Tranh thủy mặc hỗn thiên nghi, mặt trời, mặt trăng và tinh tú"
+              src="/images/demo/dunhuang-star-chart.jpg"
+              width={1317}
+              height={1476}
+              loading="lazy"
+              decoding="async"
+              alt="Đôn Hoàng Tinh Đồ thời Đường (Or.8210/S.3326, CC0 — British Library)"
               className="aspect-[16/10] w-full object-cover dark:brightness-95"
             />
           </div>

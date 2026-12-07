@@ -88,8 +88,12 @@ const JournalSection: React.FC = () => {
           </div>
           <div className="border-t border-border bg-card-soft/40 md:border-t-0 md:border-l">
             <img
-              src="/assets/illustrations/scholar-journal-scroll.svg"
-              alt="Thư phòng cổ điển với cuộn sách trúc, bút lông và cửa sổ tròn ngắm hoa mai"
+              src="/images/demo/ma-yuan-mountain-path.jpg"
+              width={1280}
+              height={808}
+              loading="lazy"
+              decoding="async"
+              alt="Sơn Kính Xuân Hành (Mã Viễn, Public Domain) — Văn nhân dạo bước dưới cành liễu bên núi xuân"
               className="h-full max-h-[210px] w-full object-cover dark:brightness-90"
             />
           </div>
@@ -167,6 +171,10 @@ const JournalSection: React.FC = () => {
         <div className="oriental-card px-6 py-14 text-center text-muted-foreground">
           <img
             src="/assets/illustrations/scholar-journal-scroll.svg"
+            width={240}
+            height={128}
+            loading="lazy"
+            decoding="async"
             alt="Cuộn sách trống"
             className="mx-auto mb-5 h-32 w-auto rounded-xl border border-border object-cover opacity-85"
           />

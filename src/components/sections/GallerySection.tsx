@@ -40,7 +40,10 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onClick }) => {
           <img
             src={project.image}
             alt={project.alt}
+            width={project.width ?? 1200}
+            height={project.height ?? 800}
             loading="lazy"
+            decoding="async"
             draggable={false}
             onLoad={() => setImgLoaded(true)}
             onError={() => setHasError(true)}

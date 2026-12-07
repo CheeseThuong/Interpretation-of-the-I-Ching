@@ -12,30 +12,30 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light Mode — Giấy Tuyên Chỉ ấm */
-  --bg-main: #F9F6F0;
-  --bg-section: #F2EDE4;
+  /* Light Mode — Giấy Tuyên Chỉ ấm (#F8F5EE) */
+  --bg-main: #F8F5EE;
+  --bg-section: #F1ECE1;
   --bg-card: #FDFBF7;
-  --bg-card-soft: #F1ECE1;
-  --surface-light: #F9F6F0;
+  --bg-card-soft: #F2ECE1;
+  --surface-light: #F8F5EE;
 
   --text-primary: #1C1917;
   --text-secondary: #3D3834;
-  --text-muted: #686058;
-  --text-subtle: #948B80;
+  --text-muted: #57534E;
+  --text-subtle: #78716C;
   --text-on-light: #1C1917;
   --text-on-light-muted: #57534E;
 
-  /* Vàng Đồng Cổ & Đỏ Chu Sa */
-  --gold: #C5A059;
-  --gold-soft: #9E7B38;
-  --gold-muted: #8C6D32;
+  /* Vàng Đồng Cổ (#C29B56) & Đỏ Chu Sa (#B91C1C) */
+  --gold: #C29B56;
+  --gold-soft: #8E6C2E;
+  --gold-muted: #7C5E26;
   --cinnabar: #B91C1C;
   --cinnabar-text: #B91C1C;
   --cinnabar-soft: rgba(185, 28, 28, 0.09);
 
   --border-soft: rgba(28, 25, 23, 0.11);
-  --border-gold: rgba(197, 160, 89, 0.44);
+  --border-gold: rgba(194, 155, 86, 0.45);
 
   --bg: var(--bg-main);
   --white: #ffffff;
@@ -103,12 +103,12 @@
 }
 
 .dark {
-  /* Dark Mode — Huyền Mặc */
-  --bg-main: #0F1115;
+  /* Dark Mode — Huyền Mặc (#0E1014) */
+  --bg-main: #0E1014;
   --bg-section: #13161C;
-  --bg-card: #171A21;
-  --bg-card-soft: #1E222B;
-  --surface-light: #171A21;
+  --bg-card: #15181E;
+  --bg-card-soft: #1D2129;
+  --surface-light: #15181E;
 
   --text-primary: #E7E5E4;
   --text-secondary: #D6D3D1;
@@ -117,17 +117,17 @@
   --text-on-light: #1C1917;
   --text-on-light-muted: #57534E;
 
-  --gold: #C5A059;
-  --gold-soft: #DFC184;
+  --gold: #C29B56;
+  --gold-soft: #DCC086;
   --gold-muted: #9E7B38;
   --cinnabar: #B91C1C;
   --cinnabar-text: #F87171;
   --cinnabar-soft: rgba(185, 28, 28, 0.18);
 
   --border-soft: rgba(231, 229, 228, 0.1);
-  --border-gold: rgba(197, 160, 89, 0.36);
+  --border-gold: rgba(194, 155, 86, 0.36);
 
-  --amber-light: rgba(197, 160, 89, 0.14);
+  --amber-light: rgba(194, 155, 86, 0.14);
   --shadow-soft: 0 18px 42px rgba(0, 0, 0, 0.45);
   --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.38);
 
@@ -454,6 +454,48 @@ textarea::placeholder, input::placeholder { color: var(--text-subtle); }
   border-radius: 1px;
   background: var(--cinnabar);
   animation: inkBlink 0.95s ease-in-out infinite;
+}
+
+/* SplitText & BorderBeam GPU Micro-Interactions */
+@keyframes kdSplitReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kd-split-word {
+  opacity: 0;
+  animation: kdSplitReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes kdBorderBeamPulse {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(194, 155, 86, 0.38), 0 0 18px rgba(194, 155, 86, 0.1);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1.5px rgba(194, 155, 86, 0.78), 0 0 26px rgba(194, 155, 86, 0.22);
+  }
+}
+
+.kd-border-beam {
+  animation: kdBorderBeamPulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kd-split-word {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  .kd-border-beam {
+    animation: none !important;
+    box-shadow: inset 0 0 0 1px rgba(194, 155, 86, 0.45);
+  }
 }
 
 @media (max-width: 1040px) {
