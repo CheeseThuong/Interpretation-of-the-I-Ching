@@ -31,8 +31,10 @@ import {
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
+import { filterTarotItems, isTarotEnabled } from '@/config/features';
 
 const JournalSection: React.FC = () => {
+  const tarotEnabled = isTarotEnabled();
   const [history, setHistory] = useState<SavedReading[]>(getLocalReadingHistory);
   const [filter, setFilter] = useState<'all' | 'tarot' | 'iching'>('all');
   const [search, setSearch] = useState('');
@@ -61,7 +63,8 @@ const JournalSection: React.FC = () => {
     setClearAllOpen(false);
   };
 
-  const filteredHistory = history.filter((h) => {
+  const visibleHistory = filterTarotItems(history, tarotEnabled);
+  const filteredHistory = visibleHistory.filter((h) => {
     if (filter !== 'all' && h.type !== filter) return false;
     if (search && !h.question.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
@@ -78,12 +81,14 @@ const JournalSection: React.FC = () => {
               <span>Thư Phòng Lưu Trữ Riêng Tư</span>
             </div>
             <h1 className="m-0 font-heading text-2xl font-bold text-foreground md:text-3xl">
-              Nhật Ký Chiêm Nghiệm Quẻ Dịch & Tarot
+              {tarotEnabled
+                ? 'Nhật Ký Chiêm Nghiệm Quẻ Dịch & Tarot'
+                : 'Nhật Ký Chiêm Nghiệm & Nghiên Cứu Mệnh Lý'}
             </h1>
             <p className="mt-2.5 mb-0 text-sm leading-relaxed text-muted-foreground">
-              Toàn bộ lịch sử gieo quẻ, trải bài và lời luận giải được lưu cục bộ ngay trên trình
-              duyệt của bạn để đối chiếu nghiệm chứng theo thời gian — hoàn toàn riêng tư, không gửi
-              lên máy chủ.
+              {tarotEnabled
+                ? 'Toàn bộ lịch sử gieo quẻ, trải bài và lời luận giải được lưu cục bộ ngay trên trình duyệt của bạn để đối chiếu nghiệm chứng theo thời gian — hoàn toàn riêng tư, không gửi lên máy chủ.'
+                : 'Toàn bộ lịch sử lập quẻ Chu Dịch, lá số và lời luận giải được lưu cục bộ ngay trên trình duyệt của bạn để đối chiếu nghiệm chứng theo thời gian — hoàn toàn riêng tư, không gửi lên máy chủ.'}
             </p>
           </div>
           <div className="border-t border-border bg-card-soft/40 md:border-t-0 md:border-l">
@@ -108,7 +113,7 @@ const JournalSection: React.FC = () => {
             variant={filter === 'all' ? 'default' : 'outline'}
             onClick={() => setFilter('all')}
           >
-            Tất cả ({history.length})
+            Tất cả ({visibleHistory.length})
           </Button>
           <Button
             size="sm"
@@ -117,13 +122,15 @@ const JournalSection: React.FC = () => {
           >
             Chu Dịch
           </Button>
-          <Button
-            size="sm"
-            variant={filter === 'tarot' ? 'default' : 'outline'}
-            onClick={() => setFilter('tarot')}
-          >
-            Tarot
-          </Button>
+          {tarotEnabled && (
+            <Button
+              size="sm"
+              variant={filter === 'tarot' ? 'default' : 'outline'}
+              onClick={() => setFilter('tarot')}
+            >
+              Tarot
+            </Button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -182,8 +189,9 @@ const JournalSection: React.FC = () => {
             Chưa có bản ghi chiêm nghiệm nào
           </p>
           <p className="mx-auto mt-1.5 mb-0 max-w-[460px] text-sm">
-            Khi bạn lập quẻ Chu Dịch hoặc trải bài Tarot và nhận luận giải, kết quả sẽ tự động được
-            lưu giữ tại đây.
+            {tarotEnabled
+              ? 'Khi bạn lập quẻ Chu Dịch hoặc trải bài Tarot và nhận luận giải, kết quả sẽ tự động được lưu giữ tại đây.'
+              : 'Khi bạn lập quẻ Chu Dịch hoặc lập lá số và nhận luận giải, kết quả sẽ tự động được lưu giữ tại đây.'}
           </p>
         </div>
       ) : filteredHistory.length === 0 ? (

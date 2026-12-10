@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import healthHandler from '../../../api/ai/health';
 import interpretHandler from '../../../api/ai/interpret';
+import readTarotHandler from '../../../api/read-tarot';
 import { computeDivinationCalendar, gregorianToJdn } from '../../utils/lunarCalendar';
 import {
   analyzeDungThanAndLucHao,
@@ -149,6 +150,42 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
     } finally {
       process.env.OLLAMA_BASE_URL = prevUrl;
       if (prevGroq !== undefined) process.env.GROQ_API_KEY = prevGroq;
+    }
+  });
+
+  it('POST /api/read-tarot returns 403 when FEATURE_TAROT_ENABLED=false and permits validation when true', async () => {
+    const prevFlag = process.env.FEATURE_TAROT_ENABLED;
+    const callTarot = async () => {
+      let status = 200;
+      let body: unknown = null;
+      await readTarotHandler(
+        { method: 'POST', body: {} },
+        {
+          status(code: number) {
+            status = code;
+            return {
+              json(payload: unknown) {
+                body = payload;
+              },
+            };
+          },
+        },
+      );
+      return { status, body };
+    };
+
+    try {
+      process.env.FEATURE_TAROT_ENABLED = 'false';
+      const offRes = await callTarot();
+      expect(offRes.status).toBe(403);
+      expect((offRes.body as { code?: string }).code).toBe('FEATURE_TAROT_DISABLED');
+
+      process.env.FEATURE_TAROT_ENABLED = 'true';
+      const onRes = await callTarot();
+      expect(onRes.status).toBe(400);
+    } finally {
+      if (prevFlag === undefined) delete process.env.FEATURE_TAROT_ENABLED;
+      else process.env.FEATURE_TAROT_ENABLED = prevFlag;
     }
   });
 });

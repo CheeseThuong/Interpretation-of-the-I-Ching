@@ -11,11 +11,16 @@ import { SplitTextReveal } from '../ui/SplitTextReveal';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 interface HeroSectionProps {
+  onTuViClick?: () => void;
   onCastingClick?: () => void;
   onManualClick?: () => void;
 }
 
-const HeroSection: React.FC<HeroSectionProps> = ({ onCastingClick, onManualClick }) => {
+const HeroSection: React.FC<HeroSectionProps> = ({
+  onTuViClick,
+  onCastingClick,
+  onManualClick,
+}) => {
   const calendarToday = useMemo(() => computeDivinationCalendar(new Date()), []);
 
   const sampleState = useMemo(
@@ -78,6 +83,14 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onCastingClick, onManualClick
             </BlurFade>
 
             <div className="mt-7 flex flex-wrap gap-3">
+              <Button
+                size="lg"
+                className="h-12 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:opacity-95"
+                onClick={() => onTuViClick?.()}
+              >
+                <Sparkles className="mr-1.5 size-4" />
+                Lập lá số Tử Vi
+              </Button>
               <Button
                 size="lg"
                 className="h-12 rounded-xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"

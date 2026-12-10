@@ -1,0 +1,140 @@
+{
+  "metadata": {
+    "generated_at": "2026-12-09T04:17:25.882Z",
+    "unique_schemas": 16
+  },
+  "schemas": [
+    {
+      "schema_signature": "{content:array<{content:array<{author:string;chapter:string;paragraphs:array<string>;subchapter:object}>;type:string}>;title:string}",
+      "top_level_type": "object_nested_content",
+      "files": [
+        "蒙学/tangshisanbaishou.json"
+      ],
+      "total_records": 320
+    },
+    {
+      "schema_signature": "array<{chapter:string;content:array<string>;section:string;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "诗经/shijing.json"
+      ],
+      "total_records": 305
+    },
+    {
+      "schema_signature": "{abstract:array<string>;content:array<{content:array<{author:string;chapter:string;paragraphs:array<string>;source:string}>;title:string}>;title:string}",
+      "top_level_type": "object_nested_content",
+      "files": [
+        "蒙学/guwenguanzhi.json"
+      ],
+      "total_records": 222
+    },
+    {
+      "schema_signature": "array<{comment:array<string>;content:string}>",
+      "top_level_type": "array",
+      "files": [
+        "幽梦影/youmengying.json"
+      ],
+      "total_records": 219
+    },
+    {
+      "schema_signature": "{author:string;content:array<{content:array<{author:string;chapter:string;paragraphs:array<string>}>;type:string}>;title:string}",
+      "top_level_type": "object_nested_content",
+      "files": [
+        "蒙学/qianjiashi.json"
+      ],
+      "total_records": 219
+    },
+    {
+      "schema_signature": "array<{author:string;content:array<string>;section:string;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "楚辞/chuci.json"
+      ],
+      "total_records": 65
+    },
+    {
+      "schema_signature": "{abstract:string;author:string;content:array<{content:array<{chapter:string;paragraphs:array<string>}>;title:string}>;title:string}",
+      "top_level_type": "object_nested_content",
+      "files": [
+        "蒙学/shenglvqimeng.json",
+        "蒙学/youxueqionglin.json"
+      ],
+      "total_records": 63
+    },
+    {
+      "schema_signature": "array<{chapter:string;paragraphs:array<string>}>",
+      "top_level_type": "array",
+      "files": [
+        "四书五经/mengzi.json",
+        "论语/lunyu.json"
+      ],
+      "total_records": 34
+    },
+    {
+      "schema_signature": "{author:string;content:array<{chapter:string;paragraphs:array<string>}>;title:string}",
+      "top_level_type": "object_content_array",
+      "files": [
+        "蒙学/dizigui.json"
+      ],
+      "total_records": 8
+    },
+    {
+      "schema_signature": "{abstract:string;author:string;content:array<{paragraphs:array<string>;title:string}>;preface:array<string>;title:string}",
+      "top_level_type": "object_content_array",
+      "files": [
+        "蒙学/wenzimengqiu.json"
+      ],
+      "total_records": 4
+    },
+    {
+      "schema_signature": "{chapter:string;paragraphs:array<string>}",
+      "top_level_type": "object_paragraphs",
+      "files": [
+        "四书五经/daxue.json",
+        "四书五经/zhongyong.json"
+      ],
+      "total_records": 2
+    },
+    {
+      "schema_signature": "{author:string;paragraphs:array<string>;tags:string;title:string}",
+      "top_level_type": "object_paragraphs",
+      "files": [
+        "蒙学/sanzijing-new.json",
+        "蒙学/sanzijing-traditional.json"
+      ],
+      "total_records": 2
+    },
+    {
+      "schema_signature": "{abstract:string;author:string;content:array<{chapter:string;paragraphs:array<string>}>;title:string}",
+      "top_level_type": "object_content_array",
+      "files": [
+        "蒙学/zengguangxianwen.json"
+      ],
+      "total_records": 2
+    },
+    {
+      "schema_signature": "{author:string;origin:array<{place:string;surname:string}>;paragraphs:array<string>;tags:string;title:string}",
+      "top_level_type": "object_paragraphs",
+      "files": [
+        "蒙学/baijiaxing.json"
+      ],
+      "total_records": 1
+    },
+    {
+      "schema_signature": "{author:string;paragraphs:array<string>;spells:array<string>;tags:string;title:string}",
+      "top_level_type": "object_paragraphs",
+      "files": [
+        "蒙学/qianziwen.json"
+      ],
+      "total_records": 1
+    },
+    {
+      "schema_signature": "{author:string;paragraphs:array<string>;title:string}",
+      "top_level_type": "object_paragraphs",
+      "files": [
+        "蒙学/zhuzijiaxun.json"
+      ],
+      "total_records": 1
+    }
+  ]
+}

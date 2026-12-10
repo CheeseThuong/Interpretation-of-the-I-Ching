@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import type { GalleryProject } from '../../types';
 import { galleryProjects } from '../../data/shared';
+import { filterTarotItems } from '@/config/features';
 import GalleryModal from '../ui/GalleryModal';
 import GalleryFallbackMotif from '../ui/GalleryFallbackMotif';
 
@@ -136,7 +137,7 @@ const GallerySection: React.FC = () => {
           onMouseUp={onMouseUp}
           onMouseMove={onMouseMove}
         >
-          {galleryProjects.map((project) => (
+          {filterTarotItems(galleryProjects).map((project) => (
             <ProjectCard key={project.title} project={project} onClick={handleCardClick} />
           ))}
         </div>

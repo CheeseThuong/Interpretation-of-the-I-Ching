@@ -1,0 +1,335 @@
+/**
+ * Temporal Reasoning Engine, Historical Review & Birth Time Explorer (Phases 08 — Sections 17 & 18).
+ *
+ * Strictly distinguishes:
+ * - Bản mệnh (invariant)
+ * - Đại Hạn (10-year major periods)
+ * - Tiểu Hạn (Nam Phái Tam Hợp start, Male clockwise / Female counter-clockwise)
+ * - Lưu Thái Tuế / Lưu Niên (target year Earthly Branch & Stem)
+ * - Lưu Nguyệt (12 lunar months with leap month handling & Gregorian date spans)
+ */
+
+import {
+  BRANCHES,
+  CANH_GIO_LIST,
+  getLeapMonthOfLunarYear,
+  getMonthPillarFromBranch,
+  getYearPillar,
+  lunarToSolar,
+  type BranchName,
+  type SexagenaryPillar,
+} from '../calendar';
+import { TRANSFORMATION_TYPES, TU_HOA_BY_STEM } from './constants';
+import { calculateZiWeiChart } from './engine';
+import type {
+  MajorPeriodInfo,
+  PalaceData,
+  PalaceKey,
+  TransformationType,
+  ZiWeiChart,
+  ZiWeiChartInput,
+} from './types';
+
+function mod12(n: number): number {
+  return ((n % 12) + 12) % 12;
+}
+
+/**
+ * Tiểu Hạn khởi cung theo Tam Hợp Chi năm sinh (Nam Phái Việt Nam):
+ * Dần-Ngọ-Tuất -> Thìn(4); Thân-Tý-Thìn -> Tuất(10); Tỵ-Dậu-Sửu -> Mùi(7); Hợi-Mão-Mùi -> Sửu(1).
+ */
+export function getTieuHanStartBranch(yearBranchIdx: number): number {
+  if (yearBranchIdx === 2 || yearBranchIdx === 6 || yearBranchIdx === 10) return 4; // Thìn
+  if (yearBranchIdx === 8 || yearBranchIdx === 0 || yearBranchIdx === 4) return 10; // Tuất
+  if (yearBranchIdx === 5 || yearBranchIdx === 9 || yearBranchIdx === 1) return 7; // Mùi
+  return 1; // Sửu
+}
+
+/** Computes Tiểu Hạn Earthly Branch index for a given lunar age (>= 1) and gender. */
+export function computeTieuHanBranch(
+  birthYearBranchIdx: number,
+  lunarAge: number,
+  gender: 'male' | 'female',
+): number {
+  const start = getTieuHanStartBranch(birthYearBranchIdx);
+  const offset = Math.max(0, lunarAge - 1);
+  return gender === 'male' ? mod12(start + offset) : mod12(start - offset);
+}
+
+export interface MonthlyTemporalInfo {
+  lunarMonth: number;
+  isLeapMonthYear: boolean;
+  monthPillar: SexagenaryPillar;
+  solarSpanLabel: string;
+  palaceKey: PalaceKey;
+  palaceName: string;
+  branchIdx: number;
+  branch: BranchName;
+  luuTuHoa: Array<{ type: TransformationType; starName: string }>;
+  highlightTheme: string;
+  supportingFactors: string[];
+  limitingFactors: string[];
+  ruleId: string;
+}
+
+export interface AnnualTemporalSnapshot {
+  year: number;
+  yearPillar: SexagenaryPillar;
+  lunarAge: number;
+  solarAge: number;
+  activeMajorPeriod: MajorPeriodInfo | null;
+  luuThaiTueBranchIdx: number;
+  luuThaiTueBranch: BranchName;
+  luuThaiTuePalaceKey: PalaceKey;
+  luuThaiTuePalaceName: string;
+  tieuHanBranchIdx: number;
+  tieuHanBranch: BranchName;
+  tieuHanPalaceKey: PalaceKey;
+  tieuHanPalaceName: string;
+  luuTuHoa: Array<{ type: TransformationType; starName: string; palaceName: string }>;
+  leapLunarMonth: number | null;
+  months: MonthlyTemporalInfo[];
+  focusSummary: string;
+  ruleIds: string[];
+}
+
+function summarizePalaceForces(p: PalaceData) {
+  const supporting = p.stars
+    .filter((s) => s.category === 'luc_cat' || s.category === 'loc_ma')
+    .map((s) => s.name);
+  const limiting = p.stars.filter((s) => s.category === 'luc_sat').map((s) => s.name);
+  if (p.hasTuan) limiting.push('Tuần Trung');
+  if (p.hasTriet) limiting.push('Triệt Lộ');
+  return { supporting, limiting };
+}
+
+/**
+ * Computes full annual + 12-month Lưu Nguyệt snapshot for any `year` without mutating natal data.
+ */
+export function computeTemporalSnapshot(chart: ZiWeiChart, year: number): AnnualTemporalSnapshot {
+  const byBranch = new Map(chart.palaces.map((p) => [p.branchIdx, p]));
+  const yearPillar = getYearPillar(year);
+  const lunarAge = Math.max(1, year - chart.lunarDate.year + 1);
+  const solarAge = Math.max(0, year - chart.solarDate.year);
+
+  const activeMajorPeriod =
+    chart.majorPeriods.find((mp) => lunarAge >= mp.startAge && lunarAge <= mp.endAge) ?? null;
+
+  const luuThaiTueBranchIdx = yearPillar.branchIdx;
+  const luuThaiTuePalace = byBranch.get(luuThaiTueBranchIdx)!;
+
+  const tieuHanBranchIdx = computeTieuHanBranch(
+    chart.pillars.year.branchIdx,
+    lunarAge,
+    chart.input.gender,
+  );
+  const tieuHanPalace = byBranch.get(tieuHanBranchIdx)!;
+
+  const luuTuHoaStars = TU_HOA_BY_STEM[yearPillar.stemIdx];
+  const luuTuHoa = luuTuHoaStars.map((starName, idx) => {
+    const palace = chart.palaces.find((p) =>
+      p.stars.some((s) => s.name === starName && s.temporalLayer === 'natal'),
+    );
+    return {
+      type: TRANSFORMATION_TYPES[idx],
+      starName,
+      palaceName: palace?.palaceName ?? '—',
+    };
+  });
+
+  // Lưu Nguyệt Tháng 1 (Đấu Quân Nam Phái): từ Lưu Thái Tuế nghịch tháng sinh âm, thuận giờ sinh
+  const birthMonth = chart.lunarDate.month;
+  const birthHourBranchIdx = chart.pillars.hour.branchIdx;
+  const month1BranchIdx = mod12(luuThaiTueBranchIdx - (birthMonth - 1) + birthHourBranchIdx);
+  const leapLunarMonth = getLeapMonthOfLunarYear(year);
+
+  const months: MonthlyTemporalInfo[] = [];
+  for (let m = 1; m <= 12; m++) {
+    const bIdx = mod12(month1BranchIdx + (m - 1));
+    const palace = byBranch.get(bIdx)!;
+    const monthBranchIdx = (m + 1) % 12; // Tháng 1 = Dần (2)
+    const monthPillar = getMonthPillarFromBranch(yearPillar.stemIdx, monthBranchIdx);
+
+    const sStart = lunarToSolar(1, m, year, false);
+    const sEnd = lunarToSolar(30, m, year, false) ?? lunarToSolar(29, m, year, false);
+    const solarSpanLabel =
+      sStart && sEnd
+        ? `${sStart.day}/${sStart.month} – ${sEnd.day}/${sEnd.month}/${sEnd.year}`
+        : `Tháng ${m} ÂL/${year}`;
+
+    const monthTuHoa = TU_HOA_BY_STEM[monthPillar.stemIdx].map((starName, idx) => ({
+      type: TRANSFORMATION_TYPES[idx],
+      starName,
+    }));
+
+    const { supporting, limiting } = summarizePalaceForces(palace);
+    const majors = palace.stars
+      .filter((s) => s.category === 'chinh_tinh')
+      .map((s) => s.name);
+
+    months.push({
+      lunarMonth: m,
+      isLeapMonthYear: leapLunarMonth === m,
+      monthPillar,
+      solarSpanLabel,
+      palaceKey: palace.palaceKey,
+      palaceName: palace.palaceName,
+      branchIdx: bIdx,
+      branch: BRANCHES[bIdx],
+      luuTuHoa: monthTuHoa,
+      highlightTheme: `Trọng tâm kích hoạt cung ${palace.palaceName} (${majors.join(' – ') || 'Vô Chính Diệu'})${leapLunarMonth === m ? ' · Năm có tháng nhuận tại tháng này (xét cùng cung theo quy ước v1)' : ''}.`,
+      supportingFactors: supporting,
+      limitingFactors: limiting,
+      ruleId: 'ZW_LUU_NGUYET_DAU_QUAN',
+    });
+  }
+
+  return {
+    year,
+    yearPillar,
+    lunarAge,
+    solarAge,
+    activeMajorPeriod,
+    luuThaiTueBranchIdx,
+    luuThaiTueBranch: BRANCHES[luuThaiTueBranchIdx],
+    luuThaiTuePalaceKey: luuThaiTuePalace.palaceKey,
+    luuThaiTuePalaceName: luuThaiTuePalace.palaceName,
+    tieuHanBranchIdx,
+    tieuHanBranch: BRANCHES[tieuHanBranchIdx],
+    tieuHanPalaceKey: tieuHanPalace.palaceKey,
+    tieuHanPalaceName: tieuHanPalace.palaceName,
+    luuTuHoa,
+    leapLunarMonth,
+    months,
+    focusSummary: `Năm ${year} (${yearPillar.label}, ${lunarAge} tuổi âm): Đại Hạn tại ${activeMajorPeriod?.palaceName ?? '—'}, Lưu Thái Tuế tại ${luuThaiTuePalace.palaceName}, Tiểu Hạn tại ${tieuHanPalace.palaceName}.`,
+    ruleIds: ['ZW_DAI_HAN', 'ZW_TIEU_HAN_NAM_PHAI', 'ZW_LUU_THAI_TUE', 'ZW_LUU_TU_HOA', 'ZW_LUU_NGUYET_DAU_QUAN'],
+  };
+}
+
+/**
+ * Historical Review: defaults to 3 complete years preceding `targetYear` (Section 18).
+ */
+export function buildHistoricalReview(
+  chart: ZiWeiChart,
+  targetYear: number = chart.annualLayer.targetYear,
+  yearsBack: number = 3,
+): AnnualTemporalSnapshot[] {
+  const list: AnnualTemporalSnapshot[] = [];
+  for (let offset = yearsBack; offset >= 1; offset--) {
+    const y = targetYear - offset;
+    if (y >= chart.lunarDate.year) {
+      list.push(computeTemporalSnapshot(chart, y));
+    }
+  }
+  return list;
+}
+
+export type HistoricalFeedbackRating =
+  | 'similar'
+  | 'partial'
+  | 'not_similar'
+  | 'forgot'
+  | 'prefer_not_to_answer';
+
+export interface HistoricalFeedbackRecord {
+  chartId: string;
+  year: number;
+  rating: HistoricalFeedbackRating;
+  userEventNote: string;
+  recordedAt: string;
+}
+
+const FEEDBACK_STORAGE_KEY = 'chudich_historical_feedback_v1';
+
+export function loadHistoricalFeedback(chartId: string): Record<number, HistoricalFeedbackRecord> {
+  try {
+    const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+    if (!raw) return {};
+    const all = JSON.parse(raw) as HistoricalFeedbackRecord[];
+    const out: Record<number, HistoricalFeedbackRecord> = {};
+    for (const item of all) {
+      if (item.chartId === chartId) out[item.year] = item;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveHistoricalFeedback(record: HistoricalFeedbackRecord): void {
+  try {
+    const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+    const all: HistoricalFeedbackRecord[] = raw ? (JSON.parse(raw) as HistoricalFeedbackRecord[]) : [];
+    const filtered = all.filter((x) => !(x.chartId === record.chartId && x.year === record.year));
+    filtered.push(record);
+    localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(filtered.slice(-200)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export interface BirthTimeCandidateComparison {
+  branchIdx: number;
+  branchName: BranchName;
+  rangeLabel: string;
+  representativeHour: number;
+  menhBranch: BranchName;
+  thanCuPalaceName: string;
+  cucName: string;
+  menhMajors: string[];
+  quanMajors: string[];
+  taiMajors: string[];
+  phuTheMajors: string[];
+  activeMajorPeriodLabel: string;
+  patternNames: string[];
+}
+
+/**
+ * Birth Time Explorer: deterministically computes and compares multiple candidate hours
+ * qualitatively without inventing unverified probability percentages.
+ */
+export function compareBirthTimeCandidates(
+  baseInput: ZiWeiChartInput,
+  candidateHours: number[] = CANH_GIO_LIST.map((c) => c.representativeHour),
+): {
+  invariants: string[];
+  candidates: BirthTimeCandidateComparison[];
+} {
+  const candidates: BirthTimeCandidateComparison[] = candidateHours.map((repHour) => {
+    const chart = calculateZiWeiChart({ ...baseInput, hour: repHour, minute: 0 });
+    const info = CANH_GIO_LIST[chart.pillars.hour.branchIdx];
+    const getMajors = (key: PalaceKey) => {
+      const p = chart.palaces.find((x) => x.palaceKey === key);
+      const list = p?.stars.filter((s) => s.category === 'chinh_tinh').map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}`) ?? [];
+      return list.length > 0 ? list : ['Vô Chính Diệu'];
+    };
+    return {
+      branchIdx: info.branchIdx,
+      branchName: info.branch,
+      rangeLabel: info.rangeLabel,
+      representativeHour: repHour,
+      menhBranch: BRANCHES[chart.menhBranchIdx],
+      thanCuPalaceName: chart.thanCuPalaceName,
+      cucName: chart.cuc.name,
+      menhMajors: getMajors('menh'),
+      quanMajors: getMajors('quan_loc'),
+      taiMajors: getMajors('tai_bach'),
+      phuTheMajors: getMajors('phu_the'),
+      activeMajorPeriodLabel: chart.annualLayer.activeMajorPeriod
+        ? `${chart.annualLayer.activeMajorPeriod.palaceName} (${chart.annualLayer.activeMajorPeriod.startAge}–${chart.annualLayer.activeMajorPeriod.endAge})`
+        : '—',
+      patternNames: chart.patterns.map((p) => p.name),
+    };
+  });
+
+  const sample = calculateZiWeiChart(baseInput);
+  return {
+    invariants: [
+      `Can Chi năm sinh bất biến: ${sample.pillars.year.label} (${sample.banMenh.name})`,
+      `Âm Dương: ${sample.yinYangGender}`,
+      `Ngày âm lịch: ${sample.lunarDate.day}/${sample.lunarDate.month}/${sample.lunarDate.year}`,
+    ],
+    candidates,
+  };
+}
+

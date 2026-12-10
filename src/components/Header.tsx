@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, Moon, Sun } from 'lucide-react';
+import { Menu, Moon, Sun, Type } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -9,31 +9,31 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import type { ThemeMode } from '../hooks/useTheme';
+import type { FontScale } from '../hooks/useFontScale';
 import { cn } from '@/lib/utils';
+import { getVisibleNavLinks, type TabType } from '@/config/navigation';
 
-export type TabType = 'home' | 'kinhdich' | 'tarot' | 'journal';
+export type { TabType };
 
 interface HeaderProps {
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  fontScale: FontScale;
+  onCycleFontScale: () => void;
 }
-
-const NAV_LINKS: { id: TabType; label: string }[] = [
-  { id: 'home', label: 'Trang chủ' },
-  { id: 'kinhdich', label: 'Chu Dịch · Lục Hào' },
-  { id: 'tarot', label: 'Tarot' },
-  { id: 'journal', label: 'Nhật ký chiêm nghiệm' },
-];
 
 const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
   theme,
   onToggleTheme,
+  fontScale,
+  onCycleFontScale,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const navLinks = getVisibleNavLinks();
 
   const goToTab = (id: TabType) => {
     setActiveTab(id);
@@ -66,14 +66,14 @@ const Header: React.FC<HeaderProps> = ({
           <div className="flex flex-col leading-tight">
             <span>Chu Dịch Thư Viện</span>
             <span className="font-sans text-[0.68rem] font-medium tracking-wider text-muted-foreground uppercase">
-              Lục Hào · Cổ Thư RAG · Qwen AI
+              Tử Vi · Lục Hào · Cổ Thư RAG · Qwen AI
             </span>
           </div>
         </a>
 
         {/* Desktop Nav */}
         <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <a
               key={link.id}
               href="#"
@@ -92,19 +92,30 @@ const Header: React.FC<HeaderProps> = ({
           ))}
         </nav>
 
-        {/* Right Controls: Theme Toggle + Mobile Menu */}
+        {/* Right Controls: Font Size + Theme Toggle + Mobile Menu */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onCycleFontScale}
+            aria-label={`Thay đổi cỡ chữ (hiện tại: ${fontScale === 'sm' ? 'Nhỏ' : fontScale === 'lg' ? 'Lớn' : 'Chuẩn'})`}
+            title="Thay đổi cỡ chữ hiển thị (Nhỏ / Chuẩn / Lớn)"
+            className="inline-flex h-9 items-center gap-1 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-gold"
+          >
+            <Type className="size-3.5 text-muted-foreground" />
+            <span>{fontScale === 'sm' ? 'A-' : fontScale === 'lg' ? 'A+' : 'A'}</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={
               theme === 'dark'
-                ? 'Chuyển sang giao diện sáng (Giấy Tuyên Chỉ)'
+                ? 'Chuyển sang giao diện sáng (Giấy Cổ)'
                 : 'Chuyển sang giao diện tối (Huyền Mặc)'
             }
             title={
               theme === 'dark'
-                ? 'Chuyển sang Giấy Tuyên Chỉ (Light Mode)'
+                ? 'Chuyển sang Giấy Cổ (Light Mode)'
                 : 'Chuyển sang Huyền Mặc (Dark Mode)'
             }
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-gold"
@@ -112,7 +123,7 @@ const Header: React.FC<HeaderProps> = ({
             {theme === 'dark' ? (
               <>
                 <Sun className="size-3.5 text-gold" />
-                <span className="hidden sm:inline">Tuyên Chỉ</span>
+                <span className="hidden sm:inline">Giấy Cổ</span>
               </>
             ) : (
               <>
@@ -140,7 +151,7 @@ const Header: React.FC<HeaderProps> = ({
                 <SheetTitle className="font-heading">Điều hướng</SheetTitle>
               </SheetHeader>
               <nav aria-label="Điều hướng mobile" className="flex flex-col gap-2 px-4 pb-4">
-                {NAV_LINKS.map((link) => (
+                {navLinks.map((link) => (
                   <a
                     key={link.id}
                     href="#"

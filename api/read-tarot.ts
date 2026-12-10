@@ -5,6 +5,7 @@ import { buildTarotContextBundle, validateContextBundle, generateDeterministicFa
 import type { ContextTarotCard } from '../src/lib/ai/contextBundle.js';
 import type { UnifiedAIReadingResponse } from '../src/types/ai.js';
 import { synthesizeTarotReading } from '../src/lib/readings/synthesis.js';
+import { isTarotEnabled } from '../src/config/features.js';
 
 const ENABLE_AI_SECOND_PASS = true;
 const TAROT_SYSTEM_INSTRUCTION = [
@@ -297,6 +298,13 @@ function generateTarotFallbackFromBundle(bundle: TarotContextBundle): UnifiedAIR
 }
 
 export default async function handler(req: TarotApiRequest, res: ApiResponse) {
+  if (!isTarotEnabled()) {
+    return res.status(403).json({
+      error: 'Tính năng Tarot hiện đang tạm ẩn theo cấu hình hệ thống.',
+      code: 'FEATURE_TAROT_DISABLED',
+    });
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }

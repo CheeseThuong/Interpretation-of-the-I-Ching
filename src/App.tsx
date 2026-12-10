@@ -7,11 +7,18 @@ import { TooltipProvider } from './components/ui/tooltip';
 import { Skeleton } from './components/ui/skeleton';
 import { useScrollReveal } from './hooks/useScrollEffects';
 import { useTheme } from './hooks/useTheme';
+import { useFontScale } from './hooks/useFontScale';
+import { isTarotEnabled } from './config/features';
 
+const ZiWeiWorkspacePage = lazy(() => import('./components/ziwei/ZiWeiWorkspacePage'));
 const KinhDichPage = lazy(() => import('./components/KinhDichPage'));
+const DivinationExpansionPage = lazy(
+  () => import('./components/divination/DivinationExpansionPage'),
+);
 const TarotSection = lazy(() => import('./components/sections/TarotSection'));
 const DecisionSection = lazy(() => import('./components/sections/DecisionSection'));
 const JournalSection = lazy(() => import('./components/sections/JournalSection'));
+const KnowledgeBaseExplorer = lazy(() => import('./components/rag/KnowledgeBaseExplorer'));
 
 function PageFallback() {
   return (
@@ -34,7 +41,15 @@ const getInitialNavigation = (): {
   const mode = params.get('mode');
   const tab = params.get('tab');
 
-  if (tab === 'tarot' || mode === 'tarot') return { activeTab: 'tarot', kinhDichMode: 'casting' };
+  if ((tab === 'tarot' || mode === 'tarot') && isTarotEnabled()) {
+    return { activeTab: 'tarot', kinhDichMode: 'casting' };
+  }
+  if (tab === 'tarot' || mode === 'tarot') {
+    return { activeTab: 'home', kinhDichMode: 'casting' };
+  }
+  if (tab === 'tuvi') return { activeTab: 'tuvi', kinhDichMode: 'casting' };
+  if (tab === 'chiemnghiem') return { activeTab: 'chiemnghiem', kinhDichMode: 'casting' };
+  if (tab === 'library') return { activeTab: 'library', kinhDichMode: 'casting' };
   if (tab === 'journal') return { activeTab: 'journal', kinhDichMode: 'casting' };
   if (mode === 'manual' || mode === 'ai-reading' || mode === 'casting') {
     return { activeTab: 'kinhdich', kinhDichMode: mode };
@@ -46,6 +61,7 @@ const getInitialNavigation = (): {
 const App: React.FC = () => {
   useScrollReveal();
   const { theme, toggleTheme } = useTheme();
+  const { fontScale, cycleFontScale } = useFontScale();
   const [initialNavigation] = useState(getInitialNavigation);
   const [activeTab, setActiveTab] = useState<TabType>(initialNavigation.activeTab);
   const [kinhDichMode, setKinhDichMode] = useState<'casting' | 'manual' | 'ai-reading'>(
@@ -61,6 +77,12 @@ const App: React.FC = () => {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  const handleTuViClick = () => {
+    setActiveTab('tuvi');
+    window.history.pushState({}, '', '?tab=tuvi');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleCastingClick = () => {
     setKinhDichMode('casting');
@@ -83,17 +105,25 @@ const App: React.FC = () => {
         setActiveTab={setActiveTab}
         theme={theme}
         onToggleTheme={toggleTheme}
+        fontScale={fontScale}
+        onCycleFontScale={cycleFontScale}
       />
 
       <main className="min-h-[82vh]">
         {activeTab === 'home' && (
           <div className="fade-in">
-            <HeroSection onCastingClick={handleCastingClick} onManualClick={handleManualClick} />
+            <HeroSection
+              onTuViClick={handleTuViClick}
+              onCastingClick={handleCastingClick}
+              onManualClick={handleManualClick}
+            />
             <GallerySection />
           </div>
         )}
 
         <Suspense fallback={<PageFallback />}>
+          {activeTab === 'tuvi' && <ZiWeiWorkspacePage />}
+
           {activeTab === 'kinhdich' && (
             <KinhDichPage
               key={kinhDichMode}
@@ -102,12 +132,16 @@ const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'tarot' && (
+          {activeTab === 'chiemnghiem' && <DivinationExpansionPage />}
+
+          {activeTab === 'tarot' && isTarotEnabled() && (
             <div className="fade-in tarot-page-shell">
               <TarotSection />
               <DecisionSection />
             </div>
           )}
+
+          {activeTab === 'library' && <KnowledgeBaseExplorer />}
 
           {activeTab === 'journal' && <JournalSection />}
         </Suspense>

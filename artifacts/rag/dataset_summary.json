@@ -1,0 +1,153 @@
+{
+  "metadata": {
+    "generated_at": "2026-12-09T04:17:25.882Z",
+    "dataset_root": "D:\\Projects\\kinh_dich\\data_sources\\chinese-poetry",
+    "source_repository": "https://github.com/chinese-poetry/chinese-poetry",
+    "local_commit_sha": "b8594f81a89752241442f2ce267d6f66f96704ee",
+    "sparse_checkout_dirs": [
+      "四书五经",
+      "幽梦影",
+      "楚辞",
+      "蒙学",
+      "论语",
+      "诗经"
+    ],
+    "unmaterialized_upstream_collections": [
+      "全唐诗",
+      "御定全唐詩",
+      "宋词",
+      "五代诗词",
+      "元曲",
+      "曹操诗集",
+      "纳兰性德",
+      "水墨唐诗"
+    ],
+    "total_files_scanned": 33,
+    "eligible_content_files": 20,
+    "excluded_files": 13,
+    "total_disk_bytes": 1781352,
+    "eligible_disk_bytes": 1722583,
+    "total_eligible_records": 1468,
+    "parse_error_count": 0,
+    "unique_schema_signatures": 16
+  },
+  "datasets": [
+    {
+      "dataset": "四书五经",
+      "collection_vi": "Tứ Thư Ngũ Kinh (bản cục bộ)",
+      "tier": 1,
+      "total_files": 4,
+      "eligible_files": 3,
+      "excluded_files": 1,
+      "total_bytes": 169128,
+      "eligible_bytes": 168225,
+      "total_records": 16,
+      "parse_errors": 0,
+      "files": [
+        "四书五经/daxue.json",
+        "四书五经/mengzi.json",
+        "四书五经/zhongyong.json"
+      ]
+    },
+    {
+      "dataset": "楚辞",
+      "collection_vi": "Sở Từ",
+      "tier": 1,
+      "total_files": 1,
+      "eligible_files": 1,
+      "excluded_files": 0,
+      "total_bytes": 141832,
+      "eligible_bytes": 141832,
+      "total_records": 65,
+      "parse_errors": 0,
+      "files": [
+        "楚辞/chuci.json"
+      ]
+    },
+    {
+      "dataset": "论语",
+      "collection_vi": "Luận Ngữ",
+      "tier": 1,
+      "total_files": 2,
+      "eligible_files": 1,
+      "excluded_files": 1,
+      "total_bytes": 77761,
+      "eligible_bytes": 74799,
+      "total_records": 20,
+      "parse_errors": 0,
+      "files": [
+        "论语/lunyu.json"
+      ]
+    },
+    {
+      "dataset": "诗经",
+      "collection_vi": "Kinh Thi",
+      "tier": 1,
+      "total_files": 2,
+      "eligible_files": 1,
+      "excluded_files": 1,
+      "total_bytes": 161477,
+      "eligible_bytes": 160428,
+      "total_records": 305,
+      "parse_errors": 0,
+      "files": [
+        "诗经/shijing.json"
+      ]
+    },
+    {
+      "dataset": "幽梦影",
+      "collection_vi": "U Mộng Ảnh",
+      "tier": 2,
+      "total_files": 2,
+      "eligible_files": 1,
+      "excluded_files": 1,
+      "total_bytes": 99781,
+      "eligible_bytes": 99211,
+      "total_records": 219,
+      "parse_errors": 0,
+      "files": [
+        "幽梦影/youmengying.json"
+      ]
+    },
+    {
+      "dataset": "蒙学",
+      "collection_vi": "Mông Học & Cổ Văn",
+      "tier": 2,
+      "total_files": 14,
+      "eligible_files": 13,
+      "excluded_files": 1,
+      "total_bytes": 1095946,
+      "eligible_bytes": 1078088,
+      "total_records": 843,
+      "parse_errors": 0,
+      "files": [
+        "蒙学/baijiaxing.json",
+        "蒙学/dizigui.json",
+        "蒙学/guwenguanzhi.json",
+        "蒙学/qianjiashi.json",
+        "蒙学/qianziwen.json",
+        "蒙学/sanzijing-new.json",
+        "蒙学/sanzijing-traditional.json",
+        "蒙学/shenglvqimeng.json",
+        "蒙学/tangshisanbaishou.json",
+        "蒙学/wenzimengqiu.json",
+        "蒙学/youxueqionglin.json",
+        "蒙学/zengguangxianwen.json",
+        "蒙学/zhuzijiaxun.json"
+      ]
+    },
+    {
+      "dataset": "_root",
+      "collection_vi": "_root",
+      "tier": 4,
+      "total_files": 8,
+      "eligible_files": 0,
+      "excluded_files": 8,
+      "total_bytes": 35427,
+      "eligible_bytes": 0,
+      "total_records": 0,
+      "parse_errors": 0,
+      "files": []
+    }
+  ]
+}

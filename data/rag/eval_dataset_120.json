@@ -1,0 +1,1507 @@
+{
+  "version": "1.0.0",
+  "totalQueries": 120,
+  "queries": [
+    {
+      "id": "Q001",
+      "group": "A_exact",
+      "query": "詩經 關雎",
+      "expectedSubstrings": [
+        "关关雎鸠"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q002",
+      "group": "A_exact",
+      "query": "静夜思 李白",
+      "expectedSubstrings": [
+        "床前明月光"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q003",
+      "group": "A_exact",
+      "query": "春晓 孟浩然",
+      "expectedSubstrings": [
+        "春眠不觉晓"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q004",
+      "group": "A_exact",
+      "query": "弟子规 入则孝",
+      "expectedSubstrings": [
+        "父母呼",
+        "入则孝"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q005",
+      "group": "A_exact",
+      "query": "古文观止 师说",
+      "expectedSubstrings": [
+        "古之学者必有师"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q006",
+      "group": "A_exact",
+      "query": "岳阳楼记 范仲淹",
+      "expectedSubstrings": [
+        "先天下之忧而忧",
+        "庆历四年春"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q007",
+      "group": "A_exact",
+      "query": "出师表 诸葛亮",
+      "expectedSubstrings": [
+        "先帝创业未半"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q008",
+      "group": "A_exact",
+      "query": "大学 明明德",
+      "expectedSubstrings": [
+        "大学之道",
+        "在明明德"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q009",
+      "group": "A_exact",
+      "query": "中庸 天命之谓性",
+      "expectedSubstrings": [
+        "天命之谓性"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q010",
+      "group": "A_exact",
+      "query": "论语 学而时习之",
+      "expectedSubstrings": [
+        "学而时习之"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q011",
+      "group": "A_exact",
+      "query": "孟子 梁惠王",
+      "expectedSubstrings": [
+        "孟子见梁惠王"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q012",
+      "group": "A_exact",
+      "query": "楚辞 离骚",
+      "expectedSubstrings": [
+        "帝高阳之苗裔兮"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q013",
+      "group": "A_exact",
+      "query": "幽梦影 张潮",
+      "expectedSubstrings": [
+        "幽梦影",
+        "花"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q014",
+      "group": "A_exact",
+      "query": "三字经 人之初",
+      "expectedSubstrings": [
+        "人之初",
+        "性本善"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q015",
+      "group": "A_exact",
+      "query": "千字文 天地玄黄",
+      "expectedSubstrings": [
+        "天地玄黄",
+        "宇宙洪荒"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q016",
+      "group": "A_exact",
+      "query": "百家姓 赵钱孙李",
+      "expectedSubstrings": [
+        "赵钱孙李"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q017",
+      "group": "A_exact",
+      "query": "声律启蒙 云对雨",
+      "expectedSubstrings": [
+        "云对雨",
+        "雪对风"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q018",
+      "group": "A_exact",
+      "query": "文字蒙求 象形",
+      "expectedSubstrings": [
+        "象形",
+        "文字蒙求"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q019",
+      "group": "A_exact",
+      "query": "朱子家训 黎明即起",
+      "expectedSubstrings": [
+        "黎明即起"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q020",
+      "group": "A_exact",
+      "query": "雪梅 梅须逊雪三分白",
+      "expectedSubstrings": [
+        "梅须逊雪三分白"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q021",
+      "group": "B_cross_lingual",
+      "query": "Kinh Thi bài Quan Thư",
+      "expectedSubstrings": [
+        "关关雎鸠",
+        "关雎"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q022",
+      "group": "B_cross_lingual",
+      "query": "Thơ Đường Lý Bạch ngắm trăng nhớ quê",
+      "expectedSubstrings": [
+        "李白",
+        "明月"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q023",
+      "group": "B_cross_lingual",
+      "query": "Thơ Đỗ Phủ mùa xuân đất nước",
+      "expectedSubstrings": [
+        "杜甫",
+        "春"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q024",
+      "group": "B_cross_lingual",
+      "query": "Thơ Vương Duy sơn thủy u tịch",
+      "expectedSubstrings": [
+        "王维"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q025",
+      "group": "B_cross_lingual",
+      "query": "Bạch Cư Dị thơ Đường",
+      "expectedSubstrings": [
+        "白居易"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q026",
+      "group": "B_cross_lingual",
+      "query": "Mạnh Tử bàn về nhân nghĩa và nhân chính",
+      "expectedSubstrings": [
+        "孟子",
+        "仁"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q027",
+      "group": "B_cross_lingual",
+      "query": "Luận Ngữ Khổng Tử dạy về quân tử",
+      "expectedSubstrings": [
+        "君子",
+        "子曰"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q028",
+      "group": "B_cross_lingual",
+      "query": "Đại Học tu thân tề gia trị quốc",
+      "expectedSubstrings": [
+        "修身",
+        "齐家"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q029",
+      "group": "B_cross_lingual",
+      "query": "Trung Dung thận độc và trung hòa",
+      "expectedSubstrings": [
+        "中庸",
+        "慎独",
+        "中和"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q030",
+      "group": "B_cross_lingual",
+      "query": "Đệ Tử Quy dạy hiếu thảo cha mẹ",
+      "expectedSubstrings": [
+        "父母",
+        "孝"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q031",
+      "group": "B_cross_lingual",
+      "query": "Tam Tự Kinh nhân chi sơ tính bản thiện",
+      "expectedSubstrings": [
+        "人之初",
+        "性本善"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q032",
+      "group": "B_cross_lingual",
+      "query": "Thiên Tự Văn trời đất huyền hoàng",
+      "expectedSubstrings": [
+        "天地玄黄"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q033",
+      "group": "B_cross_lingual",
+      "query": "Chu Tử Gia Huấn cần kiệm giữ nhà",
+      "expectedSubstrings": [
+        "一粥一饭",
+        "黎明即起"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q034",
+      "group": "B_cross_lingual",
+      "query": "Tăng Quảng Hiền Văn cách ngôn xử thế",
+      "expectedSubstrings": [
+        "增广",
+        "贤文",
+        "知足"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q035",
+      "group": "B_cross_lingual",
+      "query": "Hàn Dũ bàn về đạo làm thầy trong Cổ Văn Quan Chỉ",
+      "expectedSubstrings": [
+        "师说",
+        "韩愈"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q036",
+      "group": "B_cross_lingual",
+      "query": "U Mộng Ảnh Trương Triều thưởng hoa đọc sách",
+      "expectedSubstrings": [
+        "幽梦影",
+        "花",
+        "书"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q037",
+      "group": "B_cross_lingual",
+      "query": "Khuất Nguyên Sở Từ Ly Tao",
+      "expectedSubstrings": [
+        "屈原",
+        "离骚"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q038",
+      "group": "B_cross_lingual",
+      "query": "Ấu Học Quỳnh Lâm mục Thiên Văn",
+      "expectedSubstrings": [
+        "幼学琼林",
+        "天文"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q039",
+      "group": "B_cross_lingual",
+      "query": "Thanh Luật Khải Mông đối chữ mây mưa gió tuyết",
+      "expectedSubstrings": [
+        "云对雨",
+        "声律启蒙"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q040",
+      "group": "B_cross_lingual",
+      "query": "Thiên Gia Thi thơ Đường Tống",
+      "expectedSubstrings": [
+        "千家诗"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q041",
+      "group": "C_semantic",
+      "query": "tu thân dưỡng tính chính tâm thành ý",
+      "expectedSubstrings": [
+        "修身",
+        "正心",
+        "诚意"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q042",
+      "group": "C_semantic",
+      "query": "khiêm tốn nhường nhịn tránh kiêu ngạo",
+      "expectedSubstrings": [
+        "谦",
+        "让"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q043",
+      "group": "C_semantic",
+      "query": "chọn bạn kết giao bằng hữu tri âm",
+      "expectedSubstrings": [
+        "朋友",
+        "友",
+        "故人"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q044",
+      "group": "C_semantic",
+      "query": "đạo hiếu đễ kính trọng cha mẹ anh em",
+      "expectedSubstrings": [
+        "孝",
+        "悌",
+        "父母"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q045",
+      "group": "C_semantic",
+      "query": "tinh thần hiếu học tôn sư trọng đạo",
+      "expectedSubstrings": [
+        "学",
+        "师"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q046",
+      "group": "C_semantic",
+      "query": "phân biệt người quân tử và kẻ tiểu nhân",
+      "expectedSubstrings": [
+        "君子",
+        "小人"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q047",
+      "group": "C_semantic",
+      "query": "tri túc an phận sống thanh thản",
+      "expectedSubstrings": [
+        "知足",
+        "知止",
+        "安"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q048",
+      "group": "C_semantic",
+      "query": "ẩn sĩ vui thú sơn thủy điền viên",
+      "expectedSubstrings": [
+        "山水",
+        "隐",
+        "桃花源",
+        "渔父"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q049",
+      "group": "C_semantic",
+      "query": "tình duyên vợ chồng hòa hợp thủy chung",
+      "expectedSubstrings": [
+        "窈窕淑女",
+        "夫妇",
+        "相思"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q050",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Thuần Càn nguyên hanh lợi trinh",
+      "expectedSubstrings": [
+        "元亨利贞",
+        "乾",
+        "Thuần Càn"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q051",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Thuần Khôn hậu đức tải vật",
+      "expectedSubstrings": [
+        "坤",
+        "Thuần Khôn"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q052",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Địa Sơn Khiêm",
+      "expectedSubstrings": [
+        "Khiêm",
+        "谦"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q053",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Địa Thiên Thái giao hòa",
+      "expectedSubstrings": [
+        "Thái",
+        "泰"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q054",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Thiên Địa Bĩ bế tắc",
+      "expectedSubstrings": [
+        "Bĩ",
+        "否"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q055",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Thủy Lôi Truân gian nan khởi đầu",
+      "expectedSubstrings": [
+        "Truân",
+        "屯"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q056",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Sơn Thủy Mông khai sáng học hỏi",
+      "expectedSubstrings": [
+        "Mông",
+        "蒙"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q057",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Địa Lôi Phục trở lại",
+      "expectedSubstrings": [
+        "Phục",
+        "复"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q058",
+      "group": "C_semantic",
+      "query": "Chu Dịch quẻ Hỏa Thủy Vị Tế",
+      "expectedSubstrings": [
+        "Vị Tế",
+        "未济"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q059",
+      "group": "C_semantic",
+      "query": "tiết kiệm tài lộc không tham lam bất chính",
+      "expectedSubstrings": [
+        "富贵",
+        "俭",
+        "廉",
+        "财"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q060",
+      "group": "C_semantic",
+      "query": "chí hướng lập nghiệp công danh thời vận",
+      "expectedSubstrings": [
+        "功名",
+        "志",
+        "时"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q061",
+      "group": "D_multi_source",
+      "query": "quân tử tu thân giữ đạo nhân nghĩa",
+      "expectedSubstrings": [
+        "君子",
+        "修身",
+        "仁"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q062",
+      "group": "D_multi_source",
+      "query": "đọc sách học hỏi sửa mình",
+      "expectedSubstrings": [
+        "读书",
+        "学",
+        "修身"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q063",
+      "group": "D_multi_source",
+      "query": "hoa đào mùa xuân gió đông trong thơ cổ",
+      "expectedSubstrings": [
+        "春",
+        "花"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q064",
+      "group": "D_multi_source",
+      "query": "ánh trăng đêm thu nỗi nhớ cố hương",
+      "expectedSubstrings": [
+        "月",
+        "秋",
+        "乡"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q065",
+      "group": "D_multi_source",
+      "query": "trị quốc an dân thương yêu bách tính",
+      "expectedSubstrings": [
+        "治国",
+        "民",
+        "仁政"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q066",
+      "group": "D_multi_source",
+      "query": "thiên mệnh và đạo trời biến hóa",
+      "expectedSubstrings": [
+        "天命",
+        "天道",
+        "易"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q067",
+      "group": "D_multi_source",
+      "query": "cách giữ gìn gia đạo hòa thuận tề gia",
+      "expectedSubstrings": [
+        "齐家",
+        "家",
+        "孝"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q068",
+      "group": "D_multi_source",
+      "query": "tâm tĩnh lặng định tĩnh sinh trí tuệ",
+      "expectedSubstrings": [
+        "静",
+        "定",
+        "明"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q069",
+      "group": "D_multi_source",
+      "query": "cảnh núi sông mây nước trong thi ca cổ",
+      "expectedSubstrings": [
+        "山",
+        "水",
+        "云"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q070",
+      "group": "D_multi_source",
+      "query": "tấm lòng trung nghĩa vì nước quên mình",
+      "expectedSubstrings": [
+        "忠",
+        "义",
+        "国"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q071",
+      "group": "D_multi_source",
+      "query": "lời răn dạy con cháu cần cù tiết kiệm",
+      "expectedSubstrings": [
+        "俭",
+        "勤",
+        "家"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q072",
+      "group": "D_multi_source",
+      "query": "ý nghĩa lễ nhạc và phép tắc ứng xử",
+      "expectedSubstrings": [
+        "礼",
+        "乐"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q073",
+      "group": "D_multi_source",
+      "query": "nhân sinh vô thường trân trọng hiện tại",
+      "expectedSubstrings": [
+        "人生",
+        "世",
+        "时"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q074",
+      "group": "D_multi_source",
+      "query": "cây tùng cây trúc hoa mai khí tiết quân tử",
+      "expectedSubstrings": [
+        "松",
+        "竹",
+        "梅"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q075",
+      "group": "D_multi_source",
+      "query": "chia ly tiễn biệt bạn hiền lên đường",
+      "expectedSubstrings": [
+        "别",
+        "送",
+        "故人"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q076",
+      "group": "D_multi_source",
+      "query": "chiến tranh biên ải thương dân gian khổ",
+      "expectedSubstrings": [
+        "边",
+        "战",
+        "兵",
+        "塞"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q077",
+      "group": "D_multi_source",
+      "query": "tài đức song toàn dụng hiền tài",
+      "expectedSubstrings": [
+        "贤",
+        "才",
+        "德"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q078",
+      "group": "D_multi_source",
+      "query": "lời nói cẩn trọng giữ chữ tín",
+      "expectedSubstrings": [
+        "信",
+        "言",
+        "谨"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q079",
+      "group": "D_multi_source",
+      "query": "tiết khí bốn mùa xuân hạ thu đông",
+      "expectedSubstrings": [
+        "春",
+        "夏",
+        "秋",
+        "冬"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q080",
+      "group": "D_multi_source",
+      "query": "đạo trung dung không thái quá bất cập",
+      "expectedSubstrings": [
+        "中庸",
+        "中",
+        "和"
+      ],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q081",
+      "group": "E_domain_isolation",
+      "query": "Tử Vi cung Mệnh Tứ Hóa tham khảo đạo tu thân",
+      "expectedSubstrings": [
+        "修身",
+        "命",
+        "君子"
+      ],
+      "expectedModule": "ziwei",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q082",
+      "group": "E_domain_isolation",
+      "query": "Tử Vi cung Quan Lộc công danh sự nghiệp",
+      "expectedSubstrings": [
+        "功名",
+        "君子",
+        "仕"
+      ],
+      "expectedModule": "ziwei",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q083",
+      "group": "E_domain_isolation",
+      "query": "Bát Tự Tứ Trụ Nhật Chủ Dụng Thần cân bằng âm dương",
+      "expectedSubstrings": [
+        "阴阳",
+        "中和",
+        "五行",
+        "天"
+      ],
+      "expectedModule": "bazi",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q084",
+      "group": "E_domain_isolation",
+      "query": "Bát Tự ngũ hành tiết khí bốn mùa",
+      "expectedSubstrings": [
+        "五行",
+        "岁时",
+        "春"
+      ],
+      "expectedModule": "bazi",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q085",
+      "group": "E_domain_isolation",
+      "query": "Kinh Dịch Lục Hào quẻ Càn động hào sơ",
+      "expectedSubstrings": [
+        "乾",
+        "Thuần Càn",
+        "潜龙"
+      ],
+      "expectedModule": "iching",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q086",
+      "group": "E_domain_isolation",
+      "query": "Mai Hoa Dịch Số Thể Dụng tượng quái Chu Dịch",
+      "expectedSubstrings": [
+        "卦",
+        "象",
+        "易"
+      ],
+      "expectedModule": "meihua",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q087",
+      "group": "E_domain_isolation",
+      "query": "Kỳ Môn Độn Giáp thời cơ tiến thoái hành động",
+      "expectedSubstrings": [
+        "时",
+        "进",
+        "退",
+        "谋"
+      ],
+      "expectedModule": "qimen",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q088",
+      "group": "E_domain_isolation",
+      "query": "Luận Ngữ Khổng Tử về nhân nghĩa lễ trí tín",
+      "expectedSubstrings": [
+        "仁",
+        "义",
+        "礼",
+        "信"
+      ],
+      "expectedModule": "philosophy",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q089",
+      "group": "E_domain_isolation",
+      "query": "Đường Thi Tam Bách Thủ Lý Bạch Đỗ Phủ",
+      "expectedSubstrings": [
+        "李白",
+        "杜甫",
+        "唐诗"
+      ],
+      "expectedModule": "poetry",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q090",
+      "group": "E_domain_isolation",
+      "query": "Sở Từ Khuất Nguyên Thiên Vấn",
+      "expectedSubstrings": [
+        "天问",
+        "屈原",
+        "楚辞"
+      ],
+      "expectedModule": "poetry",
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q091",
+      "group": "E_domain_isolation",
+      "query": "Giải bài Tarot lá The Fool",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q092",
+      "group": "E_domain_isolation",
+      "query": "Tarot Major Arcana The Magician ý nghĩa",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q093",
+      "group": "E_domain_isolation",
+      "query": "Trải bài Tarot 3 lá tình yêu Rider Waite",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q094",
+      "group": "E_domain_isolation",
+      "query": "Tarot The Lovers ngược báo hiệu gì",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q095",
+      "group": "E_domain_isolation",
+      "query": "Minor Arcana Tarot bộ cốc kiếm gậy tiền",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q096",
+      "group": "E_domain_isolation",
+      "query": "Xem bói lá bài Tarot công việc",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q097",
+      "group": "E_domain_isolation",
+      "query": "Tarot spread Celtic Cross",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q098",
+      "group": "E_domain_isolation",
+      "query": "Tarot reading career love money",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q099",
+      "group": "E_domain_isolation",
+      "query": "Rider Waite Tarot deck symbolism",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q100",
+      "group": "E_domain_isolation",
+      "query": "Lá bài Tarot nào hợp cung Hoàng Đạo",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "Q101",
+      "group": "F_negative",
+      "query": "PyTorch CUDA transformer gradient descent",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q102",
+      "group": "F_negative",
+      "query": "Kubernetes Helm chart ingress controller",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q103",
+      "group": "F_negative",
+      "query": "Bitcoin Ethereum smart contract Solidity",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q104",
+      "group": "F_negative",
+      "query": "Harry Potter Hogwarts Voldemort Quidditch",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q105",
+      "group": "F_negative",
+      "query": "PostgreSQL pgvector HNSW index vacuum",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q106",
+      "group": "F_negative",
+      "query": "React 19 useTransition Suspense fiber",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q107",
+      "group": "F_negative",
+      "query": "Docker Compose nginx reverse proxy SSL",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q108",
+      "group": "F_negative",
+      "query": "CRISPR Cas9 mRNA ribosome mitochondria",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q109",
+      "group": "F_negative",
+      "query": "FIFA World Cup Champions League penalty",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q110",
+      "group": "F_negative",
+      "query": "iPhone macOS SwiftUI Xcode simulator",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q111",
+      "group": "F_negative",
+      "query": "NASA Apollo Artemis Mars rover telescope",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q112",
+      "group": "F_negative",
+      "query": "Formula 1 aerodynamics pitstop Ferrari",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q113",
+      "group": "F_negative",
+      "query": "TypeScript tsconfig verbatimModuleSyntax",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q114",
+      "group": "F_negative",
+      "query": "GraphQL Apollo Federation mutation schema",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q115",
+      "group": "F_negative",
+      "query": "OAuth2 PKCE OpenID Connect JWT refresh",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q116",
+      "group": "F_negative",
+      "query": "Tailwind CSS v4 oklch container query",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q117",
+      "group": "F_negative",
+      "query": "Elasticsearch Lucene shard replica kibana",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q118",
+      "group": "F_negative",
+      "query": "TensorFlow Keras backpropagation epoch",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q119",
+      "group": "F_negative",
+      "query": "AWS Lambda DynamoDB CloudFront S3 bucket",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "Q120",
+      "group": "F_negative",
+      "query": "Rust borrow checker tokio async lifetime",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "expectZeroTarot": true,
+      "isNegative": true,
+      "isTarotNegative": false
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+import React, { useMemo, useState } from 'react';
+import { ArrowRightLeft, Users } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { evaluateHopBan, type HopBanMode } from '@/lib/synastry/hopBanEngine';
+import type { ZiWeiChart, ZiWeiChartInput } from '@/lib/ziwei';
+import { cn } from '@/lib/utils';
+
+interface HopBanViewProps {
+  chartA: ZiWeiChart;
+}
+
+export const HopBanView: React.FC<HopBanViewProps> = ({ chartA }) => {
+  const [mode, setMode] = useState<HopBanMode>('HON_NHAN');
+  const [nameB, setNameB] = useState('Đối tác / Bạn đời');
+  const [genderB, setGenderB] = useState<'male' | 'female'>(
+    chartA.input.gender === 'male' ? 'female' : 'male',
+  );
+  const [dayB, setDayB] = useState(10);
+  const [monthB, setMonthB] = useState(4);
+  const [yearB, setYearB] = useState(1993);
+  const [hourB, setHourB] = useState(14);
+
+  const report = useMemo(() => {
+    try {
+      const personBInput: ZiWeiChartInput = {
+        fullName: nameB.trim() || 'Mệnh chủ B',
+        gender: genderB,
+        calendarType: 'solar',
+        year: yearB,
+        month: monthB,
+        day: dayB,
+        hour: hourB,
+        minute: 0,
+        timeStandard: 'local_clock',
+        targetYear: chartA.annualLayer.targetYear,
+      };
+      return {
+        data: evaluateHopBan({
+          personAInput: chartA.input,
+          personBInput,
+          mode,
+        }),
+        error: null,
+      };
+    } catch (err) {
+      return {
+        data: null,
+        error: err instanceof Error ? err.message : 'Ngày sinh người B chưa hợp lệ.',
+      };
+    }
+  }, [chartA, mode, nameB, genderB, dayB, monthB, yearB, hourB]);
+
+  return (
+    <div className="space-y-5">
+      {/* Mode & Person B Input Bar */}
+      <div className="oriental-card-gold space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-gold-soft uppercase">
+              <Users className="size-4" />
+              Hợp Bàn — Đối Chiếu Song Song Hai Lá Số (Tử Vi & Bát Tự)
+            </div>
+            <p className="mt-1 mb-0 text-xs text-muted-foreground">
+              Người A đang dùng lá số hiện tại ({chartA.input.fullName || 'Mệnh chủ A'}). Nhập thông tin Người B để đối chiếu hai chiều.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'HON_NHAN', label: 'Hôn Nhân / Tình Cảm' },
+                { id: 'HOP_TAC', label: 'Hợp Tác / Cộng Sự' },
+                { id: 'CHA_ME_CON_CAI', label: 'Gia Đình / Thế Hệ' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMode(m.id)}
+                className={cn(
+                  'rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
+                  mode === m.id
+                    ? 'border-jade bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-muted-foreground hover:border-gold',
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+          <div className="col-span-2">
+            <label className="mb-1 block text-xs text-muted-foreground">Tên / Vai trò Người B</label>
+            <Input value={nameB} onChange={(e) => setNameB(e.target.value)} className="h-9 text-xs" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-muted-foreground">Giới tính B</label>
+            <select
+              value={genderB}
+              onChange={(e) => setGenderB(e.target.value as 'male' | 'female')}
+              className="h-9 rounded-xl border border-input bg-card px-2 text-xs"
+            >
+              <option value="female">Nữ</option>
+              <option value="male">Nam</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-muted-foreground">Ngày DL</label>
+            <Input type="number" min={1} max={31} value={dayB} onChange={(e) => setDayB(Number(e.target.value) || 1)} className="h-9 text-xs" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-muted-foreground">Tháng DL</label>
+            <Input type="number" min={1} max={12} value={monthB} onChange={(e) => setMonthB(Number(e.target.value) || 1)} className="h-9 text-xs" />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">Năm</label>
+              <Input type="number" min={1900} max={2100} value={yearB} onChange={(e) => setYearB(Number(e.target.value) || 1993)} className="h-9 text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">Giờ</label>
+              <Input type="number" min={0} max={23} value={hourB} onChange={(e) => setHourB(Number(e.target.value) || 0)} className="h-9 text-xs" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {report.error && (
+        <div className="oriental-card border-destructive/40 p-4 text-xs text-destructive">
+          {report.error}
+        </div>
+      )}
+
+      {report.data && (
+        <>
+          <div className="oriental-card p-4 text-xs text-muted-foreground">
+            {report.data.disclaimer}
+          </div>
+
+          {/* 4 Axis Comparisons */}
+          <div className="space-y-3">
+            {report.data.axes.map((ax) => (
+              <div key={ax.axisId} className="oriental-card space-y-2.5 p-5 text-xs leading-relaxed">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="m-0 font-heading text-base font-bold text-foreground">{ax.title}</h4>
+                  <Badge variant="outline">{ax.qualitativeStatus}</Badge>
+                </div>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="rounded-lg border border-border bg-card-soft/40 p-3">
+                    <div className="font-bold text-jade">{report.data!.personA.label}</div>
+                    <div className="mt-0.5 text-foreground">{ax.personAFact}</div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-card-soft/40 p-3">
+                    <div className="font-bold text-gold-soft">{report.data!.personB.label}</div>
+                    <div className="mt-0.5 text-foreground">{ax.personBFact}</div>
+                  </div>
+                </div>
+                <p className="m-0 text-foreground">{ax.analysis}</p>
+                <div className="rounded-lg bg-jade-soft/25 px-3 py-2 text-foreground">
+                  <strong>Khuyến nghị ranh giới thực tế:</strong> {ax.practicalBoundary}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Asymmetric Cross-Chart Phi Hóa */}
+          <div className="oriental-card space-y-3 p-5 text-xs">
+            <div className="inline-flex items-center gap-1.5 font-heading text-base font-bold text-foreground">
+              <ArrowRightLeft className="size-4 text-jade" />
+              Đối Chiếu Phi Hóa Hai Chiều (Bất Đối Xứng A → B và B → A)
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {(['A_TO_B', 'B_TO_A'] as const).map((dir) => (
+                <div key={dir} className="space-y-2 rounded-xl border border-border bg-card-soft/40 p-3.5">
+                  <div className="font-bold text-foreground">
+                    {dir === 'A_TO_B'
+                      ? `${report.data!.personA.label} → ${report.data!.personB.label}`
+                      : `${report.data!.personB.label} → ${report.data!.personA.label}`}
+                  </div>
+                  {report.data!.crossPhiHoa
+                    .filter((f) => f.direction === dir)
+                    .map((f, i) => (
+                      <div key={i} className="rounded-lg border border-border bg-card p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <strong>
+                            {f.transform} ({f.targetStar}) → Cung {f.landingPalaceName}
+                          </strong>
+                          <Badge variant={f.transform === 'Hóa Kỵ' ? 'destructive' : 'outline'} className="text-[0.65rem]">
+                            Can {f.sourceStem}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 mb-0 text-[0.72rem] text-muted-foreground">{f.interpretationNote}</p>
+                      </div>
+                    ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+

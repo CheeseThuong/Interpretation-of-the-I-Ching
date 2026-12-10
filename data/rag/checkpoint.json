@@ -1,0 +1,31 @@
+{
+  "updated_at": "2026-12-09T04:17:26.091Z",
+  "tier_filter": null,
+  "dataset_filter": null,
+  "source_commit": "b8594f81a89752241442f2ce267d6f66f96704ee",
+  "completed_files": [
+    "四书五经/daxue.json",
+    "四书五经/mengzi.json",
+    "四书五经/zhongyong.json",
+    "幽梦影/youmengying.json",
+    "楚辞/chuci.json",
+    "蒙学/baijiaxing.json",
+    "蒙学/dizigui.json",
+    "蒙学/guwenguanzhi.json",
+    "蒙学/qianjiashi.json",
+    "蒙学/qianziwen.json",
+    "蒙学/sanzijing-new.json",
+    "蒙学/sanzijing-traditional.json",
+    "蒙学/shenglvqimeng.json",
+    "蒙学/tangshisanbaishou.json",
+    "蒙学/wenzimengqiu.json",
+    "蒙学/youxueqionglin.json",
+    "蒙学/zengguangxianwen.json",
+    "蒙学/zhuzijiaxun.json",
+    "论语/lunyu.json",
+    "诗经/shijing.json"
+  ],
+  "total_canonical_documents": 1523,
+  "total_chunks": 3048,
+  "failed_records": 0
+}

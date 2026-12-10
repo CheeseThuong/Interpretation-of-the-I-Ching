@@ -1,0 +1,99 @@
+{
+  "generatedAt": "2026-12-09T04:17:28.138Z",
+  "evalDatasetPath": "data/rag/eval_dataset_120.json",
+  "corpusComparison": {
+    "before": {
+      "version": "1.0.0",
+      "eligibleFilesIngested": 9,
+      "chunkCount": 1102,
+      "ichingCoreCount": 448,
+      "classicalRefCount": 654,
+      "hasVectors": false,
+      "corpusFileBytes": 1151613
+    },
+    "after": {
+      "version": "2.0.0",
+      "eligibleFilesIngested": 20,
+      "rawRecordsParsed": 1539,
+      "canonicalDocumentCount": 1523,
+      "exactDuplicatesMerged": 16,
+      "editionVariantsLinked": 2,
+      "chunkCount": 3048,
+      "ichingCoreCount": 448,
+      "classicalRefCount": 2600,
+      "lexicalIndexedChunks": 3048,
+      "vectorEmbeddedChunks": 0,
+      "pendingEmbeddingChunks": 3048,
+      "hasVectors": false,
+      "corpusFileBytes": 7811104,
+      "documentsFileBytes": 4925396
+    }
+  },
+  "before": {
+    "system": "BEFORE_v1_baseline",
+    "totalQueries": 120,
+    "positiveQueries": 90,
+    "recallAt5": 0.3556,
+    "recallAt10": 0.4444,
+    "recallAt20": 0.5222,
+    "mrr": 0.2775,
+    "ndcgAt10": 0.3165,
+    "byGroup": {
+      "A_exact_recallAt5": 0,
+      "A_exact_mrr": 0,
+      "B_cross_lingual_recallAt10": 0.35,
+      "C_semantic_recallAt10": 0.7,
+      "D_multi_source_recallAt10": 0.6,
+      "E_domain_routing_accuracy": 0,
+      "E_tarot_leakage_rate": 0.7,
+      "F_negative_zero_hit_rate": 1
+    },
+    "latencyMs": {
+      "p50": 5.39,
+      "p95": 6.95,
+      "avg": 5.5309
+    }
+  },
+  "after": {
+    "system": "AFTER_v2_hybrid_rrf",
+    "totalQueries": 120,
+    "positiveQueries": 90,
+    "recallAt5": 0.8889,
+    "recallAt10": 0.9333,
+    "recallAt20": 0.9667,
+    "mrr": 0.8203,
+    "ndcgAt10": 0.8281,
+    "byGroup": {
+      "A_exact_recallAt5": 0.9,
+      "A_exact_mrr": 0.8125,
+      "B_cross_lingual_recallAt10": 0.95,
+      "C_semantic_recallAt10": 1,
+      "D_multi_source_recallAt10": 0.9,
+      "E_domain_routing_accuracy": 1,
+      "E_tarot_leakage_rate": 0,
+      "F_negative_zero_hit_rate": 0.95
+    },
+    "latencyMs": {
+      "p50": 3.61,
+      "p95": 10.13,
+      "avg": 4.1353
+    }
+  },
+  "missedPositiveQueriesInV2": [
+    {
+      "id": "Q011",
+      "group": "A_exact",
+      "query": "孟子 梁惠王"
+    },
+    {
+      "id": "Q012",
+      "group": "A_exact",
+      "query": "楚辞 离骚"
+    },
+    {
+      "id": "Q040",
+      "group": "B_cross_lingual",
+      "query": "Thiên Gia Thi thơ Đường Tống"
+    }
+  ]
+}

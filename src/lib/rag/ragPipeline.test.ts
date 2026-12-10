@@ -1,0 +1,276 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  detectQueryLanguage,
+  expandCrossLingualQuery,
+  foldTraditionalToSimplified,
+  normalizeClassicalText,
+  tokenizeHybrid,
+} from './normalize.ts';
+import {
+  chunkCanonicalDocument,
+  deduplicateDocuments,
+  PARSER_VERSION,
+  resolveParser,
+} from './parsers.ts';
+
+const COMMIT = 'b8594f81a89752241442f2ce267d6f66f96704ee';
+const REPO = 'https://github.com/chinese-poetry/chinese-poetry';
+
+describe('RAG Normalization & Cross-Lingual Dictionary (V4 Sections 11 & 14)', () => {
+  it('folds Traditional Chinese to Simplified without mutating original input', () => {
+    const orig = '論語·學而：君子務本，本立而道生。詩經·關雎。';
+    const folded = foldTraditionalToSimplified(orig);
+    expect(folded).toContain('论语');
+    expect(folded).toContain('学而');
+    expect(folded).toContain('诗经');
+    expect(folded).toContain('关雎');
+    expect(orig).toContain('論語'); // untouched
+  });
+
+  it('expands Vietnamese classical & metaphysics queries to Chinese terms', () => {
+    const res1 = expandCrossLingualQuery('Kinh Thi Quan Thư và đạo quân tử tu thân');
+    expect(res1.expandedZhTerms).toContain('诗经');
+    expect(res1.expandedZhTerms).toContain('关雎');
+    expect(res1.expandedZhTerms).toContain('君子');
+    expect(res1.expandedZhTerms).toContain('修身');
+
+    const res2 = expandCrossLingualQuery('Thơ Đường của Lý Bạch và Đỗ Phủ');
+    expect(res2.expandedZhTerms).toContain('李白');
+    expect(res2.expandedZhTerms).toContain('杜甫');
+  });
+
+  it('detects query language and produces CJK bigrams + Vietnamese tokens', () => {
+    expect(detectQueryLanguage('Tu thân tề gia')).toBe('vi');
+    expect(detectQueryLanguage('大學之道')).toBe('zh');
+    expect(detectQueryLanguage('Luận Ngữ 論語')).toBe('mixed');
+
+    const toks = tokenizeHybrid('Kinh Thi 詩經 關雎');
+    expect(toks).toContain('kinh');
+    expect(toks).toContain('thi');
+    expect(toks).toContain('诗经');
+    expect(toks).toContain('关雎');
+  });
+});
+
+describe('Dataset-Specific Parser Registry & Provenance (V4 Sections 08-13)', () => {
+  const localCorpusRoot = path.resolve(process.cwd(), 'data_sources', 'chinese-poetry');
+
+  const all20RelativePaths = [
+    '四书五经/daxue.json',
+    '四书五经/mengzi.json',
+    '四书五经/zhongyong.json',
+    '论语/lunyu.json',
+    '诗经/shijing.json',
+    '楚辞/chuci.json',
+    '幽梦影/youmengying.json',
+    '蒙学/baijiaxing.json',
+    '蒙学/dizigui.json',
+    '蒙学/guwenguanzhi.json',
+    '蒙学/qianjiashi.json',
+    '蒙学/qianziwen.json',
+    '蒙学/sanzijing-new.json',
+    '蒙学/sanzijing-traditional.json',
+    '蒙学/shenglvqimeng.json',
+    '蒙学/tangshisanbaishou.json',
+    '蒙学/wenzimengqiu.json',
+    '蒙学/youxueqionglin.json',
+    '蒙学/zengguangxianwen.json',
+    '蒙学/zhuzijiaxun.json',
+  ];
+
+  it('resolves a dedicated parser for all 20 local JSON files', () => {
+    for (const rel of all20RelativePaths) {
+      const parser = resolveParser(rel);
+      expect(parser, `Missing parser for ${rel}`).not.toBeNull();
+    }
+  });
+
+  it('parses all 20 real local JSON files with zero loss, valid provenance, and non-rule evidence roles', () => {
+    let totalDocs = 0;
+    for (const rel of all20RelativePaths) {
+      const fullPath = path.join(localCorpusRoot, ...rel.split('/'));
+      if (!fs.existsSync(fullPath)) continue;
+      const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      const parser = resolveParser(rel)!;
+      const docs = parser.parse(raw, {
+        sourceRepository: REPO,
+        sourceCommit: COMMIT,
+        sourcePath: rel,
+      });
+      expect(docs.length, `Zero docs parsed for ${rel}`).toBeGreaterThan(0);
+      for (const doc of docs) {
+        expect(doc.source_commit).toBe(COMMIT);
+        expect(doc.source_path).toBe(rel);
+        expect(doc.source_record_pointer.length).toBeGreaterThan(0);
+        expect(doc.source_url).toContain(COMMIT);
+        expect(doc.parser_version).toBe(PARSER_VERSION);
+        expect(doc.original_text.length).toBeGreaterThan(0);
+        expect(doc.normalized_text).toBe(normalizeClassicalText(doc.original_text));
+        // Chinese-poetry must NEVER be labeled DIRECT_RULE_SOURCE for metaphysics rules
+        expect(doc.evidence_role).not.toBe('DIRECT_RULE_SOURCE');
+      }
+      totalDocs += docs.length;
+    }
+    // Real corpus has 1,468+ semantic records (1,469 including wenzimengqiu preface)
+    expect(totalDocs).toBeGreaterThanOrEqual(1468);
+  });
+
+  it('keeps short poems intact, chunks long classics hierarchically, and preserves edition variants', () => {
+    const shijingParser = resolveParser('诗经/shijing.json')!;
+    const shortPoemDocs = shijingParser.parse(
+      [
+        {
+          title: '关雎',
+          chapter: '国风',
+          section: '周南',
+          content: ['关关雎鸠，在河之洲。窈窕淑女，君子好逑。'],
+        },
+      ],
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '诗经/shijing.json' },
+    );
+    const shortChunks = chunkCanonicalDocument(shortPoemDocs[0]);
+    expect(shortChunks).toHaveLength(1);
+    expect(shortChunks[0].parent_doc_id).toBe(shortPoemDocs[0].document_id);
+    expect(shortChunks[0].prev_chunk_id).toBeNull();
+    expect(shortChunks[0].next_chunk_id).toBeNull();
+
+    // Long document chunking links prev/next
+    const daxueParser = resolveParser('四书五经/daxue.json')!;
+    const longParas = Array.from({ length: 12 }, (_, i) => `第${i + 1}段：大学之道，在明明德，在亲民，在止于至善。知止而后有定，定而后能静，静而后能安，安而后能虑，虑而后能得。`);
+    const longDoc = daxueParser.parse(
+      { chapter: '大学', paragraphs: longParas },
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '四书五经/daxue.json' },
+    )[0];
+    const longChunks = chunkCanonicalDocument(longDoc);
+    expect(longChunks.length).toBeGreaterThan(1);
+    expect(longChunks[0].next_chunk_id).toBe(longChunks[1].id);
+    expect(longChunks[1].prev_chunk_id).toBe(longChunks[0].id);
+
+    // Exact duplicate merge vs edition preservation
+    const dupA = { ...shortPoemDocs[0], document_id: 'doc_a', source_path: '蒙学/tangshisanbaishou.json' };
+    const dupB = { ...shortPoemDocs[0], document_id: 'doc_b', source_path: '蒙学/qianjiashi.json' };
+    const edTrad = resolveParser('蒙学/sanzijing-traditional.json')!.parse(
+      { title: '三字经', paragraphs: ['人之初，性本善。'] },
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '蒙学/sanzijing-traditional.json' },
+    )[0];
+    const edNew = resolveParser('蒙学/sanzijing-new.json')!.parse(
+      { title: '三字经', paragraphs: ['人之初，性本善。性相近，习相远。'] },
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '蒙学/sanzijing-new.json' },
+    )[0];
+
+    const dedup = deduplicateDocuments([dupA, dupB, edTrad, edNew]);
+    expect(dedup.exactDuplicatesMerged).toBe(1);
+    expect(dedup.editionVariantsLinked).toBe(2);
+    expect(dedup.canonicalDocuments).toHaveLength(3);
+    expect(dedup.canonicalDocuments[0].source_aliases).toHaveLength(1);
+  });
+});
+
+import {
+  buildStructuredQwenRagContext,
+  validateRagCitations,
+} from './citationValidator.ts';
+import {
+  getRagDocumentById,
+  getRagManifest,
+  resetRagStoreCache,
+  retrieveForHexagramReading,
+  retrieveMultiHop,
+  searchRagCorpus,
+} from './retriever.ts';
+import { routeRagQuery } from './router.ts';
+
+describe('Hybrid Retrieval Engine, Multi-Domain Router & Citation Validator (V4 Sections 19-24)', () => {
+  it('routes queries across domains and strictly excludes Tarot when FEATURE_TAROT_ENABLED=false', async () => {
+    const ziweiRoute = routeRagQuery('Phân tích cung Mệnh Tử Vi và Tứ Hóa');
+    expect(ziweiRoute.primaryModule).toBe('ziwei');
+    expect(ziweiRoute.excludedDomains).toContain('tarot_inactive');
+    expect(ziweiRoute.knowledgeGapNote).toBeTruthy();
+
+    const tarotRoute = routeRagQuery('Giải bài Tarot lá The Fool Major Arcana');
+    expect(tarotRoute.tarotRequestedWhileDisabled).toBe(true);
+    expect(tarotRoute.excludedDomains).toContain('tarot_inactive');
+
+    resetRagStoreCache();
+    const tarotSearch = await searchRagCorpus({ query: 'Tarot Major Arcana The Fool' });
+    expect(tarotSearch.items).toHaveLength(0);
+    expect(tarotSearch.trace.excludedDomains).toContain('tarot_inactive');
+  });
+
+  it('retrieves exact Chinese titles, Traditional queries, Vietnamese cross-lingual queries, and authors from full corpus', async () => {
+    const manifest = await getRagManifest();
+    expect(manifest).not.toBeNull();
+    expect(manifest!.chunkCount).toBeGreaterThanOrEqual(3000);
+    expect(manifest!.canonicalDocumentCount).toBeGreaterThanOrEqual(1500);
+
+    // Exact Traditional Chinese query -> finds Simplified corpus poem 关雎
+    const tradQuery = await searchRagCorpus({ query: '詩經 關雎' });
+    expect(tradQuery.items.length).toBeGreaterThan(0);
+    expect(tradQuery.items[0].content_zh).toContain('关关雎鸠');
+
+    // Vietnamese cross-lingual query for newly unlocked Đường Thi Tam Bách Thủ (previously 0% in v1!)
+    const tangQuery = await searchRagCorpus({ query: 'Thơ Đường Lý Bạch Tĩnh Dạ Tứ 静夜思' });
+    expect(tangQuery.items.length).toBeGreaterThan(0);
+    expect(tangQuery.items.some((c) => c.content_zh.includes('床前明月光'))).toBe(true);
+
+    // Newly unlocked Đệ Tử Quy (previously 0% in v1!)
+    const dzgQuery = await searchRagCorpus({ query: 'Đệ Tử Quy 入则孝' });
+    expect(dzgQuery.items.length).toBeGreaterThan(0);
+    expect(dzgQuery.items[0].source_book).toContain('Đệ Tử Quy');
+
+    // Parent document lookup for Document Reader
+    const firstParentId = tradQuery.items[0].parent_doc_id!;
+    const docDetail = await getRagDocumentById(firstParentId);
+    expect(docDetail).not.toBeNull();
+    expect(docDetail!.document.source_commit).toBe(COMMIT);
+    expect(docDetail!.chunks.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('preserves Kinh Dịch Lục Hào O(1) retrieval and supports multi-hop + citation validation', async () => {
+    const hexRes = await retrieveForHexagramReading({
+      question: 'Hỏi về sự nghiệp và tu thân',
+      topic: 'Sự nghiệp',
+      primaryHexNo: 1,
+      primaryHexName: 'Thuần Càn',
+      changedHexNo: 2,
+      changedHexName: 'Thuần Khôn',
+      movingLines: [1],
+    });
+    expect(hexRes.ichingCitations.length).toBeGreaterThanOrEqual(3);
+    expect(hexRes.ichingCitations[0].evidence_role).toBe('DIRECT_RULE_SOURCE');
+    expect(hexRes.classicalCitations.length).toBeGreaterThan(0);
+
+    const multi = await retrieveMultiHop({
+      subQueries: ['tu thân tề gia quân tử', 'nhân nghĩa xử thế luận ngữ'],
+      module: 'ziwei',
+      maxTotal: 6,
+    });
+    expect(multi.citations.length).toBeGreaterThan(0);
+    expect(multi.knowledgeGapNote).toBeTruthy();
+
+    const ctx = buildStructuredQwenRagContext(multi.citations, {
+      moduleName: 'ziwei',
+      knowledgeGapNote: multi.knowledgeGapNote,
+    });
+    expect(ctx.formattedPromptBlock).toContain('PHÂN TẦNG VAI TRÒ BẰNG CHỨNG');
+
+    const validReport = validateRagCitations(
+      `Tham khảo tinh thần tu thân theo [ID:${multi.citations[0].id}].`,
+      multi.citations,
+      'ziwei',
+    );
+    expect(validReport.valid).toBe(true);
+    expect(validReport.verifiedIds).toContain(multi.citations[0].id);
+
+    const invalidReport = validateRagCitations(
+      'Theo [ID:fake_hallucinated_999], Luận Ngữ quy định an sao Tử Vi tại cung Tý.',
+      multi.citations,
+      'ziwei',
+    );
+    expect(invalidReport.valid).toBe(false);
+    expect(invalidReport.unknownIds).toContain('fake_hallucinated_999');
+    expect(invalidReport.roleMisuseWarnings.length).toBeGreaterThan(0);
+  });
+});

@@ -12,52 +12,55 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light Mode — Giấy Tuyên Chỉ ấm (#F8F5EE) */
-  --bg-main: #F8F5EE;
-  --bg-section: #F1ECE1;
-  --bg-card: #FDFBF7;
-  --bg-card-soft: #F2ECE1;
-  --surface-light: #F8F5EE;
+  /* Light Mode — Giấy Cổ (#F4F1E8) × Mực Đen (#202E29) × Ngọc Bích (#345B50) */
+  --bg-main: #F4F1E8;
+  --bg-section: #ECE7DA;
+  --bg-card: #FCFBF7;
+  --bg-card-soft: #EFECE2;
+  --surface-light: #F4F1E8;
 
-  --text-primary: #1C1917;
-  --text-secondary: #3D3834;
-  --text-muted: #57534E;
-  --text-subtle: #78716C;
-  --text-on-light: #1C1917;
-  --text-on-light-muted: #57534E;
+  --text-primary: #202E29;
+  --text-secondary: #34433D;
+  --text-muted: #52615B;
+  --text-subtle: #6E7B75;
+  --text-on-light: #202E29;
+  --text-on-light-muted: #52615B;
 
-  /* Vàng Đồng Cổ (#C29B56) & Đỏ Chu Sa (#B91C1C) */
-  --gold: #C29B56;
-  --gold-soft: #8E6C2E;
-  --gold-muted: #7C5E26;
-  --cinnabar: #B91C1C;
-  --cinnabar-text: #B91C1C;
-  --cinnabar-soft: rgba(185, 28, 28, 0.09);
+  /* Ngọc Bích (#345B50), Vàng Đồng Cổ (#A1854D) & Đỏ Chu Sa (#9C382E) */
+  --jade: #345B50;
+  --jade-soft: rgba(52, 91, 80, 0.11);
+  --jade-border: rgba(52, 91, 80, 0.34);
+  --gold: #A1854D;
+  --gold-soft: #7E6533;
+  --gold-muted: #6B5529;
+  --cinnabar: #9C382E;
+  --cinnabar-text: #9C382E;
+  --cinnabar-soft: rgba(156, 56, 46, 0.1);
 
-  --border-soft: rgba(28, 25, 23, 0.11);
-  --border-gold: rgba(194, 155, 86, 0.45);
+  --border-soft: rgba(32, 46, 41, 0.12);
+  --border-gold: rgba(161, 133, 77, 0.44);
 
   --bg: var(--bg-main);
   --white: #ffffff;
-  --black: #1C1917;
+  --black: #202E29;
   --text: var(--text-primary);
   --line: var(--border-soft);
   --amber: var(--gold);
-  --amber-light: rgba(197, 160, 89, 0.14);
+  --amber-light: rgba(161, 133, 77, 0.14);
   --stone: var(--bg-card);
   --dark: var(--bg-section);
   --dark-soft: var(--bg-card-soft);
 
   --panel-radius-xl: 20px;
   --panel-radius-lg: 16px;
-  --shadow-soft: 0 12px 32px rgba(28, 25, 23, 0.07);
-  --shadow-card: 0 4px 20px rgba(28, 25, 23, 0.05);
-  --container: 1220px;
+  --shadow-soft: 0 12px 32px rgba(32, 46, 41, 0.08);
+  --shadow-card: 0 4px 20px rgba(32, 46, 41, 0.05);
+  --container: 1320px;
 
-  --glass-bg: rgba(253, 251, 247, 0.85);
+  --glass-bg: rgba(252, 251, 247, 0.88);
   --glass-border: var(--border-soft);
-  --accent-purple: #8C6D32;
-  --accent-blue: #334155;
+  --accent-purple: #7E6533;
+  --accent-blue: #345B50;
 
   --t-heading: var(--text-primary);
   --t-body: var(--text-secondary);
@@ -73,33 +76,33 @@
   --card-foreground: var(--text-primary);
   --popover: var(--bg-card);
   --popover-foreground: var(--text-primary);
-  --primary: #1C1917;
-  --primary-foreground: #F9F6F0;
+  --primary: #345B50;
+  --primary-foreground: #F4F1E8;
   --secondary: var(--bg-card-soft);
   --secondary-foreground: var(--text-primary);
   --muted: var(--bg-card-soft);
   --muted-foreground: var(--text-muted);
   --accent: var(--amber-light);
   --accent-foreground: var(--text-primary);
-  --destructive: #B91C1C;
-  --destructive-foreground: #F9F6F0;
+  --destructive: #9C382E;
+  --destructive-foreground: #F4F1E8;
   --border: var(--border-soft);
-  --input: rgba(28, 25, 23, 0.16);
-  --ring: var(--gold);
-  --chart-1: var(--gold);
-  --chart-2: var(--cinnabar);
-  --chart-3: var(--accent-blue);
+  --input: rgba(32, 46, 41, 0.18);
+  --ring: var(--jade);
+  --chart-1: var(--jade);
+  --chart-2: var(--gold);
+  --chart-3: var(--cinnabar);
   --chart-4: var(--gold-soft);
   --chart-5: var(--text-muted);
   --radius: 0.625rem;
   --sidebar: var(--bg-card);
   --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--gold);
-  --sidebar-primary-foreground: var(--text-on-light);
-  --sidebar-accent: var(--amber-light);
+  --sidebar-primary: var(--jade);
+  --sidebar-primary-foreground: #F4F1E8;
+  --sidebar-accent: var(--jade-soft);
   --sidebar-accent-foreground: var(--text-primary);
   --sidebar-border: var(--border-soft);
-  --sidebar-ring: var(--gold);
+  --sidebar-ring: var(--jade);
 }
 
 .dark {
@@ -114,24 +117,27 @@
   --text-secondary: #D6D3D1;
   --text-muted: #A8A29E;
   --text-subtle: #78716C;
-  --text-on-light: #1C1917;
-  --text-on-light-muted: #57534E;
+  --text-on-light: #202E29;
+  --text-on-light-muted: #52615B;
 
-  --gold: #C29B56;
-  --gold-soft: #DCC086;
+  --jade: #5FA390;
+  --jade-soft: rgba(95, 163, 144, 0.16);
+  --jade-border: rgba(95, 163, 144, 0.36);
+  --gold: #C4A564;
+  --gold-soft: #DFC68E;
   --gold-muted: #9E7B38;
-  --cinnabar: #B91C1C;
+  --cinnabar: #B84237;
   --cinnabar-text: #F87171;
-  --cinnabar-soft: rgba(185, 28, 28, 0.18);
+  --cinnabar-soft: rgba(184, 66, 55, 0.2);
 
-  --border-soft: rgba(231, 229, 228, 0.1);
-  --border-gold: rgba(194, 155, 86, 0.36);
+  --border-soft: rgba(231, 229, 228, 0.11);
+  --border-gold: rgba(196, 165, 100, 0.36);
 
-  --amber-light: rgba(194, 155, 86, 0.14);
+  --amber-light: rgba(196, 165, 100, 0.14);
   --shadow-soft: 0 18px 42px rgba(0, 0, 0, 0.45);
   --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.38);
 
-  --glass-bg: rgba(23, 26, 33, 0.8);
+  --glass-bg: rgba(23, 26, 33, 0.84);
   --glass-border: var(--border-soft);
 
   --background: var(--bg-main);
@@ -140,8 +146,8 @@
   --card-foreground: var(--text-primary);
   --popover: var(--bg-card-soft);
   --popover-foreground: var(--text-primary);
-  --primary: var(--gold);
-  --primary-foreground: #141210;
+  --primary: var(--jade);
+  --primary-foreground: #0E1014;
   --secondary: var(--bg-card-soft);
   --secondary-foreground: var(--text-primary);
   --muted: var(--bg-card-soft);
@@ -151,9 +157,13 @@
   --destructive: #DC2626;
   --destructive-foreground: #E7E5E4;
   --border: var(--border-soft);
-  --input: rgba(231, 229, 228, 0.14);
+  --input: rgba(231, 229, 228, 0.15);
   --ring: var(--gold);
 }
+
+html[data-font-scale="sm"] { font-size: 15px; }
+html[data-font-scale="md"] { font-size: 16px; }
+html[data-font-scale="lg"] { font-size: 17.5px; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 84px; }
@@ -552,6 +562,8 @@ textarea::placeholder, input::placeholder { color: var(--text-subtle); }
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-jade: var(--jade);
+  --color-jade-soft: var(--jade-soft);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
   --color-gold-muted: var(--gold-muted);

@@ -100,6 +100,7 @@ export default defineConfig(({ mode }) => {
   process.env.OLLAMA_EMBED_MODEL ||= env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:0.6b'
   process.env.OLLAMA_NUM_CTX ||= env.OLLAMA_NUM_CTX || '8192'
   process.env.OLLAMA_KEEP_ALIVE ||= env.OLLAMA_KEEP_ALIVE || '15m'
+  process.env.FEATURE_TAROT_ENABLED ||= env.FEATURE_TAROT_ENABLED || 'false'
 
   return {
     plugins: [
@@ -136,6 +137,34 @@ export default defineConfig(({ mode }) => {
             }),
           )
           server.middlewares.use(
+            '/api/ai/ziwei',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/ai/ziwei.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/rag/stats',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/rag/stats.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/rag/search',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/rag/search.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/rag/explain',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/rag/explain.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
             '/api/read-tarot',
             createDevApiMiddleware(async () => {
               const mod = await server.ssrLoadModule('/api/read-tarot.ts')
@@ -156,6 +185,7 @@ export default defineConfig(({ mode }) => {
       watch: {
         // Prevent chokidar EBUSY errors & unintended browser reloads when datasets/references change
         ignored: [
+          '**/artifacts/**',
           '**/data/**',
           '**/data_sources/**',
           '**/_ui_references/**',
