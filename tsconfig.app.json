@@ -32,6 +32,7 @@
     "src/lib/astrology/zodiacReference.ts",
     "src/lib/rag/retriever.ts",
     "src/lib/rag/ragPipeline.test.ts",
+    "src/lib/ai/cloudProvider.ts",
     "src/lib/ai/apiHandlers.test.ts",
     "_ui_references",
     "data_sources"

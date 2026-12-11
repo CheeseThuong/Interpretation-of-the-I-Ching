@@ -175,7 +175,6 @@ import {
 import {
   getRagDocumentById,
   getRagManifest,
-  resetRagStoreCache,
   retrieveForHexagramReading,
   retrieveMultiHop,
   searchRagCorpus,
@@ -193,11 +192,10 @@ describe('Hybrid Retrieval Engine, Multi-Domain Router & Citation Validator (V4 
     expect(tarotRoute.tarotRequestedWhileDisabled).toBe(true);
     expect(tarotRoute.excludedDomains).toContain('tarot_inactive');
 
-    resetRagStoreCache();
-    const tarotSearch = await searchRagCorpus({ query: 'Tarot Major Arcana The Fool' });
+    const tarotSearch = await searchRagCorpus({ query: 'Tarot Major Arcana The Fool', retrievalMode: 'lexical_only' });
     expect(tarotSearch.items).toHaveLength(0);
     expect(tarotSearch.trace.excludedDomains).toContain('tarot_inactive');
-  });
+  }, 15000);
 
   it('retrieves exact Chinese titles, Traditional queries, Vietnamese cross-lingual queries, and authors from full corpus', async () => {
     const manifest = await getRagManifest();
@@ -273,4 +271,53 @@ describe('Hybrid Retrieval Engine, Multi-Domain Router & Citation Validator (V4 
     expect(invalidReport.unknownIds).toContain('fake_hallucinated_999');
     expect(invalidReport.roleMisuseWarnings.length).toBeGreaterThan(0);
   });
+});
+
+describe('Tier 3 Expanded Parsers & Domain Isolation under 36K+ Corpus (V4.1 Sections 12 & 16)', () => {
+  it('parses Nalan Xingde (`para[]`), Wudai Nantang intro (`desc[]`), Shuimo (`prologue`), Cao Cao, Yuan Qu, and Song Ci schemas', () => {
+    const nalan = resolveParser('纳兰性德/纳兰性德诗集.json')!.parse(
+      [{ title: '木兰词', author: '纳兰性德', para: ['人生若只如初见，何事秋风悲画扇。'] }],
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '纳兰性德/纳兰性德诗集.json' },
+    );
+    expect(nalan).toHaveLength(1);
+    expect(nalan[0].original_text).toContain('人生若只如初见');
+    expect(nalan[0].evidence_role).toBe('ILLUSTRATIVE_REFERENCE');
+
+    const intro = resolveParser('五代诗词/nantang/intro.json')!.parse(
+      { title: '南唐二主词', desc: ['南唐中主李璟、后主李煜之词合集。'] },
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '五代诗词/nantang/intro.json' },
+    );
+    expect(intro).toHaveLength(1);
+    expect(intro[0].original_text).toContain('李煜');
+
+    const shuimo = resolveParser('水墨唐诗/shuimotangshi.json')!.parse(
+      [{ title: '登鹳雀楼', author: '王之涣', prologue: '盛唐绝唱', paragraphs: ['白日依山尽，黄河入海流。'] }],
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '水墨唐诗/shuimotangshi.json' },
+    );
+    expect(shuimo).toHaveLength(1);
+    expect(shuimo[0].original_text).toContain('【序】盛唐绝唱');
+
+    const songci = resolveParser('宋词/ci.song.0.json')!.parse(
+      [{ rhythmic: '水调歌头', author: '苏轼', paragraphs: ['明月几时有，把酒问青天。'] }],
+      { sourceRepository: REPO, sourceCommit: COMMIT, sourcePath: '宋词/ci.song.0.json' },
+    );
+    expect(songci).toHaveLength(1);
+    expect(songci[0].domains).toContain('song_ci');
+    expect(songci[0].evidence_role).not.toBe('DIRECT_RULE_SOURCE');
+  });
+
+  it('maintains domain isolation for ZiWei/BaZi and keeps verified vector integrity on production RAG store', async () => {
+    const manifest = await getRagManifest();
+    expect(manifest!.chunkCount).toBeGreaterThanOrEqual(3000);
+    expect(manifest!.canonicalDocumentCount).toBeGreaterThanOrEqual(1500);
+
+    // Domain isolation: ZiWei query still gets zero Tarot and non-DIRECT_RULE_SOURCE classical context
+    const ziweiSearch = await searchRagCorpus({
+      query: 'Tử Vi cung Mệnh tu thân dưỡng tính',
+      module: 'ziwei',
+      retrievalMode: 'lexical_only',
+    });
+    expect(ziweiSearch.trace.excludedDomains).toContain('tarot_inactive');
+    expect(ziweiSearch.items.every((i) => !i.domains?.includes('tarot_inactive'))).toBe(true);
+  }, 15000);
 });

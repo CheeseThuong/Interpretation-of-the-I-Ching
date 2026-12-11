@@ -67,6 +67,7 @@ export default async function handler(
       query: getStr('q') ?? getStr('query') ?? '',
       module: getStr('module') as RagSearchOptions['module'],
       profile: (getStr('profile') as RagSearchOptions['profile']) ?? 'deep',
+      retrievalMode: getStr('retrievalMode') as RagSearchOptions['retrievalMode'],
       collection: getStr('collection'),
       domain: getStr('domain') as RagDomain | undefined,
       evidenceRole: getStr('evidenceRole') as EvidenceRole | undefined,

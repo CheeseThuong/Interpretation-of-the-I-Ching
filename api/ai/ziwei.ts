@@ -8,7 +8,12 @@ import {
   validateZiWeiOutput,
   type ZiWeiGenerationMode,
 } from '../../src/lib/ai/ziweiPrompt.js';
-import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.js';
+import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
+import {
+  isRunningOnVercel,
+  resolveCloudAiConfig,
+  streamCloudQwen,
+} from '../../src/lib/ai/cloudProvider.ts';
 import { retrieveMultiHop } from '../../src/lib/rag/retriever.ts';
 import {
   buildStructuredQwenRagContext,
@@ -85,7 +90,7 @@ async function streamLocalOllamaQwen(params: {
         body: JSON.stringify({
           model: params.model,
           stream: true,
-          think: params.enableThinking,
+          think: true,
           keep_alive: params.keepAlive,
           messages: [
             { role: 'system', content: ZIWEI_QWEN_SYSTEM_PROMPT },
@@ -312,6 +317,10 @@ export default async function ziweiAiHandler(
         : `Đang luận giải tổng quan lá số bằng Qwen (${selectedModel})...`,
     });
 
+    const onVercel = isRunningOnVercel();
+    const cloudConfig = resolveCloudAiConfig(req);
+    const preferCloudFirst = Boolean(cloudConfig && (onVercel || cloudConfig.source === 'user-byok'));
+
     const structuredRag = buildStructuredQwenRagContext(citations, {
       moduleName: 'ziwei',
       knowledgeGapNote,
@@ -325,21 +334,93 @@ export default async function ziweiAiHandler(
       citations,
     })}\n\n${structuredRag.formattedPromptBlock}`;
 
-    const qwenRes = await streamLocalOllamaQwen({
-      baseUrl,
-      model: selectedModel,
-      numCtx,
-      keepAlive,
-      enableThinking: Boolean(payload.enableThinking),
-      userPrompt,
-      signal: abortController.signal,
-      res,
-    });
+    const tryCloud = async () => {
+      if (!cloudConfig) return null;
+      writeSse(res, {
+        type: 'stage',
+        stage: 'generating_qwen',
+        label: subgraph
+          ? `Đang luận giải cung ${subgraph.target.palaceName} qua ${cloudConfig.label}...`
+          : `Đang luận giải tổng quan lá số qua ${cloudConfig.label}...`,
+      });
+      return streamCloudQwen({
+        config: cloudConfig,
+        preferredModel: payload.model,
+        systemPrompt: ZIWEI_QWEN_SYSTEM_PROMPT,
+        userPrompt,
+        enableThinking: Boolean(payload.enableThinking),
+        temperature: 0.45,
+        maxTokens: 2800,
+        signal: abortController.signal,
+        onMeta: (model, label) => {
+          writeSse(res, {
+            type: 'meta',
+            model: `${model} (${label})`,
+            engine: 'cloud-ai',
+            promptVersion: ZIWEI_PROMPT_VERSION,
+          });
+        },
+        onThinking: (delta) => writeSse(res, { type: 'thinking', delta }),
+        onDelta: (delta) => writeSse(res, { type: 'delta', delta }),
+      });
+    };
 
-    if (qwenRes.ok && qwenRes.content.trim()) {
+    const tryLocal = async () => {
+      if (onVercel && /localhost|127\.0\.0\.1/.test(baseUrl)) {
+        return { ok: false, model: selectedModel, content: '', thinking: '', error: 'Local Ollama không khả dụng trên Vercel' };
+      }
+      return streamLocalOllamaQwen({
+        baseUrl,
+        model: selectedModel,
+        numCtx,
+        keepAlive,
+        enableThinking: Boolean(payload.enableThinking),
+        userPrompt,
+        signal: abortController.signal,
+        res,
+      });
+    };
+
+    let finalEngine: 'cloud-ai' | 'local-ollama' = 'local-ollama';
+    let aiResult: { ok: boolean; model: string; content: string; thinking: string; error?: string } = {
+      ok: false,
+      model: selectedModel,
+      content: '',
+      thinking: '',
+    };
+
+    if (preferCloudFirst) {
+      const cloudRes = await tryCloud();
+      if (cloudRes?.ok) {
+        aiResult = cloudRes;
+        finalEngine = 'cloud-ai';
+      } else {
+        const localRes = await tryLocal();
+        aiResult = localRes.ok ? localRes : (cloudRes ?? localRes);
+        finalEngine = localRes.ok ? 'local-ollama' : 'cloud-ai';
+      }
+    } else {
+      const localRes = await tryLocal();
+      if (localRes.ok) {
+        aiResult = localRes;
+        finalEngine = 'local-ollama';
+      } else if (cloudConfig) {
+        const cloudRes = await tryCloud();
+        if (cloudRes?.ok) {
+          aiResult = cloudRes;
+          finalEngine = 'cloud-ai';
+        } else {
+          aiResult = cloudRes ?? localRes;
+        }
+      } else {
+        aiResult = localRes;
+      }
+    }
+
+    if (aiResult.ok && aiResult.content.trim()) {
       writeSse(res, { type: 'stage', stage: 'validating', label: 'Đang kiểm tra căn cứ & trích dẫn cổ thư...' });
-      const validation = validateZiWeiOutput(qwenRes.content, chart);
-      const citationCheck = validateRagCitations(qwenRes.content, citations, 'ziwei');
+      const validation = validateZiWeiOutput(aiResult.content, chart);
+      const citationCheck = validateRagCitations(aiResult.content, citations, 'ziwei');
       const combinedWarnings = [
         ...validation.warnings,
         ...citationCheck.roleMisuseWarnings,
@@ -349,10 +430,10 @@ export default async function ziweiAiHandler(
       ];
 
       ZIWEI_CACHE.set(cacheKey, {
-        model: qwenRes.model,
-        engine: 'local-ollama',
-        content: qwenRes.content,
-        thinking: qwenRes.thinking,
+        model: aiResult.model,
+        engine: finalEngine,
+        content: aiResult.content,
+        thinking: aiResult.thinking,
         citations,
         validationWarnings: combinedWarnings,
         createdAt: Date.now(),
@@ -374,11 +455,15 @@ export default async function ziweiAiHandler(
       return;
     }
 
-    // Honest offline error — never pretend a mock response is Qwen!
+    // Honest offline error — guide user cleanly on Vercel Cloud AI or Local Ollama setup
     writeSse(res, {
       type: 'error',
-      message: `Không thể kết nối Qwen cục bộ tại ${baseUrl} (${qwenRes.error || 'offline'}). Hệ thống không tạo kết quả giả lập thay cho Qwen.`,
-      guideLine: `Khởi động Ollama và kiểm tra model: ollama serve && ollama list`,
+      message: onVercel
+        ? `Chưa cấu hình Cloud AI trên Vercel (${aiResult.error || 'thiếu API key'}). Vui lòng thiết lập GROQ_API_KEY / QWEN_API_KEY trên Vercel hoặc mở nút "Cấu hình AI" trên thanh điều hướng để nhập khóa cá nhân.`
+        : `Không thể kết nối Qwen AI (${aiResult.error || 'offline'}). Vui lòng bật Ollama local hoặc cấu hình GROQ_API_KEY / QWEN_API_KEY.`,
+      guideLine: onVercel
+        ? 'Vercel Dashboard -> Settings -> Environment Variables -> GROQ_API_KEY (miễn phí tại console.groq.com) hoặc QWEN_API_KEY'
+        : 'Khởi động Ollama (ollama serve) hoặc thiết lập GROQ_API_KEY / QWEN_API_KEY trong .env',
     });
     res.end();
   } catch (err) {

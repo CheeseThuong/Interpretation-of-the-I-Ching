@@ -196,9 +196,9 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({ initialInput, on
             <span className="seal-stamp size-5 text-[0.65rem]">命</span>
             <span>Lập Lá Số Tử Vi · {NAM_PHAI_VN_PROFILE.name}</span>
           </div>
-          <h2 className="m-0 font-heading text-2xl font-bold text-foreground">
+          <h1 className="m-0 font-heading text-2xl font-bold text-foreground">
             Nhập Thông Tin Sinh Chính Xác
-          </h2>
+          </h1>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">
             Hệ thống tính lịch Âm/Dương hai chiều, Can Chi và hiệu chỉnh Giờ Mặt Trời thật bằng thuật
             toán độc lập — không sử dụng AI để an sao.
@@ -414,7 +414,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({ initialInput, on
                         setMinute(0);
                       }
                     }}
-                    className="h-10 rounded-xl border border-input bg-card px-3 text-sm"
+                    className="h-10 rounded-xl border border-input bg-card pl-3 pr-9 text-sm"
                   >
                     {CANH_GIO_LIST.map((c) => (
                       <option key={c.branchIdx} value={c.branchIdx}>

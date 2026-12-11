@@ -63,6 +63,7 @@ interface LoadedRagStore {
   indexed: IndexedChunkEntry[];
   bm25: Bm25Index;
   vectors: Float32Array | null;
+  vectorRowToCorpusIndex: Int32Array | null;
 }
 
 interface CachedRetrievalResult {
@@ -85,6 +86,7 @@ function getRagPaths() {
     corpusPath: path.join(dir, 'corpus.json'),
     documentsPath: path.join(dir, 'documents.json'),
     vectorsPath: path.join(dir, 'vectors.bin'),
+    vectorIdsPath: path.join(dir, 'vector_ids.json'),
     manifestPath: path.join(dir, 'manifest.json'),
   };
 }
@@ -162,7 +164,7 @@ async function loadRagStoreOnce(): Promise<LoadedRagStore | null> {
   if (loadPromise) return loadPromise;
 
   loadPromise = (async () => {
-    const { corpusPath, documentsPath, vectorsPath, manifestPath } = getRagPaths();
+    const { corpusPath, documentsPath, vectorsPath, vectorIdsPath, manifestPath } = getRagPaths();
     try {
       const [manifestRaw, corpusRaw, docsRaw] = await Promise.all([
         fs.readFile(manifestPath, 'utf8'),
@@ -181,8 +183,10 @@ async function loadRagStoreOnce(): Promise<LoadedRagStore | null> {
       const ichingByHexNo = new Map<number, ClassicalRagChunk[]>();
       const indexed: IndexedChunkEntry[] = new Array(corpus.length);
 
+      const chunkIndexById = new Map<string, number>();
       corpus.forEach((chunk, index) => {
         chunkById.set(chunk.id, chunk);
+        chunkIndexById.set(chunk.id, index);
         if (chunk.category === 'iching_core' && typeof chunk.hexagram_no === 'number') {
           const arr = ichingByHexNo.get(chunk.hexagram_no) ?? [];
           arr.push(chunk);
@@ -207,14 +211,32 @@ async function loadRagStoreOnce(): Promise<LoadedRagStore | null> {
       const bm25 = buildBm25Index(indexed);
 
       let vectors: Float32Array | null = null;
+      let vectorRowToCorpusIndex: Int32Array | null = null;
       if (manifest.hasVectors && manifest.dimensions > 0) {
         try {
-          const buf = await fs.readFile(vectorsPath);
+          const [buf, vecIdsRaw] = await Promise.all([
+            fs.readFile(vectorsPath),
+            fs.readFile(vectorIdsPath, 'utf8').catch(() => ''),
+          ]);
           const aligned = new Uint8Array(buf.byteLength);
           aligned.set(buf);
           vectors = new Float32Array(aligned.buffer);
+          const rowCount = Math.floor(vectors.length / manifest.dimensions);
+          if (vecIdsRaw) {
+            const parsedIds = (JSON.parse(vecIdsRaw) as { ids?: string[] }).ids ?? [];
+            const mapping = new Int32Array(Math.min(rowCount, parsedIds.length));
+            for (let r = 0; r < mapping.length; r++) {
+              mapping[r] = chunkIndexById.get(parsedIds[r]) ?? -1;
+            }
+            vectorRowToCorpusIndex = mapping;
+          } else {
+            const mapping = new Int32Array(Math.min(rowCount, corpus.length));
+            for (let r = 0; r < mapping.length; r++) mapping[r] = r;
+            vectorRowToCorpusIndex = mapping;
+          }
         } catch {
           vectors = null;
+          vectorRowToCorpusIndex = null;
         }
       }
 
@@ -228,6 +250,7 @@ async function loadRagStoreOnce(): Promise<LoadedRagStore | null> {
         indexed,
         bm25,
         vectors,
+        vectorRowToCorpusIndex,
       };
       return cachedStore;
     } catch {
@@ -245,8 +268,13 @@ export async function prewarmRagStore(): Promise<void> {
 }
 
 export async function getRagManifest(): Promise<RagIndexManifest | null> {
-  const store = await loadRagStoreOnce();
-  return store?.manifest ?? null;
+  if (cachedStore) return cachedStore.manifest;
+  try {
+    const raw = await fs.readFile(getRagPaths().manifestPath, 'utf8');
+    return JSON.parse(raw) as RagIndexManifest;
+  } catch {
+    return null;
+  }
 }
 
 export async function getRagIndexStatus(): Promise<{
@@ -258,18 +286,29 @@ export async function getRagIndexStatus(): Promise<{
   lexicalIndexedChunks?: number;
   pendingEmbeddingChunks?: number;
 }> {
-  const store = await loadRagStoreOnce();
-  if (!store) {
+  const manifest = await getRagManifest();
+  if (!manifest) {
     return { ready: false, chunkCount: 0, hasVectors: false };
   }
+  let vectorsPresentOnDisk = false;
+  if (manifest.hasVectors) {
+    try {
+      await fs.access(getRagPaths().vectorsPath);
+      vectorsPresentOnDisk = true;
+    } catch {
+      vectorsPresentOnDisk = false;
+    }
+  }
   return {
-    ready: store.manifest.chunkCount > 0,
-    chunkCount: store.manifest.chunkCount,
-    hasVectors: Boolean(store.manifest.hasVectors && store.vectors),
-    embedModel: store.manifest.embedModel,
-    documentCount: store.manifest.canonicalDocumentCount ?? store.documents.length,
-    lexicalIndexedChunks: store.manifest.lexicalIndexedChunks ?? store.manifest.chunkCount,
-    pendingEmbeddingChunks: store.manifest.pendingEmbeddingChunks ?? (store.vectors ? 0 : store.manifest.chunkCount),
+    ready: manifest.chunkCount > 0,
+    chunkCount: manifest.chunkCount,
+    hasVectors: vectorsPresentOnDisk,
+    embedModel: manifest.embedModel,
+    documentCount: manifest.canonicalDocumentCount ?? 0,
+    lexicalIndexedChunks: manifest.lexicalIndexedChunks ?? manifest.chunkCount,
+    pendingEmbeddingChunks: vectorsPresentOnDisk
+      ? (manifest.pendingEmbeddingChunks ?? 0)
+      : manifest.chunkCount,
   };
 }
 
@@ -328,6 +367,7 @@ export interface RagSearchOptions {
   query: string;
   module?: 'iching' | 'ziwei' | 'bazi' | 'meihua' | 'qimen' | 'philosophy' | 'poetry' | 'general';
   profile?: 'quick' | 'deep' | 'natal_chart';
+  retrievalMode?: 'hybrid' | 'lexical_only' | 'dense_only';
   collection?: string;
   domain?: RagDomain;
   evidenceRole?: EvidenceRole;
@@ -465,6 +505,10 @@ export async function searchRagCorpus(options: RagSearchOptions): Promise<RagSea
     };
   }
 
+  const retrievalMode = options.retrievalMode ?? 'hybrid';
+  const runLexical = retrievalMode !== 'dense_only';
+  const runDense = retrievalMode !== 'lexical_only';
+
   // Extract optional quoted exact phrases ("...")
   const quotedPhrases = [...queryRaw.matchAll(/[“"「『]([^”"」』]+)[”"」』]/g)].map((m) =>
     normalizeClassicalText(m[1]),
@@ -473,6 +517,7 @@ export async function searchRagCorpus(options: RagSearchOptions): Promise<RagSea
 
   // Channel 1: Exact Title / Author / Book / Phrase Match
   const exactScores = new Map<number, { score: number; reason: string }>();
+  if (runLexical) {
   for (let i = 0; i < store.indexed.length; i++) {
     const entry = store.indexed[i];
     if (!matchesFilter(entry)) continue;
@@ -540,9 +585,11 @@ export async function searchRagCorpus(options: RagSearchOptions): Promise<RagSea
       exactScores.set(i, { score, reason });
     }
   }
+  }
 
   // Channel 2: Okapi BM25 Cross-Lingual Lexical Search
   const bm25Scores = new Map<number, number>();
+  if (runLexical) {
   const primaryTokens = tokenizeHybrid(queryRaw);
   const expandedTokens = expandedZhTerms.flatMap((t) => tokenizeHybrid(t));
 
@@ -584,24 +631,30 @@ export async function searchRagCorpus(options: RagSearchOptions): Promise<RagSea
       bm25Scores.set(idx, rawScore * 1.18);
     }
   }
+  }
 
-  // Channel 3: Dense Vector Cosine Search (only when real vectors exist)
+  // Channel 3: Dense Vector Cosine Search (only when real vectors exist & mode permits)
   const denseScores = new Map<number, number>();
   let vectorSearchActive = false;
-  if (store.vectors && store.manifest.dimensions > 0) {
+  if (runDense && store.vectors && store.manifest.dimensions > 0) {
     const baseUrl = options.ollamaBaseUrl || process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
     const embedModel = store.manifest.embedModel || options.ollamaEmbedModel || 'qwen3-embedding:0.6b';
-    const qVec = await embedQueryWithOllama(`${queryRaw} ${expandedZhTerms.join(' ')}`, baseUrl, embedModel);
-    if (qVec && qVec.length === store.manifest.dimensions) {
+    const formattedQuery = `Instruct: Retrieve classical Chinese & Vietnamese philosophical or literary passages matching the query.\nQuery: ${queryRaw}${expandedZhTerms.length > 0 ? ` (${expandedZhTerms.slice(0, 8).join(' ')})` : ''}`;
+    const qVec = await embedQueryWithOllama(formattedQuery, baseUrl, embedModel);
+    if (qVec && qVec.length === store.manifest.dimensions && store.vectorRowToCorpusIndex) {
       vectorSearchActive = true;
       const dim = store.manifest.dimensions;
-      for (let i = 0; i < store.indexed.length; i++) {
-        if (!matchesFilter(store.indexed[i])) continue;
-        const offset = i * dim;
+      const denseThreshold = retrievalMode === 'dense_only' ? 0.36 : 0.42;
+      const rowMap = store.vectorRowToCorpusIndex;
+      for (let r = 0; r < rowMap.length; r++) {
+        const corpusIdx = rowMap[r];
+        if (corpusIdx < 0 || corpusIdx >= store.indexed.length) continue;
+        if (!matchesFilter(store.indexed[corpusIdx])) continue;
+        const offset = r * dim;
         if (offset + dim > store.vectors.length) break;
         let dot = 0;
         for (let d = 0; d < dim; d++) dot += qVec[d] * store.vectors[offset + d];
-        if (dot > 0.15) denseScores.set(i, dot);
+        if (dot >= denseThreshold) denseScores.set(corpusIdx, dot);
       }
     }
   }

@@ -42,6 +42,7 @@ const CHECKPOINT_PATH = path.join(RAG_DATA_DIR, 'checkpoint.json');
 const PENDING_EMBED_PATH = path.join(RAG_DATA_DIR, 'pending_embeddings.json');
 const FAILED_LOG_PATH = path.join(RAG_DATA_DIR, 'failed_records.jsonl');
 const VECTORS_PATH = path.join(RAG_DATA_DIR, 'vectors.bin');
+const VECTOR_IDS_PATH = path.join(RAG_DATA_DIR, 'vector_ids.json');
 
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
 const OLLAMA_EMBED_MODEL = process.env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:0.6b';
@@ -58,6 +59,7 @@ function parseCliArgs(argv) {
     resume: false,
     embed: false,
     tier: null,
+    maxTier: null,
     dataset: null,
     batchSize: 64,
     source: SOURCE_DIR,
@@ -70,6 +72,7 @@ function parseCliArgs(argv) {
     else if (a === '--resume') flags.resume = true;
     else if (a === '--embed') flags.embed = true;
     else if (a === '--tier' && argv[i + 1]) flags.tier = Number(argv[++i]);
+    else if (a === '--max-tier' && argv[i + 1]) flags.maxTier = Number(argv[++i]);
     else if (a === '--dataset' && argv[i + 1]) flags.dataset = argv[++i];
     else if (a === '--batch-size' && argv[i + 1]) flags.batchSize = Math.max(1, Number(argv[++i]));
     else if (a === '--source' && argv[i + 1]) flags.source = path.resolve(argv[++i]);
@@ -196,28 +199,80 @@ async function checkOllamaEmbedModel(modelName) {
   }
 }
 
+function l2NormalizeVec(vec) {
+  let sum = 0;
+  for (let i = 0; i < vec.length; i++) sum += vec[i] * vec[i];
+  const norm = Math.sqrt(sum) || 1;
+  const out = new Float32Array(vec.length);
+  for (let i = 0; i < vec.length; i++) out[i] = vec[i] / norm;
+  return out;
+}
+
+function formatChunkForEmbedding(c) {
+  const header = [c.source_book, c.title, c.author].filter(Boolean).join(' · ');
+  return `${header}\n${c.content_zh}${c.content_vi ? `\n${c.content_vi}` : ''}`.slice(0, 1200);
+}
+
 async function embedBatches(chunks, modelName, batchSize) {
   const vectors = [];
+  const vectorIds = [];
+  const failedIds = [];
   let dims = 0;
+  const totalBatches = Math.ceil(chunks.length / batchSize);
+  const t0 = Date.now();
+
   for (let i = 0; i < chunks.length; i += batchSize) {
+    const batchNum = Math.floor(i / batchSize) + 1;
     const slice = chunks.slice(i, i + batchSize);
-    const inputs = slice.map((c) => `${c.source_book} ${c.title}\n${c.content_zh}`.slice(0, 1200));
-    const res = await fetch(`${OLLAMA_BASE_URL}/api/embed`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: modelName, input: inputs }),
-    });
-    if (!res.ok) {
-      throw new Error(`Ollama embed failed with HTTP ${res.status}`);
+    const inputs = slice.map(formatChunkForEmbedding);
+
+    let embs = null;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(`${OLLAMA_BASE_URL}/api/embed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: modelName, input: inputs }),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        }
+        const payload = await res.json();
+        embs = payload.embeddings || [];
+        if (embs.length !== slice.length) {
+          throw new Error(`Batch count mismatch: expected ${slice.length}, got ${embs.length}`);
+        }
+        break;
+      } catch (err) {
+        lastErr = err;
+        await new Promise((r) => setTimeout(r, 800 * attempt));
+      }
     }
-    const payload = await res.json();
-    const embs = payload.embeddings || [];
-    for (const vec of embs) {
+
+    if (!embs) {
+      for (const c of slice) failedIds.push({ id: c.id, error: String(lastErr) });
+      throw new Error(`Batch ${batchNum}/${totalBatches} failed after 3 retries: ${lastErr}`);
+    }
+
+    for (let k = 0; k < embs.length; k++) {
+      const vec = embs[k];
       if (!dims) dims = vec.length;
-      vectors.push(vec);
+      if (vec.length !== dims || !vec.every(Number.isFinite)) {
+        throw new Error(`Invalid embedding vector for chunk ${slice[k].id}`);
+      }
+      vectors.push(l2NormalizeVec(vec));
+      vectorIds.push(slice[k].id);
+    }
+
+    if (batchNum === 1 || batchNum % 10 === 0 || batchNum === totalBatches) {
+      const elapsedSec = ((Date.now() - t0) / 1000).toFixed(1);
+      console.log(
+        `[rag-cli] Embedded batch ${batchNum}/${totalBatches} (${vectors.length}/${chunks.length} chunks, ${dims}d, ${elapsedSec}s)`,
+      );
     }
   }
-  return { vectors, dims };
+  return { vectors, vectorIds, dims, failedIds };
 }
 
 async function cmdIngest(flags) {
@@ -228,6 +283,7 @@ async function cmdIngest(flags) {
   const eligibleFiles = invData.files.filter((f) => {
     if (f.eligibility_status !== 'eligible') return false;
     if (flags.tier && f.tier !== flags.tier) return false;
+    if (flags.maxTier && f.tier > flags.maxTier) return false;
     if (flags.dataset && f.dataset !== flags.dataset) return false;
     return true;
   });
@@ -317,6 +373,7 @@ async function cmdIngest(flags) {
   for (const ds of invResult.datasets) {
     if (ds.eligible_files === 0) continue;
     if (flags.tier && ds.tier !== flags.tier) continue;
+    if (flags.maxTier && ds.tier > flags.maxTier) continue;
     if (flags.dataset && ds.dataset !== flags.dataset) continue;
     const docsForDs = canonicalDocuments.filter((d) => d.collection === ds.dataset);
     const chunksForDs = classicalChunks.filter((c) => c.collection === ds.dataset);
@@ -347,33 +404,121 @@ async function cmdIngest(flags) {
     });
   }
 
-  // Optional real local Ollama embedding check
-  let hasVectors = false;
-  let dimensions = 0;
-  let embeddedCount = 0;
-  let embedNote = 'Embedding skipped (lexical full-text index 100% active; run with --embed once Ollama embedding model is pulled)';
-
-  if (flags.embed && !flags.dryRun) {
-    const check = await checkOllamaEmbedModel(flags.embeddingModel);
-    if (check.available) {
-      console.log(`[rag-cli] Embedding ${allChunks.length} chunks using local Ollama (${flags.embeddingModel})...`);
-      const { vectors, dims } = await embedBatches(allChunks, flags.embeddingModel, flags.batchSize);
-      dimensions = dims;
-      embeddedCount = vectors.length;
-      hasVectors = embeddedCount === allChunks.length && dims > 0;
-      const flat = new Float32Array(embeddedCount * dims);
-      vectors.forEach((v, idx) => flat.set(v, idx * dims));
-      fs.writeFileSync(VECTORS_PATH, Buffer.from(flat.buffer));
-      embedNote = `Embedded ${embeddedCount}/${allChunks.length} chunks (${dims}d)`;
-      for (const row of datasetRowsMap.values()) {
-        row.vector_embedded = row.chunks_created;
-        row.pending_embeddings = 0;
+  // Load any previously computed vectors so expanding Tier 3 NEVER wipes existing Tier 1+2 embeddings!
+  const existingVecMap = new Map();
+  let existingDims = 0;
+  let existingEmbedModel = flags.embeddingModel;
+  if (fs.existsSync(VECTORS_PATH) && fs.existsSync(VECTOR_IDS_PATH)) {
+    try {
+      const meta = JSON.parse(fs.readFileSync(VECTOR_IDS_PATH, 'utf8'));
+      const rawBuf = fs.readFileSync(VECTORS_PATH);
+      const aligned = new Uint8Array(rawBuf.byteLength);
+      aligned.set(rawBuf);
+      const floats = new Float32Array(aligned.buffer);
+      const d = Number(meta.dimensions) || 0;
+      const ids = Array.isArray(meta.ids) ? meta.ids : [];
+      if (d > 0 && floats.length === ids.length * d) {
+        existingDims = d;
+        existingEmbedModel = meta.model || flags.embeddingModel;
+        for (let i = 0; i < ids.length; i++) {
+          existingVecMap.set(ids[i], floats.subarray(i * d, (i + 1) * d));
+        }
       }
-    } else {
-      embedNote = check.reason;
-      console.warn(`[rag-cli] ⚠ ${check.reason}. Preserving 100% lexical coverage and recording pending embeddings honestly.`);
+    } catch {
+      existingVecMap.clear();
     }
   }
+
+  // Optional real local Ollama incremental embedding (embeds only missing chunks if --embed is set)
+  let hasVectors = false;
+  let dimensions = existingDims;
+  let embeddedCount = 0;
+  let finalVectorIds = [];
+  let embedNote =
+    existingVecMap.size > 0
+      ? `Preserved ${existingVecMap.size} existing L2-normalized vectors (${existingDims}d); newly added chunks queued in pending_embeddings.json`
+      : 'Embedding skipped (lexical full-text index 100% active; run with --embed once Ollama embedding model is pulled)';
+
+  const chunksMissingVectors = allChunks.filter((c) => !existingVecMap.has(c.id));
+
+  if (flags.embed && !flags.dryRun && chunksMissingVectors.length > 0) {
+    const check = await checkOllamaEmbedModel(flags.embeddingModel);
+    if (check.available) {
+      console.log(
+        `[rag-cli] Incrementally embedding ${chunksMissingVectors.length} pending chunks (${existingVecMap.size} preserved) using ${flags.embeddingModel}...`,
+      );
+      const { vectors: newVecs, vectorIds: newIds, dims } = await embedBatches(
+        chunksMissingVectors,
+        flags.embeddingModel,
+        flags.batchSize,
+      );
+      if (existingDims > 0 && dims !== existingDims) {
+        throw new Error(`Embedding dimension mismatch: existing=${existingDims}, new=${dims}`);
+      }
+      dimensions = dims;
+      existingEmbedModel = flags.embeddingModel;
+      for (let i = 0; i < newIds.length; i++) {
+        existingVecMap.set(newIds[i], newVecs[i]);
+      }
+      embedNote = `Embedded ${newIds.length} new chunks + preserved ${existingVecMap.size - newIds.length} (${dims}d, L2-normalized)`;
+    } else {
+      embedNote = check.reason;
+      console.warn(`[rag-cli] ⚠ ${check.reason}. Preserving existing vectors & 100% lexical coverage.`);
+    }
+  }
+
+  // Re-pack preserved + newly generated vectors in exact corpus order (zero orphans, zero duplicates)
+  const keptVectors = [];
+  const keptIds = [];
+  const embeddedIdSet = new Set();
+  for (const ch of allChunks) {
+    const v = existingVecMap.get(ch.id);
+    if (v && dimensions > 0 && v.length === dimensions) {
+      keptVectors.push(v);
+      keptIds.push(ch.id);
+      embeddedIdSet.add(ch.id);
+    }
+  }
+
+  embeddedCount = keptIds.length;
+  finalVectorIds = keptIds;
+  hasVectors = embeddedCount > 0 && dimensions > 0;
+
+  if (!flags.dryRun && hasVectors) {
+    const flat = new Float32Array(embeddedCount * dimensions);
+    keptVectors.forEach((v, idx) => flat.set(v, idx * dimensions));
+    const tmpVec = `${VECTORS_PATH}.tmp`;
+    fs.writeFileSync(tmpVec, Buffer.from(flat.buffer));
+    fs.renameSync(tmpVec, VECTORS_PATH);
+    const tmpIds = `${VECTOR_IDS_PATH}.tmp`;
+    fs.writeFileSync(
+      tmpIds,
+      JSON.stringify({
+        model: existingEmbedModel,
+        dimensions,
+        count: finalVectorIds.length,
+        ids: finalVectorIds,
+      }),
+      'utf8',
+    );
+    fs.renameSync(tmpIds, VECTOR_IDS_PATH);
+  }
+
+  // Recompute accurate per-dataset embedded vs pending counts
+  for (const [dsKey, row] of datasetRowsMap.entries()) {
+    const dsChunks =
+      dsKey === '周易'
+        ? ichingChunks
+        : classicalChunks.filter((c) => c.collection === dsKey);
+    let dsEmb = 0;
+    for (const c of dsChunks) {
+      if (embeddedIdSet.has(c.id)) dsEmb++;
+    }
+    row.vector_embedded = dsEmb;
+    row.pending_embeddings = Math.max(0, dsChunks.length - dsEmb);
+  }
+
+  const pendingIds = allChunks.filter((c) => !embeddedIdSet.has(c.id)).map((c) => c.id);
 
   const manifest = {
     version: '2.0.0',
@@ -441,10 +586,10 @@ async function cmdIngest(flags) {
       {
         updated_at: new Date().toISOString(),
         embed_model: flags.embeddingModel,
-        status: hasVectors ? 'complete' : 'pending_local_embed_model',
+        status: pendingIds.length === 0 ? 'complete' : 'partial_tier1_tier2_embedded',
         note: embedNote,
-        pending_count: Math.max(0, allChunks.length - embeddedCount),
-        pending_chunk_ids: hasVectors ? [] : allChunks.map((c) => c.id),
+        pending_count: pendingIds.length,
+        pending_chunk_ids: pendingIds,
       },
       null,
       2,
@@ -486,13 +631,36 @@ function cmdValidate() {
     if (ch.parent_doc_id && !docIds.has(ch.parent_doc_id)) orphanChunks += 1;
   }
 
+  let vectorIntegrityOk = true;
+  let duplicateVectorIds = 0;
+  let orphanVectors = 0;
+  if (manifest.hasVectors) {
+    if (!fs.existsSync(VECTORS_PATH) || !fs.existsSync(VECTOR_IDS_PATH)) {
+      vectorIntegrityOk = false;
+    } else {
+      const vecStat = fs.statSync(VECTORS_PATH);
+      const expectedBytes = manifest.vectorEmbeddedChunks * manifest.dimensions * 4;
+      const vecIdsJson = JSON.parse(fs.readFileSync(VECTOR_IDS_PATH, 'utf8'));
+      const seenVecIds = new Set();
+      for (const vid of vecIdsJson.ids || []) {
+        if (seenVecIds.has(vid)) duplicateVectorIds++;
+        seenVecIds.add(vid);
+        if (!chunkIds.has(vid)) orphanVectors++;
+      }
+      if (vecStat.size !== expectedBytes || duplicateVectorIds > 0 || orphanVectors > 0) {
+        vectorIntegrityOk = false;
+      }
+    }
+  }
+
   const ok =
     chunks.length === manifest.chunkCount &&
     docs.length === manifest.canonicalDocumentCount &&
     duplicateChunkIds.length === 0 &&
     missingProvenance === 0 &&
     invalidRuleRole === 0 &&
-    orphanChunks === 0;
+    orphanChunks === 0 &&
+    vectorIntegrityOk;
 
   const report = {
     valid: ok,
@@ -503,6 +671,11 @@ function cmdValidate() {
     missingProvenance,
     invalidRuleRole,
     orphanChunks,
+    hasVectors: manifest.hasVectors,
+    dimensions: manifest.dimensions,
+    vectorIntegrityOk,
+    duplicateVectorIds,
+    orphanVectors,
     lexicalIndexedChunks: manifest.lexicalIndexedChunks,
     vectorEmbeddedChunks: manifest.vectorEmbeddedChunks,
     pendingEmbeddingChunks: manifest.pendingEmbeddingChunks,

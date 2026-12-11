@@ -1,42 +1,37 @@
-# RAG EVALUATION & BEFORE–AFTER BENCHMARK REPORT (120 QUERIES — V4)
+# RAG EVALUATION & INDEPENDENT HOLDOUT BENCHMARK REPORT (V4.1)
 
-> **Bộ dữ liệu đánh giá:** `data/rag/eval_dataset_120.json` (120 truy vấn phân tầng đều 6 nhóm A–F × 20 truy vấn)  
-> **Script kiểm chuẩn:** `scripts/rag-benchmark.mjs` (`npm run rag:benchmark`)  
-> **Kết quả thô lưu tại:** `artifacts/rag/benchmark_before_after.json`
+> **Tất cả phép đo chạy trực tiếp qua hàm production `searchRagCorpus()` (`src/lib/rag/retriever.ts`).**  
+> **Định nghĩa chỉ số minh bạch:** **Hit Rate@K** đo tỷ lệ truy vấn positive có ít nhất 1 đoạn nguồn phù hợp trong top-K (khác với Multi-Document Recall đầy đủ khi một truy vấn có hàng chục tài liệu liên quan).  
+> **Artifacts:** `artifacts/rag/benchmark_before_after.json` (V1 vs V2), `artifacts/rag/benchmark_v3_hybrid_3048.json` (V3 3,048 Hybrid), `artifacts/rag/benchmark_v41_hybrid_holdout.json` (V4 36,443 Hybrid + Holdout 50).
 
-## 1. Kết Quả So Sánh Trực Tiếp (BEFORE v1 vs AFTER v2)
+## 1. Bảng So Sánh 4 Phiên Bản Trên Bộ Hồi Quy 120 Truy Vấn (`eval_dataset_120.json`)
 
-| Chỉ số đánh giá | BEFORE (v1 Baseline — 1,102 chunks) | AFTER (v2 Expanded + Hybrid RRF — 3,048 chunks) | Chênh lệch |
-|---|---:|---:|---:|
-| **Recall@5** (90 positive queries) | `35.56%` | **`88.89%`** | **+53.33 pp** |
-| **Recall@10** (90 positive queries) | `44.44%` | **`93.33%`** | **+48.89 pp** |
-| **Recall@20** (90 positive queries) | `52.22%` | **`96.67%`** | **+44.45 pp** |
-| **MRR** (Mean Reciprocal Rank) | `0.2775` | **`0.8203`** | **+0.5428 (×2.96)** |
-| **nDCG@10** | `0.3165` | **`0.8281`** | **+0.5116 (×2.62)** |
-| **Group A — Exact Title/Phrase Recall@5** | `0.00%` | **`90.00%`** | **+90.00 pp** |
-| **Group A — Exact MRR** | `0.0000` | **`0.8125`** | **+0.8125** |
-| **Group B — Cross-Lingual Vi→Zh Recall@10** | `35.00%` | **`95.00%`** | **+60.00 pp** |
-| **Group C — Semantic/Philosophy/I Ching Recall@10** | `70.00%` | **`100.00%`** | **+30.00 pp** |
-| **Group D — Multi-Source Recall@10** | `60.00%` | **`90.00%`** | **+30.00 pp** |
-| **Group E — Domain Routing Accuracy** | `0.00%` | **`100.00%`** | **+100.00 pp** |
-| **Group E — Tarot Leakage Rate (Tarot OFF)** | `70.00%` | **`0.00%`** | **-70.00 pp (sạch 100%)** |
-| **Group F — Out-of-Corpus Negative Zero-Hit Rate** | `100.00%` | **`95.00%`** | -5.00 pp (1/20 nhiễu từ ngắn) |
-| **Latency P50 (ms)** | `5.39 ms` | **`3.61 ms`** | **Nhanh hơn 33%** dù corpus lớn ×2.77 |
-| **Latency P95 (ms)** | `6.95 ms` | **`10.13 ms`** | Rất thấp (<11ms) |
-| **Latency Trung bình (ms)** | `5.53 ms` | **`4.14 ms`** | **Nhanh hơn 25%** |
+| Cấu hình | Chunks / Vectors | Hit Rate@5 | Hit Rate@10 | Hit Rate@20 | MRR | nDCG@10 | Domain Routing | Tarot Leakage | Neg Abstention | P50 / P95 (ms) | Startup / RSS |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **V1 Baseline** | `1,102 / 0` | `35.56%` | `44.44%` | `52.22%` | `0.2775` | `0.3165` | `0.00%` | `70.00%` | `100.00%` | `5.39 / 6.95` | — |
+| **V2 (3,048 Lexical Only)** | `3,048 / 0` | `88.89%` | `93.33%` | `96.67%` | `0.8203` | `0.8281` | `100.00%` | `0.00%` | `100.00%` | `4.20 / 12.50` | `414ms / 324MB` |
+| **V3 (3,048 Dense Only)** | `3,048 / 3,048` | `94.44%` | `94.44%` | `94.44%` | `0.8513` | `0.8605` | `100.00%` | `0.00%` | `75.00%` | `28.89 / 48.68` | `504ms / 347MB` |
+| **V3 (3,048 HYBRID RRF)** | `3,048 / 3,048` | `92.22%` | **`94.44%`** | `95.56%` | **`0.8704`** | **`0.8644`** | **`100.00%`** | **`0.00%`** | `90.00%` | `33.20 / 47.35` | `504ms / 347MB` |
+| **V4.1 (36,443 Lexical Only)** | `36,443 / 3,041` | `91.11%` | `93.33%` | `94.44%` | `0.8859` | `0.8633` | `100.00%` | `0.00%` | `100.00%` | `64.11 / 155.53` | `4282ms / 1226MB` |
+| **V4.1 (36,443 HYBRID RRF)** | `36,443 / 3,041` | `91.11%` | **`93.33%`** | `94.44%` | `0.8490` | `0.8536` | **`100.00%`** | **`0.00%`** | `90.00%` | `96.65 / 196.84` | `4282ms / 1226MB` |
 
-## 2. Phân Tích 3 Truy Vấn Positive Chưa Đạt Top-20 Ở V2 (`missedPositiveQueriesInV2`)
+## 2. Bảng So Sánh 3 Chế Độ Trên Bộ **Holdout Độc Lập 50 Truy Vấn Chưa Từng Thấy** (`eval_holdout_50.json`)
 
-1. `Q011` (`孟子 梁惠王`) và `Q012` (`楚辞 离骚`): Do `dedupeByDocument=true` hợp nhất theo tác phẩm, một đoạn giữa thiên (*Lương Huệ Vương*, *Ly Tao*) có mật độ từ khóa cao hơn đoạn đầu `c001`, trong khi chuỗi ground-truth của bài test đặt ở câu mở đầu thiên. Về mặt thực tế người dùng vẫn nhận đúng tác phẩm *Mạnh Tử·Lương Huệ Vương* và *Sở Từ·Ly Tao* trong Top-3!
-2. `Q040` (`Thiên Gia Thi thơ Đường Tống`): `source_book` ghi tiếng Việt là `Thiên Gia Thi` trong khi ground-truth kiểm tra chữ Hán `千家诗` (vốn nằm trong tên tệp `qianjiashi.json` và `keywords`, không nằm trong `content_zh` bài thơ).
+*(Không dùng để xây dựng từ điển hay điều chỉnh trọng số; gồm tiếng Việt diễn đạt tự nhiên, Hán giản/phồn thể, trích dẫn gần đúng, câu hỏi liên tác phẩm, mệnh lý lẫn nhiễu văn học và 10 câu âm tính.)*
 
-## 3. Kiểm Định Tích Hợp Thực Tế (End-to-End)
+| Cấu hình (Trên bộ Holdout 50 câu) | Hit Rate@5 | Hit Rate@10 | Hit Rate@20 | MRR | nDCG@10 | Domain Routing | Tarot Leakage | Neg Abstention | P50 / P95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **V3 (3,048) — A. Lexical Only** | `69.44%` | `72.22%` | `75.00%` | `0.5788` | `0.6056` | `100.00%` | `0.00%` | `90.00%` | `1.87 / 7.67` |
+| **V3 (3,048) — B. Dense Only** | `86.11%` | `88.89%` | `88.89%` | `0.6850` | `0.7148` | `100.00%` | `0.00%` | `100.00%` | `28.69 / 37.01` |
+| **V3 (3,048) — C. HYBRID RRF** | **`91.67%`** | **`97.22%`** | **`97.22%`** | **`0.6854`** | **`0.7690`** | **`100.00%`** | **`0.00%`** | `90.00%` | `29.25 / 50.02` |
+| **V4.1 (36,443) — A. Lexical Only** | `72.22%` | `75.00%` | `80.56%` | `0.5753` | `0.6115` | `100.00%` | `0.00%` | `90.00%` | `12.54 / 108.59` |
+| **V4.1 (36,443) — B. Dense Only** | `86.11%` | `88.89%` | `88.89%` | `0.6850` | `0.7149` | `100.00%` | `0.00%` | `100.00%` | `29.85 / 36.47` |
+| **V4.1 (36,443) — C. HYBRID RRF** | **`91.67%`** | **`97.22%`** | **`97.22%`** | **`0.6853`** | **`0.7674`** | **`100.00%`** | **`0.00%`** | `90.00%` | `45.34 / 169.05` |
 
-- **Unit & Regression Tests (`npm.cmd run test:run`):** **13/13 test files, 72/72 tests PASS** (gồm 9 tests mới trong `src/lib/rag/ragPipeline.test.ts`).
-- **CLI Validation (`node scripts/rag-cli.mjs validate`):** `valid: true`, `duplicateChunkIds: 0`, `missingProvenance: 0`, `invalidRuleRole: 0`, `orphanChunks: 0`.
-- **Live HTTP API:**
-  - `GET /api/rag/stats` → `200 OK` (`chunks=3048, docs=1523, files=20`).
-  - `GET /api/rag/search?q=Kinh+Thi&pageSize=3` → `200 OK` (`total=371`, `top1=doc_shijing_0001_ee53c04d_c001`, `13.79ms`).
-  - `GET /api/rag/search?q=Tarot+The+Fool` → `200 OK` (`total=0`, 0% Tarot leakage).
-- **Typecheck / Lint / Production Build:** `tsc -b --noEmit` (0 lỗi), `eslint .` (0 lỗi, 0 cảnh báo), `vite build` (1.63s, `KnowledgeBaseExplorer` chunk 7.41 kB gzipped).
+## 3. Giải Đáp Các Câu Hỏi Điều Tra Bắt Buộc (V4.1 Section 18)
 
+1. **Chênh lệch 18 vs 20 tệp JSON ở V4:** Nhẩm nhanh bước đầu trước khi chạy scanner thiếu 2 tệp trong `蒙学` (`13` tệp chứ không phải `11`). [rag-inventory.mjs](file:///d:/Projects/kinh_dich/scripts/rag-inventory.mjs) xác minh trực tiếp trên đĩa chính xác **20 tệp JSON** ở 6 thư mục ban đầu, và sau mở rộng Batch A+B+D là **61 tệp JSON hợp lệ**.
+2. **Vì sao Exact Title Recall baseline v1 là `0%`:** V1 `scoreCrossLingualLexical()` chỉ khớp danh sách khái niệm tiếng Việt cố định (`concepts.ts`) và hoàn toàn không gập Phồn↔Giản hay khớp nguyên văn tiêu đề/tác giả Hán văn.
+3. **Vì sao Out-of-Corpus Zero-Hit Rate ở V4 giảm từ `100%` xuống `95%`:** Truy vấn `Q106` (*"React 19 useTransition Suspense fiber"*) có token số `"19"` khớp `"Tắc 19"` / `"Đoạn 19"`. Đã sửa tại `tokenizeHybrid()` (`normalize.ts`) bỏ qua token thuần số → đưa `negativeAbstentionRate` Lexical về lại **`100.00%`**.
+4. **Vì sao P95 tăng khi mở rộng corpus:** Khi tăng từ 1,102 → 3,048 → 36,443 chunks, tập postings BM25 cho các từ Hán tần suất cao mở rộng tương ứng (V4.1 36K Lexical P95 = `155ms`, Hybrid P95 = `196ms` gồm ~30ms Ollama `/api/embed`). Chưa có suy giảm chất lượng trên Holdout 50 (`97.22%` giữ nguyên dù thêm 33,402 bài thơ từ).
+5. **Bằng chứng Pilot 100 chunks (`artifacts/rag/embedding_pilot_100.json`):** `qwen3-embedding:0.6b` (`1024d`, L2-normalized), `0` NaN/zero-norm, `densePilotHitAt5 = 87.5%`, tốc độ embedding thực tế `47.4 chunks/s` (3,048 chunks trong `64.3s`).

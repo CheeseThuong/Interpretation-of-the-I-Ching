@@ -370,10 +370,10 @@ export function tokenizeHybrid(text: string): string[] {
   const folded = foldTraditionalToSimplified(stripBomAndNormalizeUnicode(text));
   const tokens: string[] = [];
 
-  // Latin / Vietnamese words
+  // Latin / Vietnamese words (skip pure numbers like "19" that cause false matches on chunk/section indices)
   const latinPart = normalizeVietnamese(folded.replace(/[\u4e00-\u9fff]+/g, ' '));
   for (const w of latinPart.split(' ')) {
-    if (w.length >= 2) tokens.push(w);
+    if (w.length >= 2 && !/^\d+$/.test(w)) tokens.push(w);
   }
 
   // CJK runs -> unigrams + bigrams

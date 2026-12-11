@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Cloud,
   Database,
   ExternalLink,
   FileText,
@@ -14,6 +15,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { getCloudAiRequestHeaders } from '@/lib/ai/clientCloudSettings';
 import type {
   CanonicalRagDocument,
   ClassicalRagChunk,
@@ -38,29 +40,33 @@ const EVIDENCE_ROLE_META: Record<
   { label: string; desc: string; badgeClass: string }
 > = {
   DIRECT_RULE_SOURCE: {
-    label: 'Nguồn Kinh Văn / Quy Tắc Trực Tiếp',
+    label: 'Nguồn Kinh Văn Trực Tiếp',
     desc: 'Kinh văn gốc trực tiếp thuộc bộ môn (Chu Dịch / Lục Hào).',
-    badgeClass: 'bg-emerald-900/15 text-emerald-900 border-emerald-700/30 dark:bg-emerald-400/15 dark:text-emerald-200',
+    badgeClass:
+      'border-emerald-700/30 bg-emerald-500/10 text-emerald-900 dark:border-emerald-400/30 dark:text-emerald-200',
   },
   DOCTRINAL_SOURCE: {
-    label: 'Nguồn Triết Lý & Đạo Lý',
+    label: 'Triết Lý & Đạo Lý',
     desc: 'Tứ Thư, Luận Ngữ, Đệ Tử Quy, Gia Huấn — bổ trợ lý luận, không dùng thay thuật toán an sao.',
-    badgeClass: 'bg-amber-900/15 text-amber-900 border-amber-700/30 dark:bg-amber-400/15 dark:text-amber-200',
+    badgeClass:
+      'border-amber-700/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:text-amber-200',
   },
   CULTURAL_CONTEXT: {
-    label: 'Bối Cảnh Văn Hóa & Cổ Văn',
+    label: 'Bối Cảnh Văn Hóa',
     desc: 'Cổ văn, bách khoa mông học, tiểu phẩm — bổ trợ bối cảnh lịch sử & văn hóa.',
-    badgeClass: 'bg-stone-500/15 text-stone-800 border-stone-500/30 dark:bg-stone-400/15 dark:text-stone-200',
+    badgeClass:
+      'border-border bg-card-soft text-foreground',
   },
   ILLUSTRATIVE_REFERENCE: {
-    label: 'Thi Ca & Điển Tích Minh Họa',
+    label: 'Thi Ca Minh Họa',
     desc: 'Kinh Thi, Sở Từ, Đường Thi, Thiên Gia Thi — chỉ dùng minh họa văn học.',
-    badgeClass: 'bg-rose-900/15 text-rose-900 border-rose-700/30 dark:bg-rose-400/15 dark:text-rose-200',
+    badgeClass:
+      'border-rose-800/30 bg-rose-500/10 text-rose-900 dark:border-rose-400/30 dark:text-rose-200',
   },
   UNVERIFIED_SOURCE: {
     label: 'Chưa Xác Minh',
     desc: 'Nguồn chưa đủ provenance.',
-    badgeClass: 'bg-red-900/15 text-red-900 border-red-700/30',
+    badgeClass: 'border-destructive/30 bg-destructive/10 text-destructive',
   },
 };
 
@@ -73,6 +79,7 @@ interface QwenExplainPayload {
   documentId: string;
   mode: 'translate' | 'explain';
   model: string;
+  engine?: 'cloud-ai' | 'local-ollama';
   generatedAt: string;
   aiGenerated: true;
   reviewStatus: string;
@@ -80,8 +87,30 @@ interface QwenExplainPayload {
   cached?: boolean;
 }
 
+interface RuntimeStatusInfo {
+  ollamaOnline: boolean;
+  cloudOnline?: boolean;
+  cloudProviderLabel?: string;
+  baseUrl: string;
+  generationModel: {
+    configured: string;
+    available: boolean;
+    loadedInMemory: boolean;
+    status: 'ready' | 'missing_model' | 'offline';
+    runtime?: 'cloud-ai' | 'local-ollama' | 'offline';
+  };
+  embeddingModel: {
+    configured: string;
+    available: boolean;
+    loadedInMemory: boolean;
+    status: 'ready' | 'missing_model' | 'offline';
+  };
+  retrievalMode: 'hybrid_active' | 'lexical_only_fallback';
+}
+
 const KnowledgeBaseExplorer: React.FC = () => {
   const [manifest, setManifest] = useState<RagIndexManifest | null>(null);
+  const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatusInfo | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -90,6 +119,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
   const [collection, setCollection] = useState('');
   const [evidenceRole, setEvidenceRole] = useState<string>('');
   const [tier, setTier] = useState<string>('');
+  const [retrievalMode, setRetrievalMode] = useState<'hybrid' | 'lexical_only' | 'dense_only'>('hybrid');
   const [page, setPage] = useState(1);
   const [searchResp, setSearchResp] = useState<RagSearchResponse | null>(null);
   const [searching, setSearching] = useState(false);
@@ -105,31 +135,54 @@ const KnowledgeBaseExplorer: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/rag/stats')
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
+    const fetchStats = () => {
+      fetch('/api/rag/stats', {
+        headers: getCloudAiRequestHeaders(),
+        cache: 'no-store',
       })
-      .then((data: { manifest: RagIndexManifest }) => {
-        if (active) setManifest(data.manifest);
-      })
-      .catch((err) => {
-        if (active) setStatsError(err instanceof Error ? err.message : 'Không tải được thống kê RAG');
-      })
-      .finally(() => {
-        if (active) setStatsLoading(false);
-      });
+        .then(async (r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return (await r.json()) as {
+            manifest: RagIndexManifest;
+            runtime?: RuntimeStatusInfo;
+          };
+        })
+        .then((data) => {
+          if (!active) return;
+          setManifest(data.manifest);
+          if (data.runtime) setRuntimeStatus(data.runtime);
+          setStatsError(null);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setStatsError(err instanceof Error ? err.message : 'Không tải được thống kê RAG');
+        })
+        .finally(() => {
+          if (active) setStatsLoading(false);
+        });
+    };
+    fetchStats();
+    window.addEventListener('chudich-ai-settings-changed', fetchStats);
     return () => {
       active = false;
+      window.removeEventListener('chudich-ai-settings-changed', fetchStats);
     };
   }, []);
 
   const runSearch = useCallback(
-    async (opts?: { q?: string; col?: string; role?: string; t?: string; p?: number }) => {
+    async (opts?: {
+      q?: string;
+      col?: string;
+      role?: string;
+      t?: string;
+      mode?: 'hybrid' | 'lexical_only' | 'dense_only';
+      p?: number;
+    }) => {
       const qVal = opts?.q !== undefined ? opts.q : query;
       const colVal = opts?.col !== undefined ? opts.col : collection;
       const roleVal = opts?.role !== undefined ? opts.role : evidenceRole;
       const tierVal = opts?.t !== undefined ? opts.t : tier;
+      const modeVal = opts?.mode !== undefined ? opts.mode : retrievalMode;
       const pageVal = opts?.p !== undefined ? opts.p : page;
 
       setSearching(true);
@@ -140,6 +193,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
         if (colVal) params.set('collection', colVal);
         if (roleVal) params.set('evidenceRole', roleVal);
         if (tierVal) params.set('tier', tierVal);
+        params.set('retrievalMode', modeVal);
         params.set('page', String(pageVal));
         params.set('pageSize', '10');
         params.set('profile', 'deep');
@@ -154,10 +208,10 @@ const KnowledgeBaseExplorer: React.FC = () => {
         setSearching(false);
       }
     },
-    [query, collection, evidenceRole, tier, page],
+    [query, collection, evidenceRole, tier, retrievalMode, page],
   );
 
-  // Initial browse load (paginated, page 1 only)
+  // Initial paginated browse load (page 1 only)
   useEffect(() => {
     let active = true;
     fetch('/api/rag/search?page=1&pageSize=10&profile=deep')
@@ -199,7 +253,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
     try {
       const res = await fetch('/api/rag/explain', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getCloudAiRequestHeaders() },
         body: JSON.stringify({
           documentId: selectedDoc.document.document_id,
           mode,
@@ -218,127 +272,167 @@ const KnowledgeBaseExplorer: React.FC = () => {
   };
 
   return (
-    <section className="mx-auto w-[min(var(--container),calc(100%-32px))] max-w-full space-y-6 overflow-x-hidden py-8">
+    <section className="mx-auto w-[min(var(--container),calc(100%-24px))] max-w-full space-y-6 py-7 sm:w-[min(var(--container),calc(100%-32px))] sm:py-9">
       {/* Header */}
-      <header className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#345B50]/30 bg-[#345B50]/10 px-3 py-1 text-xs font-medium text-[#345B50] dark:border-emerald-400/30 dark:text-emerald-300">
-              <Database className="h-3.5 w-3.5" />
-              Kho Cổ Thư RAG · Hybrid Retrieval V2
+      <header className="oriental-card p-5 sm:p-7">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <Database className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Kho Cổ Thư RAG · Hybrid Retrieval</span>
             </div>
-            <h1 className="font-serif text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-3xl break-words">
+            <h1 className="m-0 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Thư Viện Cổ Thư &amp; Nguồn Kiểm Chứng
             </h1>
-            <p className="max-w-3xl text-sm leading-relaxed text-[var(--ink-muted)] break-words">
-              Tra cứu xuyên ngôn ngữ Việt – Hán Việt – Hán văn giản/phồn thể trên toàn bộ kho cổ thư nội bộ
-              và bộ dữ liệu <code className="rounded bg-black/5 px-1.5 py-0.5 text-xs">chinese-poetry</code> cục bộ.
+            <p className="m-0 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+              Tra cứu xuyên ngôn ngữ Việt – Hán Việt – Hán văn giản/phồn thể trên toàn bộ kho Chu Dịch
+              và tuyển tập cổ thư <code className="rounded bg-card-soft px-1.5 py-0.5 text-xs text-foreground">chinese-poetry</code>.
               Mọi trích dẫn đều truy vết tới commit, đường dẫn tệp, con trỏ bản ghi và vai trò bằng chứng rõ ràng.
             </p>
           </div>
           {manifest?.sourceCommit && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-xs text-[var(--ink-muted)]">
+            <div className="shrink-0 rounded-xl border border-border bg-card-soft/75 px-3.5 py-2.5 text-xs text-muted-foreground tabular-nums">
               <div>
-                Snapshot commit:{' '}
-                <code className="font-mono text-[var(--ink)]">{manifest.sourceCommit.slice(0, 10)}</code>
+                Snapshot:{' '}
+                <code className="font-mono font-semibold text-foreground">
+                  {manifest.sourceCommit.slice(0, 10)}
+                </code>
               </div>
-              <div>
-                Parser v{manifest.parserVersion} · Chunking v{manifest.chunkingVersion}
+              <div className="mt-0.5">
+                Parser v{manifest.parserVersion} · Chunk v{manifest.chunkingVersion}
               </div>
             </div>
           )}
         </div>
 
-        {/* Separated Coverage Metrics (Never conflate files/records/docs/chunks/vectors) */}
+        {/* Separated Coverage Metrics & Live AI Runtime Status */}
         {statsLoading ? (
-          <div className="mt-5 flex items-center gap-2 text-sm text-[var(--ink-muted)]">
-            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải chỉ số độ bao phủ kho cổ thư...
+          <div className="mt-5 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Đang tải chỉ số độ bao phủ kho cổ thư...
           </div>
         ) : statsError ? (
-          <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700">
+          <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             {statsError}
           </div>
         ) : manifest ? (
           <div className="mt-5 space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            {/* Live Runtime Status Strip */}
+            {runtimeStatus && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card-soft/65 p-3 text-xs">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
+                    runtimeStatus.retrievalMode === 'hybrid_active'
+                      ? 'border-emerald-700/30 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-200'
+                      : 'border-amber-700/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:text-amber-200'
+                  }`}
+                >
+                  Truy xuất:{' '}
+                  {runtimeStatus.retrievalMode === 'hybrid_active'
+                    ? 'Hybrid (BM25 + Dense)'
+                    : 'Lexical BM25 + Exact'}
+                </span>
+
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-foreground">
+                  <Cloud className="size-3.5 text-primary" aria-hidden="true" />
+                  Qwen AI ({runtimeStatus.generationModel.configured}):{' '}
+                  <strong className={runtimeStatus.generationModel.status === 'ready' ? 'text-primary' : 'text-amber-700 dark:text-amber-300'}>
+                    {runtimeStatus.generationModel.status === 'ready'
+                      ? runtimeStatus.generationModel.runtime === 'cloud-ai'
+                        ? 'Cloud Sẵn sàng'
+                        : 'Local Sẵn sàng'
+                      : 'Chưa kết nối'}
+                  </strong>
+                </span>
+
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-muted-foreground">
+                  Embedding ({runtimeStatus.embeddingModel.configured}):{' '}
+                  <strong className="text-foreground">
+                    {runtimeStatus.embeddingModel.status === 'ready' ? 'Sẵn sàng' : 'Lexical fallback'}
+                  </strong>
+                </span>
+              </div>
+            )}
+
+            {/* 6 Granular Metrics Grid — responsive 1 -> 2 -> 3 -> 6 cols with zero overflow */}
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="min-w-0 rounded-xl border border-border bg-background/70 p-3.5">
+                <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                   Tệp hợp lệ
                 </div>
-                <div className="mt-1 font-serif text-xl font-bold text-[var(--ink)]">
+                <div className="mt-1 font-heading text-xl font-bold text-foreground tabular-nums">
                   {manifest.eligibleContentFiles}
-                  <span className="text-xs font-normal text-[var(--ink-muted)]">
+                  <span className="text-xs font-normal text-muted-foreground">
                     /{manifest.totalFilesScanned} quét
                   </span>
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)]">
-                  Loại trừ {manifest.excludedFiles} tệp hệ thống
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  Loại trừ {manifest.excludedFiles} tệp phụ
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+              <div className="min-w-0 rounded-xl border border-border bg-background/70 p-3.5">
+                <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                   Tác phẩm chuẩn
                 </div>
-                <div className="mt-1 font-serif text-xl font-bold text-[var(--ink)]">
+                <div className="mt-1 font-heading text-xl font-bold text-foreground tabular-nums">
                   {(manifest.canonicalDocumentCount ?? 0).toLocaleString('vi-VN')}
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)]">
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
                   Từ {(manifest.rawRecordsParsed ?? 0).toLocaleString('vi-VN')} bản ghi thô
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                  Phân đoạn (Chunks)
+              <div className="min-w-0 rounded-xl border border-border bg-background/70 p-3.5">
+                <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Phân đoạn
                 </div>
-                <div className="mt-1 font-serif text-xl font-bold text-[#345B50] dark:text-emerald-300">
+                <div className="mt-1 font-heading text-xl font-bold text-primary tabular-nums">
                   {manifest.chunkCount.toLocaleString('vi-VN')}
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)]">
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
                   {manifest.ichingCoreCount} Chu Dịch + {manifest.classicalRefCount} Cổ thư
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                  Trùng lặp / Dị bản
+              <div className="min-w-0 rounded-xl border border-border bg-background/70 p-3.5">
+                <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Trùng / Dị bản
                 </div>
-                <div className="mt-1 font-serif text-xl font-bold text-[var(--ink)]">
+                <div className="mt-1 font-heading text-xl font-bold text-foreground tabular-nums">
                   {manifest.exactDuplicatesMerged ?? 0}{' '}
-                  <span className="text-xs font-normal text-[var(--ink-muted)]">
+                  <span className="text-xs font-normal text-muted-foreground">
                     / {manifest.editionVariantsLinked ?? 0} dị bản
                   </span>
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)]">
-                  Hợp nhất vào alias, không xóa
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  Hợp nhất vào alias
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                  Chỉ mục Lexical (BM25)
+              <div className="min-w-0 rounded-xl border border-border bg-background/70 p-3.5">
+                <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Chỉ mục BM25
                 </div>
-                <div className="mt-1 font-serif text-xl font-bold text-emerald-700 dark:text-emerald-400">
+                <div className="mt-1 font-heading text-xl font-bold text-primary tabular-nums">
                   {(manifest.lexicalIndexedChunks ?? manifest.chunkCount).toLocaleString('vi-VN')}
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)]">100% bao phủ toàn văn</div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">100% bao phủ toàn văn</div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                  Vector Embeddings
+              <div className="min-w-0 rounded-xl border border-border bg-background/70 p-3.5">
+                <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Vector Dense
                 </div>
-                <div className="mt-1 font-serif text-xl font-bold text-amber-700 dark:text-amber-400">
+                <div className="mt-1 font-heading text-xl font-bold text-gold-soft tabular-nums">
                   {(manifest.vectorEmbeddedChunks ?? 0).toLocaleString('vi-VN')}
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)]">
-                  Chờ xử lý: {(manifest.pendingEmbeddingChunks ?? manifest.chunkCount).toLocaleString('vi-VN')}
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  Chờ: {(manifest.pendingEmbeddingChunks ?? 0).toLocaleString('vi-VN')}
                 </div>
               </div>
             </div>
 
-            {/* Dataset breakdown pills */}
+            {/* Dataset Filter Chips */}
             {manifest.datasets && manifest.datasets.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 <button
@@ -348,13 +442,13 @@ const KnowledgeBaseExplorer: React.FC = () => {
                     setPage(1);
                     void runSearch({ col: '', p: 1 });
                   }}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                  className={`min-h-[38px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition ${
                     collection === ''
-                      ? 'border-[#345B50] bg-[#345B50] text-white'
-                      : 'border-[var(--border)] bg-[var(--paper)] text-[var(--ink)] hover:border-[#345B50]/60'
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-background/70 text-foreground hover:border-primary/50'
                   }`}
                 >
-                  Tất cả ({manifest.canonicalDocumentCount})
+                  Tất cả ({(manifest.canonicalDocumentCount ?? 0).toLocaleString('vi-VN')})
                 </button>
                 {manifest.datasets.map((ds) => (
                   <button
@@ -365,63 +459,51 @@ const KnowledgeBaseExplorer: React.FC = () => {
                       setPage(1);
                       void runSearch({ col: ds.dataset, p: 1 });
                     }}
-                    className={`rounded-lg border px-3 py-1.5 text-left text-xs transition ${
+                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-left text-xs transition ${
                       collection === ds.dataset
-                        ? 'border-[#345B50] bg-[#345B50] text-white'
-                        : 'border-[var(--border)] bg-[var(--paper)] text-[var(--ink)] hover:border-[#345B50]/60'
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background/70 text-foreground hover:border-primary/50'
                     }`}
                   >
-                    <span className="font-medium">{ds.collection_vi}</span>{' '}
-                    <span className="opacity-75">
-                      ({ds.canonical_documents} tác phẩm · {ds.chunks_created} đoạn)
+                    <span className="font-semibold">{ds.collection_vi}</span>{' '}
+                    <span className="opacity-80 tabular-nums">
+                      ({ds.canonical_documents.toLocaleString('vi-VN')})
                     </span>
                   </button>
                 ))}
               </div>
             )}
-
-            {/* Honest note on unmaterialized upstream Tier 3 collections */}
-            {manifest.unmaterializedUpstreamCollections &&
-              manifest.unmaterializedUpstreamCollections.length > 0 && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-600/25 bg-amber-500/5 px-3.5 py-2.5 text-xs text-[var(--ink-muted)]">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
-                  <span className="min-w-0 break-words">
-                    <strong>Trạng thái bản clone cục bộ (sparse-checkout):</strong> 6 thư mục nội dung hiện hữu
-                    (20 tệp JSON) đã được nạp 100%. Các bộ Tier 3 upstream chưa checkout về đĩa cục bộ:{' '}
-                    <code className="break-all text-[11px]">
-                      {manifest.unmaterializedUpstreamCollections.join(', ')}
-                    </code>
-                    . Parser Tier 3 đã sẵn sàng tự động nhận diện khi người dùng đồng bộ thêm.
-                  </span>
-                </div>
-              )}
           </div>
         ) : null}
       </header>
 
       {/* Search Studio Bar */}
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm space-y-4">
+      <div className="oriental-card space-y-4 p-5">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             setPage(1);
             void runSearch({ p: 1 });
           }}
-          className="flex flex-col gap-3 md:flex-row md:items-center"
+          className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto]"
         >
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+          <div className="relative min-w-0">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
             <input
-              type="text"
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm bằng tiếng Việt, Hán Việt, Hán văn giản/phồn thể, tác giả hoặc cụm từ chính xác..."
+              aria-label="Tìm kiếm cổ thư"
+              placeholder="Tìm bằng tiếng Việt, Hán Việt, Hán văn giản/phồn thể, tác giả hoặc cụm từ..."
               style={{ paddingLeft: '2.5rem' }}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] py-2.5 pr-4 text-sm text-[var(--ink)] outline-none focus:border-[#345B50]"
+              className="h-11 w-full rounded-xl border border-input bg-background pr-4 text-sm text-foreground outline-none focus:border-primary"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
             <select
               aria-label="Lọc vai trò bằng chứng"
               value={evidenceRole}
@@ -430,10 +512,10 @@ const KnowledgeBaseExplorer: React.FC = () => {
                 setPage(1);
                 void runSearch({ role: e.target.value, p: 1 });
               }}
-              className="rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-xs text-[var(--ink)]"
+              className="h-11 w-full rounded-xl border border-input bg-background pl-3 pr-9 text-xs text-foreground lg:w-auto"
             >
               <option value="">Mọi vai trò nguồn</option>
-              <option value="DIRECT_RULE_SOURCE">Kinh văn / Quy tắc trực tiếp</option>
+              <option value="DIRECT_RULE_SOURCE">Kinh văn trực tiếp</option>
               <option value="DOCTRINAL_SOURCE">Triết lý &amp; Đạo lý</option>
               <option value="CULTURAL_CONTEXT">Bối cảnh văn hóa</option>
               <option value="ILLUSTRATIVE_REFERENCE">Thi ca minh họa</option>
@@ -447,19 +529,37 @@ const KnowledgeBaseExplorer: React.FC = () => {
                 setPage(1);
                 void runSearch({ t: e.target.value, p: 1 });
               }}
-              className="rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-xs text-[var(--ink)]"
+              className="h-11 w-full rounded-xl border border-input bg-background pl-3 pr-9 text-xs text-foreground lg:w-auto"
             >
               <option value="">Mọi tầng (Tier)</option>
-              <option value="1">Tier 1 — Kinh điển cốt lõi</option>
+              <option value="1">Tier 1 — Kinh điển</option>
               <option value="2">Tier 2 — Cổ văn &amp; Mông học</option>
+            </select>
+
+            <select
+              aria-label="Chế độ truy xuất"
+              value={retrievalMode}
+              onChange={(e) => {
+                const next = e.target.value as 'hybrid' | 'lexical_only' | 'dense_only';
+                setRetrievalMode(next);
+                setPage(1);
+                void runSearch({ mode: next, p: 1 });
+              }}
+              className="h-11 w-full rounded-xl border border-input bg-background pl-3 pr-9 text-xs text-foreground lg:w-auto"
+            >
+              <option value="hybrid">Hybrid (RRF)</option>
+              <option value="lexical_only">Lexical Only</option>
+              <option value="dense_only" disabled={!manifest?.hasVectors}>
+                Dense Only {manifest?.hasVectors ? '' : '(Local)'}
+              </option>
             </select>
 
             <button
               type="submit"
               disabled={searching}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#345B50] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#2a4a41] disabled:opacity-60"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-92 disabled:opacity-60"
             >
-              {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" aria-hidden="true" />}
               Tra cứu
             </button>
           </div>
@@ -467,8 +567,8 @@ const KnowledgeBaseExplorer: React.FC = () => {
 
         {/* Quick sample chips */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="mr-1 inline-flex items-center gap-1 text-[var(--ink-muted)]">
-            <Filter className="h-3.5 w-3.5" /> Gợi ý:
+          <span className="mr-1 inline-flex items-center gap-1 font-medium text-muted-foreground">
+            <Filter className="size-3.5" aria-hidden="true" /> Gợi ý:
           </span>
           {SAMPLE_QUERIES.map((sq) => (
             <button
@@ -479,7 +579,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
                 setPage(1);
                 void runSearch({ q: sq.query, p: 1 });
               }}
-              className="rounded-full border border-[var(--border)] bg-[var(--paper)] px-2.5 py-1 text-[11px] text-[var(--ink)] hover:border-[var(--accent)]/60"
+              className="min-h-[32px] rounded-full border border-border bg-background/80 px-3 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-card-soft"
             >
               {sq.label}
             </button>
@@ -488,36 +588,34 @@ const KnowledgeBaseExplorer: React.FC = () => {
 
         {/* Trace & Result Summary Bar */}
         {searchResp && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs text-[var(--ink-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
             <div>
-              Tìm thấy <strong className="text-[var(--ink)]">{searchResp.totalMatches.toLocaleString('vi-VN')}</strong>{' '}
-              tác phẩm phù hợp · Trang {searchResp.page}/{Math.max(1, searchResp.totalPages)} · Độ trễ{' '}
+              Tìm thấy <strong className="text-foreground">{searchResp.totalMatches.toLocaleString('vi-VN')}</strong>{' '}
+              tác phẩm · Trang {searchResp.page}/{Math.max(1, searchResp.totalPages)} ·{' '}
               <span className="font-mono">{searchResp.trace.latencyMs}ms</span>
             </div>
             <button
               type="button"
               onClick={() => setShowTrace((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11px] text-[var(--ink)] hover:bg-black/5"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-gold"
             >
-              <Info className="h-3.5 w-3.5" />
-              {showTrace ? 'Ẩn dấu vết truy xuất (Trace)' : 'Xem dấu vết truy xuất (Trace)'}
+              <Info className="size-3.5" aria-hidden="true" />
+              {showTrace ? 'Ẩn Trace truy xuất' : 'Xem Trace truy xuất'}
             </button>
           </div>
         )}
 
         {showTrace && searchResp && (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3.5 font-mono text-[11px] text-[var(--ink-muted)] space-y-1">
+          <div className="space-y-1 overflow-x-auto rounded-xl border border-border bg-background/80 p-3.5 font-mono text-[11px] text-muted-foreground">
             <div>
-              Ngôn ngữ phát hiện: <strong className="text-[var(--ink)]">{searchResp.trace.detectedLanguage}</strong> | Kênh
-              RRF: <strong className="text-[var(--ink)]">{searchResp.trace.channelsUsed.join(' + ') || 'none'}</strong> |
+              Ngôn ngữ: <strong className="text-foreground">{searchResp.trace.detectedLanguage}</strong> | Kênh
+              RRF: <strong className="text-foreground">{searchResp.trace.channelsUsed.join(' + ') || 'none'}</strong> |
               Vector active: <strong>{String(searchResp.trace.vectorSearchActive)}</strong>
             </div>
-            <div>
-              Miền định tuyến: {searchResp.trace.routedDomains.join(', ')}
-            </div>
+            <div>Miền định tuyến: {searchResp.trace.routedDomains.join(', ')}</div>
             <div>
               Miền loại trừ (Tarot OFF):{' '}
-              <strong className="text-rose-700 dark:text-rose-400">
+              <strong className="text-destructive">
                 {searchResp.trace.excludedDomains.join(', ') || 'none'}
               </strong>
             </div>
@@ -534,7 +632,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
       </div>
 
       {searchError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-sm text-red-700">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive">
           {searchError}
         </div>
       )}
@@ -542,17 +640,17 @@ const KnowledgeBaseExplorer: React.FC = () => {
       {/* Results + Document Reader Split Workspace */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Paginated Search Results */}
-        <div className="space-y-3 lg:col-span-7">
+        <div className="min-w-0 space-y-3 lg:col-span-7">
           {searching && !searchResp ? (
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--ink-muted)]">
-              <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" /> Đang truy xuất kho cổ thư...
+            <div className="oriental-card p-8 text-center text-sm text-muted-foreground">
+              <Loader2 className="mx-auto mb-2 size-6 animate-spin" aria-hidden="true" /> Đang truy xuất kho cổ thư...
             </div>
           ) : searchResp && searchResp.items.length === 0 ? (
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center space-y-2">
-              <BookOpen className="mx-auto h-7 w-7 text-[var(--ink-muted)]" />
-              <div className="font-medium text-[var(--ink)]">Không tìm thấy nguồn phù hợp</div>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Thử đổi từ khóa tiếng Việt / Hán tự hoặc bỏ bộ lọc. Lưu ý: nguồn Tarot hiện đang bị tắt theo cấu hình hệ thống.
+            <div className="oriental-card space-y-2 p-8 text-center">
+              <BookOpen className="mx-auto size-7 text-muted-foreground" aria-hidden="true" />
+              <div className="font-heading font-semibold text-foreground">Không tìm thấy nguồn phù hợp</div>
+              <p className="text-xs text-muted-foreground">
+                Thử đổi từ khóa tiếng Việt / Hán tự hoặc bỏ bộ lọc. Lưu ý: nguồn Tarot hiện đang tắt theo cấu hình.
               </p>
             </div>
           ) : (
@@ -566,48 +664,52 @@ const KnowledgeBaseExplorer: React.FC = () => {
                   onClick={() => {
                     if (item.parent_doc_id) void openDocument(item.parent_doc_id);
                   }}
-                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                  className={`cursor-pointer rounded-2xl border p-4 transition sm:p-5 ${
                     isSelected
-                      ? 'border-[#345B50] bg-[#345B50]/5 shadow-sm'
-                      : 'border-[var(--border)] bg-[var(--surface)] hover:border-[#345B50]/50'
+                      ? 'border-primary bg-primary/5 shadow-[var(--shadow-card)]'
+                      : 'border-border bg-card hover:border-border-gold'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-medium text-[#345B50] dark:text-emerald-300">
+                      <div className="text-xs font-semibold text-primary">
                         {item.source_book}
                         {item.author ? ` · ${item.author}` : ''}
                         {item.dynasty ? ` (${item.dynasty})` : ''}
                       </div>
-                      <h3 className="mt-0.5 font-serif text-base font-semibold text-[var(--ink)]">
+                      <h3 className="mt-0.5 mb-0 font-heading text-base font-bold text-foreground">
                         {item.title}
                       </h3>
                     </div>
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${roleMeta.badgeClass}`}
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${roleMeta.badgeClass}`}
                     >
                       {roleMeta.label}
                     </span>
                   </div>
 
-                  <p className="mt-2.5 line-clamp-3 whitespace-pre-line font-serif text-sm leading-relaxed text-[var(--ink)]">
+                  <p className="mt-2.5 mb-0 line-clamp-3 whitespace-pre-line font-cjk text-sm leading-relaxed text-foreground">
                     {item.content_zh}
                   </p>
                   {item.content_vi && (
-                    <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ink-muted)]">{item.content_vi}</p>
+                    <p className="mt-1.5 mb-0 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {item.content_vi}
+                    </p>
                   )}
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/60 pt-2 text-[11px] text-[var(--ink-muted)]">
-                    <span className="font-mono">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-[11px] text-muted-foreground">
+                    <span className="max-w-full truncate font-mono">
                       {item.source_path} · {item.source_record_pointer}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {item.matchReason && (
-                        <span className="rounded bg-black/5 px-1.5 py-0.5">{item.matchReason}</span>
+                        <span className="rounded-md bg-card-soft px-2 py-0.5 text-foreground/85">
+                          {item.matchReason}
+                        </span>
                       )}
                       {item.source_aliases && item.source_aliases.length > 0 && (
-                        <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-800 dark:text-amber-300">
-                          +{item.source_aliases.length} tuyển tập đồng nhất
+                        <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-amber-800 dark:text-amber-200">
+                          +{item.source_aliases.length} bản trùng hợp nhất
                         </span>
                       )}
                     </div>
@@ -619,7 +721,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
 
           {/* Server-side Pagination */}
           {searchResp && searchResp.totalPages > 1 && (
-            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs">
+            <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5 text-xs tabular-nums">
               <button
                 type="button"
                 disabled={page <= 1 || searching}
@@ -628,12 +730,12 @@ const KnowledgeBaseExplorer: React.FC = () => {
                   setPage(next);
                   void runSearch({ p: next });
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-1.5 disabled:opacity-40"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground disabled:opacity-40"
               >
-                <ChevronLeft className="h-3.5 w-3.5" /> Trang trước
+                <ChevronLeft className="size-3.5" aria-hidden="true" /> Trang trước
               </button>
-              <span className="text-[var(--ink-muted)]">
-                Trang <strong className="text-[var(--ink)]">{searchResp.page}</strong> / {searchResp.totalPages}
+              <span className="text-muted-foreground">
+                Trang <strong className="text-foreground">{searchResp.page}</strong> / {searchResp.totalPages}
               </span>
               <button
                 type="button"
@@ -643,45 +745,45 @@ const KnowledgeBaseExplorer: React.FC = () => {
                   setPage(next);
                   void runSearch({ p: next });
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-1.5 disabled:opacity-40"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground disabled:opacity-40"
               >
-                Trang sau <ChevronRight className="h-3.5 w-3.5" />
+                Trang sau <ChevronRight className="size-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
         </div>
 
         {/* Right: Document Reader & Source Inspector */}
-        <aside className="lg:col-span-5">
-          <div className="sticky top-20 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+        <aside className="min-w-0 lg:col-span-5">
+          <div className="oriental-card sticky top-24 p-5">
             {docLoading ? (
-              <div className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--ink-muted)]">
-                <Loader2 className="h-5 w-5 animate-spin" /> Đang mở nguyên văn &amp; nguồn kiểm chứng...
+              <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+                <Loader2 className="size-5 animate-spin" aria-hidden="true" /> Đang mở nguyên văn &amp; nguồn kiểm chứng...
               </div>
             ) : !selectedDoc ? (
-              <div className="py-12 text-center space-y-2">
-                <FileText className="mx-auto h-8 w-8 text-[var(--ink-muted)] opacity-60" />
-                <div className="font-serif text-base font-medium text-[var(--ink)]">
+              <div className="space-y-2 py-12 text-center">
+                <FileText className="mx-auto size-8 text-muted-foreground opacity-60" aria-hidden="true" />
+                <div className="font-heading text-base font-bold text-foreground">
                   Trình Đọc Cổ Thư &amp; Kiểm Định Nguồn
                 </div>
-                <p className="mx-auto max-w-xs text-xs leading-relaxed text-[var(--ink-muted)]">
+                <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
                   Chọn bất kỳ tác phẩm nào ở danh sách bên trái để đọc toàn bộ nguyên văn, xem mã truy vết
-                  GitHub snapshot, vai trò bằng chứng và yêu cầu Qwen AI dịch/giải nghĩa tại chỗ.
+                  GitHub snapshot, vai trò bằng chứng và yêu cầu Qwen AI dịch/giải nghĩa trực tuyến.
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-medium text-[#345B50] dark:text-emerald-300">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-primary">
                       {selectedDoc.document.collection_vi}
                       {selectedDoc.document.author_original ? ` · ${selectedDoc.document.author_original}` : ''}
                     </div>
-                    <h2 className="mt-0.5 font-serif text-lg font-semibold text-[var(--ink)]">
+                    <h2 className="mt-0.5 mb-0 font-heading text-lg font-bold text-foreground">
                       {selectedDoc.document.work_title_vi ?? selectedDoc.document.work_title_original}
                     </h2>
-                    <div className="text-xs text-[var(--ink-muted)]">
-                      Nguyên đề: {selectedDoc.document.work_title_original}
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      Nguyên đề: <span className="font-cjk">{selectedDoc.document.work_title_original}</span>
                       {selectedDoc.document.dynasty ? ` · Triều đại: ${selectedDoc.document.dynasty}` : ''}
                     </div>
                   </div>
@@ -689,15 +791,15 @@ const KnowledgeBaseExplorer: React.FC = () => {
                     type="button"
                     aria-label="Đóng trình đọc"
                     onClick={() => setSelectedDoc(null)}
-                    className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-black/5"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card-soft text-muted-foreground hover:text-foreground"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="size-4" />
                   </button>
                 </div>
 
                 {/* Evidence Role Notice */}
                 <div
-                  className={`rounded-xl border px-3 py-2 text-xs ${
+                  className={`rounded-xl border px-3 py-2.5 text-xs ${
                     EVIDENCE_ROLE_META[selectedDoc.document.evidence_role].badgeClass
                   }`}
                 >
@@ -710,19 +812,19 @@ const KnowledgeBaseExplorer: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Full Original Text (NEVER overwritten by normalized_text) */}
-                <div className="max-h-72 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--paper)] p-4">
-                  <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                {/* Full Original Text */}
+                <div className="max-h-72 overflow-y-auto rounded-xl border border-border bg-background/80 p-4">
+                  <div className="mb-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase tabular-nums">
                     Nguyên văn ({selectedDoc.document.paragraph_count} đoạn · {selectedDoc.chunks.length} phân đoạn chỉ mục)
                   </div>
-                  <div className="whitespace-pre-line font-serif text-sm leading-7 text-[var(--ink)]">
+                  <div className="whitespace-pre-line font-cjk text-sm leading-7 text-foreground">
                     {selectedDoc.document.original_text}
                   </div>
                 </div>
 
                 {selectedDoc.document.translation_vi && (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3.5 text-xs leading-relaxed text-[var(--ink)]">
-                    <div className="mb-1 font-semibold text-[var(--accent)]">
+                  <div className="rounded-xl border border-border bg-background/80 p-3.5 text-xs leading-relaxed text-foreground">
+                    <div className="mb-1 font-semibold text-primary">
                       Bản dịch đã hiệu đính ({selectedDoc.document.translation_status})
                     </div>
                     <div className="whitespace-pre-line">{selectedDoc.document.translation_vi}</div>
@@ -730,18 +832,18 @@ const KnowledgeBaseExplorer: React.FC = () => {
                 )}
 
                 {/* On-Demand Qwen AI Translate / Explain */}
-                <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3.5">
+                <div className="space-y-2.5 rounded-xl border border-border-gold/60 bg-card-soft/50 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-                      <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      Học giả Qwen AI (Dịch &amp; Giải nghĩa theo yêu cầu)
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                      Học giả Qwen AI (Dịch &amp; Giải nghĩa)
                     </span>
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
                         disabled={aiLoading}
                         onClick={() => void triggerQwenExplain('translate')}
-                        className="rounded-lg border border-[#345B50]/40 bg-[#345B50]/10 px-2.5 py-1 text-[11px] font-medium text-[#345B50] hover:bg-[#345B50]/20 disabled:opacity-50 dark:text-emerald-300"
+                        className="min-h-[34px] rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 disabled:opacity-50"
                       >
                         Phiên âm &amp; Dịch nghĩa
                       </button>
@@ -749,7 +851,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
                         type="button"
                         disabled={aiLoading}
                         onClick={() => void triggerQwenExplain('explain')}
-                        className="rounded-lg bg-[#345B50] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#2a4a41] disabled:opacity-50"
+                        className="min-h-[34px] rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground hover:opacity-92 disabled:opacity-50"
                       >
                         Giải thích triết lý
                       </button>
@@ -757,24 +859,24 @@ const KnowledgeBaseExplorer: React.FC = () => {
                   </div>
 
                   {aiLoading && (
-                    <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang gọi Qwen cục bộ...
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Đang gọi Qwen AI...
                     </div>
                   )}
                   {aiError && (
-                    <div className="flex items-start gap-1.5 text-xs text-red-700">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {aiError}
+                    <div className="flex items-start gap-1.5 text-xs text-destructive">
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> {aiError}
                     </div>
                   )}
                   {aiResult && (
-                    <div className="space-y-2 border-t border-[var(--border)] pt-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-amber-800 dark:text-amber-300">
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-medium">
+                    <div className="space-y-2 border-t border-border pt-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-amber-800 dark:text-amber-200">
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold">
                           AI-generated ({aiResult.model}) · Chưa kiểm duyệt học thuật thủ công
                         </span>
                         <span>{aiResult.cached ? 'Từ bộ nhớ đệm' : 'Mới tạo'}</span>
                       </div>
-                      <div className="max-h-56 overflow-y-auto whitespace-pre-line text-xs leading-relaxed text-[var(--ink)]">
+                      <div className="max-h-56 overflow-y-auto whitespace-pre-line text-xs leading-relaxed text-foreground">
                         {aiResult.content}
                       </div>
                     </div>
@@ -782,9 +884,9 @@ const KnowledgeBaseExplorer: React.FC = () => {
                 </div>
 
                 {/* Source Provenance Inspector */}
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-3.5 text-[11px] space-y-1.5">
-                  <div className="font-semibold text-[var(--ink)]">Truy vết nguồn gốc (Provenance)</div>
-                  <div className="font-mono text-[var(--ink-muted)] break-all">
+                <div className="space-y-1.5 rounded-xl border border-border bg-background/80 p-3.5 text-[11px]">
+                  <div className="font-semibold text-foreground">Truy vết nguồn gốc (Provenance)</div>
+                  <div className="break-all font-mono text-muted-foreground">
                     <div>ID: {selectedDoc.document.document_id}</div>
                     <div>File: {selectedDoc.document.source_path}</div>
                     <div>Pointer: {selectedDoc.document.source_record_pointer}</div>
@@ -798,7 +900,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
                     )}
                   </div>
                   {selectedDoc.document.source_aliases && selectedDoc.document.source_aliases.length > 0 && (
-                    <div className="border-t border-[var(--border)] pt-1.5 text-[var(--ink-muted)]">
+                    <div className="border-t border-border pt-1.5 text-muted-foreground">
                       <strong>Bản trùng đã hợp nhất:</strong>{' '}
                       {selectedDoc.document.source_aliases
                         .map((a) => `${a.collection} (${a.source_path} ${a.source_record_pointer})`)
@@ -810,9 +912,9 @@ const KnowledgeBaseExplorer: React.FC = () => {
                       href={selectedDoc.document.source_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 pt-1 font-medium text-[var(--accent)] hover:underline"
+                      className="inline-flex items-center gap-1 pt-1 font-semibold text-primary hover:underline"
                     >
-                      Mở tệp nguồn tại GitHub snapshot <ExternalLink className="h-3 w-3" />
+                      Mở tệp nguồn tại GitHub snapshot <ExternalLink className="size-3" aria-hidden="true" />
                     </a>
                   )}
                 </div>

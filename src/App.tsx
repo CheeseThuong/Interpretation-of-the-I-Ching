@@ -98,6 +98,18 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleLibraryClick = () => {
+    setActiveTab('library');
+    window.history.pushState({}, '', '?tab=library');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleChiemNghiemClick = () => {
+    setActiveTab('chiemnghiem');
+    window.history.pushState({}, '', '?tab=chiemnghiem');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <TooltipProvider>
       <Header
@@ -109,13 +121,15 @@ const App: React.FC = () => {
         onCycleFontScale={cycleFontScale}
       />
 
-      <main className="min-h-[82vh]">
+      <main id="main-content" className="min-h-[82dvh]">
         {activeTab === 'home' && (
           <div className="fade-in">
             <HeroSection
               onTuViClick={handleTuViClick}
               onCastingClick={handleCastingClick}
               onManualClick={handleManualClick}
+              onLibraryClick={handleLibraryClick}
+              onChiemNghiemClick={handleChiemNghiemClick}
             />
             <GallerySection />
           </div>

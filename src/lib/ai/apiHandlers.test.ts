@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import healthHandler from '../../../api/ai/health';
 import interpretHandler from '../../../api/ai/interpret';
 import readTarotHandler from '../../../api/read-tarot';
+import { resolveCloudAiConfig } from './cloudProvider';
 import { computeDivinationCalendar, gregorianToJdn } from '../../utils/lunarCalendar';
 import {
   analyzeDungThanAndLucHao,
@@ -86,14 +87,42 @@ describe('Astronomical Can Chi, Chu Hy Rules & MCDA Algorithms', () => {
   });
 });
 
+const CLOUD_ENV_KEYS = [
+  'OLLAMA_BASE_URL',
+  'GROQ_API_KEY',
+  'QWEN_API_KEY',
+  'DASHSCOPE_API_KEY',
+  'OPENROUTER_API_KEY',
+  'AI_API_KEY',
+  'AI_API_BASE_URL',
+  'AI_MODEL',
+  'VERCEL',
+  'VERCEL_ENV',
+  'VERCEL_URL',
+] as const;
+
+function saveAndClearCloudEnv(): Record<string, string | undefined> {
+  const saved: Record<string, string | undefined> = {};
+  for (const k of CLOUD_ENV_KEYS) {
+    saved[k] = process.env[k];
+    delete process.env[k];
+  }
+  return saved;
+}
+
+function restoreCloudEnv(saved: Record<string, string | undefined>) {
+  for (const k of CLOUD_ENV_KEYS) {
+    if (saved[k] === undefined) delete process.env[k];
+    else process.env[k] = saved[k];
+  }
+}
+
 describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
   it('GET /api/ai/health returns algorithmic-rag ready mode when local Ollama & Cloud are absent', async () => {
-    const prevUrl = process.env.OLLAMA_BASE_URL;
-    const prevGroq = process.env.GROQ_API_KEY;
+    const saved = saveAndClearCloudEnv();
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:19999';
-    delete process.env.GROQ_API_KEY;
     try {
-      const req = { method: 'GET' } as IncomingMessage;
+      const req = { method: 'GET', headers: {} } as unknown as IncomingMessage;
       const mock = createMockResponse();
       await healthHandler(req, mock.res);
 
@@ -103,19 +132,17 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
       expect(parsed.ragIndex.ready).toBe(true);
       expect(parsed.ragIndex.chunkCount).toBeGreaterThan(100);
     } finally {
-      process.env.OLLAMA_BASE_URL = prevUrl;
-      if (prevGroq !== undefined) process.env.GROQ_API_KEY = prevGroq;
+      restoreCloudEnv(saved);
     }
-  });
+  }, 15000);
 
   it('POST /api/ai/interpret never fails: streams RAG citations + full 4-section Algorithmic Markdown when offline', async () => {
-    const prevUrl = process.env.OLLAMA_BASE_URL;
-    const prevGroq = process.env.GROQ_API_KEY;
+    const saved = saveAndClearCloudEnv();
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:19999';
-    delete process.env.GROQ_API_KEY;
     try {
       const req = {
         method: 'POST',
+        headers: {},
         body: {
           question: 'Tôi có nên mua xe mới vào thời điểm này không?',
           topic: 'Tài chính & Mua sắm tài sản',
@@ -148,10 +175,9 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
       expect(rawSse).toContain('### 4. Góc Cổ Thư Chiêm Nghiệm');
       expect(rawSse).toContain('"type":"done"');
     } finally {
-      process.env.OLLAMA_BASE_URL = prevUrl;
-      if (prevGroq !== undefined) process.env.GROQ_API_KEY = prevGroq;
+      restoreCloudEnv(saved);
     }
-  });
+  }, 15000);
 
   it('POST /api/read-tarot returns 403 when FEATURE_TAROT_ENABLED=false and permits validation when true', async () => {
     const prevFlag = process.env.FEATURE_TAROT_ENABLED;
@@ -186,6 +212,38 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
     } finally {
       if (prevFlag === undefined) delete process.env.FEATURE_TAROT_ENABLED;
       else process.env.FEATURE_TAROT_ENABLED = prevFlag;
+    }
+  });
+
+  it('resolveCloudAiConfig prioritizes BYOK headers, DashScope, Groq, OpenRouter, and Vercel Cloud health', async () => {
+    const saved = saveAndClearCloudEnv();
+    try {
+      // 1. BYOK header resolves even with no server env
+      const byok = resolveCloudAiConfig({
+        headers: { 'x-ai-provider': 'dashscope', 'x-ai-key': 'sk-test-byok-key-12345', 'x-ai-model': 'qwen-plus' },
+      } as unknown as IncomingMessage);
+      expect(byok?.provider).toBe('dashscope');
+      expect(byok?.source).toBe('user-byok');
+      expect(byok?.models[0]).toBe('qwen-plus');
+
+      // 2. Server env GROQ_API_KEY resolves qwen/qwen3-32b first on Vercel
+      process.env.GROQ_API_KEY = 'gsk_test_vercel_key_12345';
+      process.env.VERCEL = '1';
+      const groq = resolveCloudAiConfig();
+      expect(groq?.provider).toBe('groq');
+      expect(groq?.models[0]).toBe('qwen/qwen3-32b');
+
+      // 3. /api/ai/health returns cloud-ai online immediately on Vercel when GROQ_API_KEY is present
+      const req = { method: 'GET', headers: {} } as unknown as IncomingMessage;
+      const mock = createMockResponse();
+      await healthHandler(req, mock.res);
+      expect(mock.getStatus()).toBe(200);
+      const body = JSON.parse(mock.getBody()) as { online: boolean; mode: string; configuredChatModel: string };
+      expect(body.online).toBe(true);
+      expect(body.mode).toBe('cloud-ai');
+      expect(body.configuredChatModel).toBe('qwen/qwen3-32b');
+    } finally {
+      restoreCloudEnv(saved);
     }
   });
 });

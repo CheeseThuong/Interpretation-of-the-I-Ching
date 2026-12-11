@@ -1,14 +1,26 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getRagDocumentById } from '../../src/lib/rag/retriever.ts';
+import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
+import {
+  isRunningOnVercel,
+  resolveCloudAiConfig,
+  streamCloudQwen,
+} from '../../src/lib/ai/cloudProvider.ts';
 
 interface CachedExplanation {
   documentId: string;
   mode: 'translate' | 'explain';
   model: string;
+  engine: 'cloud-ai' | 'local-ollama';
   generatedAt: string;
   aiGenerated: true;
   reviewStatus: 'unreviewed_ai_output';
   content: string;
+  ttftMs: number;
+  latencyMs: number;
+  sourcePath: string;
+  sourceCommit: string;
+  evidenceRole: string;
 }
 
 const EXPLAIN_CACHE = new Map<string, CachedExplanation>();
@@ -22,6 +34,101 @@ async function readJsonBody(req: IncomingMessage & { body?: unknown }): Promise<
   }
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+}
+
+async function runLocalOllamaExplain(params: {
+  baseUrl: string;
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  signal: AbortSignal;
+}): Promise<{ ok: boolean; model: string; content: string; ttftMs: number; error?: string }> {
+  const startedAt = Date.now();
+  let ollamaResp: Response;
+  try {
+    ollamaResp = await fetch(`${params.baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: params.signal,
+      body: JSON.stringify({
+        model: params.model,
+        stream: true,
+        think: true,
+        keep_alive: process.env.OLLAMA_KEEP_ALIVE || '10m',
+        messages: [
+          { role: 'system', content: params.systemPrompt },
+          { role: 'user', content: params.userPrompt },
+        ],
+        options: {
+          temperature: 0.35,
+          num_ctx: 6144,
+          num_predict: 6144,
+        },
+      }),
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      model: params.model,
+      content: '',
+      ttftMs: 0,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  if (!ollamaResp.ok || !ollamaResp.body) {
+    const errBody = await ollamaResp.text().catch(() => '');
+    return {
+      ok: false,
+      model: params.model,
+      content: '',
+      ttftMs: 0,
+      error: `Ollama HTTP ${ollamaResp.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`,
+    };
+  }
+
+  let ttftMs = 0;
+  let rawContent = '';
+  const parser = new ThinkTagStreamParser();
+  const reader = ollamaResp.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let lineBuf = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (!ttftMs) ttftMs = Date.now() - startedAt;
+    lineBuf += decoder.decode(value, { stream: true });
+    const lines = lineBuf.split('\n');
+    lineBuf = lines.pop() ?? '';
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+      try {
+        const parsed = JSON.parse(trimmed) as {
+          message?: { content?: string; thinking?: string };
+          error?: string;
+        };
+        if (parsed.error) {
+          return { ok: false, model: params.model, content: '', ttftMs, error: parsed.error };
+        }
+        if (parsed.message?.content) {
+          const { contentDelta } = parser.push(parsed.message.content);
+          if (contentDelta) rawContent += contentDelta;
+        }
+      } catch {
+        // ignore partial JSON line
+      }
+    }
+  }
+  const tail = parser.flush();
+  if (tail.contentDelta) rawContent += tail.contentDelta;
+
+  const content = rawContent.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  if (!content) {
+    return { ok: false, model: params.model, content: '', ttftMs, error: 'Qwen trả về nội dung rỗng' };
+  }
+  return { ok: true, model: params.model, content, ttftMs };
 }
 
 export default async function handler(
@@ -41,10 +148,8 @@ export default async function handler(
     const documentId = typeof body.documentId === 'string' ? body.documentId.trim() : '';
     const mode = body.mode === 'translate' ? 'translate' : 'explain';
     const question = typeof body.question === 'string' ? body.question.trim() : '';
-    const model =
-      (typeof body.model === 'string' && body.model.trim()) ||
-      process.env.OLLAMA_CHAT_MODEL ||
-      'qwen3:4b';
+    const requestedModel = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : undefined;
+    const localModel = requestedModel || process.env.OLLAMA_CHAT_MODEL || 'qwen3:4b';
     const baseUrl = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 
     if (!documentId) {
@@ -60,7 +165,9 @@ export default async function handler(
       return;
     }
 
-    const cacheKey = `${documentId}:${mode}:${model}:${question.toLowerCase()}`;
+    const onVercel = isRunningOnVercel();
+    const cloudConfig = resolveCloudAiConfig(req);
+    const cacheKey = `${documentId}:${mode}:${cloudConfig?.provider || 'local'}:${requestedModel || 'default'}:${question.toLowerCase()}`;
     const hit = EXPLAIN_CACHE.get(cacheKey);
     if (hit) {
       res.statusCode = 200;
@@ -71,62 +178,112 @@ export default async function handler(
     const { document: doc } = detail;
     const excerpt = doc.original_text.slice(0, 1400);
     const systemPrompt =
-      'Bạn là học giả Hán Nôm và triết học phương Đông tại Chu Dịch Thư Viện. Trả lời bằng tiếng Việt học thuật, rõ ràng, trung thực với nguyên văn Hán tự. Không bịa đặt chi tiết ngoài văn bản. Không khẳng định bản dịch là bản dịch chính thức đã kiểm duyệt.';
+      'Bạn là học giả Hán Nôm và triết học phương Đông tại Chu Dịch Thư Viện. Trả lời trực tiếp, súc tích bằng tiếng Việt học thuật, trung thực với nguyên văn Hán tự. Luôn trích rõ mã nguồn [ID:' +
+      doc.document_id +
+      ']. Không bịa đặt chi tiết ngoài văn bản. Không khẳng định bản dịch là bản dịch chính thức đã kiểm duyệt. Nếu nguồn không phải quy tắc chuyên ngành Tử Vi/Bát Tự/Kỳ Môn, không được suy diễn thành quy tắc an sao.';
 
     const userPrompt =
       mode === 'translate'
-        ? `Hãy phiên âm Hán Việt ngắn gọn và dịch nghĩa tiếng Việt đoạn cổ văn sau (giữ nguyên tinh thần nguyên tác):\n\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nVai trò nguồn: ${doc.evidence_role}\nNguyên văn:\n${excerpt}`
-        : `Hãy giải thích ý nghĩa triết lý, bối cảnh văn hóa và giá trị tham khảo của đoạn cổ văn sau${question ? ` (tập trung trả lời: ${question})` : ''}:\n\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nVai trò nguồn: ${doc.evidence_role}\nNguyên văn:\n${excerpt}`;
+        ? `Hãy phiên âm Hán Việt ngắn gọn và dịch nghĩa tiếng Việt đoạn cổ văn sau (giữ nguyên tinh thần nguyên tác, trả lời gọn dưới 260 từ):\n\nMã nguồn: [ID:${doc.document_id}]\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nVai trò nguồn: ${doc.evidence_role}\nNguyên văn:\n${excerpt}`
+        : `Hãy giải thích ngắn gọn ý nghĩa triết lý, bối cảnh văn hóa và giá trị tham khảo của đoạn cổ văn sau (dưới 320 từ)${question ? ` — tập trung trả lời: ${question}` : ''}:\n\nMã nguồn: [ID:${doc.document_id}]\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nVai trò nguồn: ${doc.evidence_role}\nNguyên văn:\n${excerpt}`;
 
+    const startedAt = Date.now();
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 90000);
-    let ollamaResp: Response;
+    const timer = setTimeout(() => controller.abort(), onVercel ? 55_000 : 150_000);
+    req.on('close', () => {
+      if (!res.writableEnded) controller.abort();
+    });
+
+    const preferCloudFirst = Boolean(cloudConfig && (onVercel || cloudConfig.source === 'user-byok'));
+    let finalRes: { ok: boolean; model: string; engine: 'cloud-ai' | 'local-ollama'; content: string; ttftMs: number; error?: string } = {
+      ok: false,
+      model: localModel,
+      engine: 'local-ollama',
+      content: '',
+      ttftMs: 0,
+    };
+
     try {
-      ollamaResp = await fetch(`${baseUrl}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model,
-          stream: false,
-          think: false,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          options: { temperature: 0.35, num_ctx: 4096 },
-        }),
-      });
+      if (preferCloudFirst && cloudConfig) {
+        const c = await streamCloudQwen({
+          config: cloudConfig,
+          preferredModel: requestedModel,
+          systemPrompt,
+          userPrompt,
+          enableThinking: false,
+          temperature: 0.35,
+          maxTokens: 1600,
+          signal: controller.signal,
+        });
+        if (c.ok) {
+          finalRes = { ok: true, model: `${c.model} (${cloudConfig.label})`, engine: 'cloud-ai', content: c.content, ttftMs: c.ttftMs };
+        } else {
+          finalRes = { ok: false, model: c.model, engine: 'cloud-ai', content: '', ttftMs: 0, error: c.error };
+        }
+      }
+
+      if (!finalRes.ok && !(onVercel && /localhost|127\.0\.0\.1/.test(baseUrl))) {
+        const l = await runLocalOllamaExplain({
+          baseUrl,
+          model: localModel,
+          systemPrompt,
+          userPrompt,
+          signal: controller.signal,
+        });
+        if (l.ok) {
+          finalRes = { ok: true, model: l.model, engine: 'local-ollama', content: l.content, ttftMs: l.ttftMs };
+        } else if (!finalRes.error) {
+          finalRes = { ok: false, model: l.model, engine: 'local-ollama', content: '', ttftMs: 0, error: l.error };
+        }
+      }
+
+      if (!finalRes.ok && !preferCloudFirst && cloudConfig) {
+        const c = await streamCloudQwen({
+          config: cloudConfig,
+          preferredModel: requestedModel,
+          systemPrompt,
+          userPrompt,
+          enableThinking: false,
+          temperature: 0.35,
+          maxTokens: 1600,
+          signal: controller.signal,
+        });
+        if (c.ok) {
+          finalRes = { ok: true, model: `${c.model} (${cloudConfig.label})`, engine: 'cloud-ai', content: c.content, ttftMs: c.ttftMs };
+        } else {
+          finalRes.error = c.error;
+        }
+      }
     } finally {
       clearTimeout(timer);
     }
 
-    if (!ollamaResp.ok) {
+    if (!finalRes.ok || !finalRes.content) {
       res.statusCode = 502;
       res.end(
         JSON.stringify({
-          error: `Không thể gọi Qwen cục bộ tại ${baseUrl} (HTTP ${ollamaResp.status}).`,
+          error: onVercel
+            ? `Chưa kết nối được Cloud Qwen AI trên Vercel (${finalRes.error || 'thiếu GROQ_API_KEY / QWEN_API_KEY'}). Hãy mở "Cấu hình AI" trên thanh điều hướng để nhập khóa hoặc thêm biến môi trường trên Vercel.`
+            : `Không thể gọi Qwen AI (${finalRes.error || 'offline'}).`,
         }),
       );
-      return;
-    }
-
-    const payload = (await ollamaResp.json()) as { message?: { content?: string } };
-    const content = (payload.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-    if (!content) {
-      res.statusCode = 502;
-      res.end(JSON.stringify({ error: 'Qwen trả về nội dung rỗng.' }));
       return;
     }
 
     const entry: CachedExplanation = {
       documentId,
       mode,
-      model,
+      model: finalRes.model,
+      engine: finalRes.engine,
       generatedAt: new Date().toISOString(),
       aiGenerated: true,
       reviewStatus: 'unreviewed_ai_output',
-      content,
+      content: finalRes.content,
+      ttftMs: finalRes.ttftMs,
+      latencyMs: Date.now() - startedAt,
+      sourcePath: doc.source_path,
+      sourceCommit: doc.source_commit,
+      evidenceRole: doc.evidence_role,
     };
     EXPLAIN_CACHE.set(cacheKey, entry);
     if (EXPLAIN_CACHE.size > CACHE_MAX) {
@@ -140,7 +297,7 @@ export default async function handler(
     res.statusCode = 502;
     res.end(
       JSON.stringify({
-        error: `Lỗi kết nối Qwen AI cục bộ: ${err instanceof Error ? err.message : String(err)}`,
+        error: `Lỗi xử lý Qwen AI: ${err instanceof Error ? err.message : String(err)}`,
       }),
     );
   }

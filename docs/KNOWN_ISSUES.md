@@ -28,3 +28,14 @@
 2. **Dense Vector Embeddings (`pendingEmbeddingChunks = 3,048`)**: Ollama cục bộ chưa cài `qwen3-embedding:0.6b` (`hasVectors: false`). Hệ thống chạy 100% Lexical BM25 + Exact Match + RRF (Recall@10 = 93.33%, P50 = 3.61ms) và lưu sẵn `data/rag/pending_embeddings.json` để resume khi người dùng chạy `ollama pull qwen3-embedding:0.6b && node scripts/rag-cli.mjs ingest --all --embed`.
 3. **Knowledge Gap Cổ Thư Chuyên Ngành**: `chinese-poetry` không chứa nguyên bản *Tử Vi Đẩu Số Toàn Thư*, *Uyên Hải Tử Bình*, *Mai Hoa Dịch Số*, *Kỳ Môn Độn Giáp*; toàn bộ nguồn trong `chinese-poetry` được gắn vai trò `DOCTRINAL_SOURCE` / `CULTURAL_CONTEXT` / `ILLUSTRATIVE_REFERENCE` (tuyệt đối không gán `DIRECT_RULE_SOURCE`).
 4. **Local Ollama `/api/rag/explain` HTTP 500 tại thời điểm probe**: Endpoint `/api/rag/explain` xử lý lỗi trung thực (trả `502` thông báo lỗi Ollama cục bộ, không tạo bản dịch giả); cần kiểm tra RAM/VRAM hoặc khởi động lại Ollama service trên máy host nếu gặp HTTP 500 khi gọi `qwen3:4b`.
+
+
+---
+
+## V4.1 Updated Status & Remaining Honest Pending Items (2026-12-10)
+1. **[RESOLVED]** Ollama HTTP 500 trên `/api/rag/explain`: Đã xác định chính xác từ `server-1.log` (`stream:false` gây hủy kết nối chờ header sau >30s + `think:false` rò suy luận + lỗi `out.content` thay vì `contentDelta`). Đã khắc phục và xác minh **6/6 HTTP 200 live** trên `qwen3:4b`.
+2. **[RESOLVED]** `qwen3-embedding:0.6b` & Dense Retrieval: Đã kéo thành công (`ac6da0dfba84`, `1024d`), embed 100% Tier 1 + Tier 2 + Chu Dịch (`3,041` chunks đang hoạt động song song với BM25 qua RRF).
+3. **[OPEN — PENDING BY ARCHITECTURE]** Batch C (`全唐诗` 633 JSON + `御定全唐詩` 900 JSON): Theo `docs/ADR_011_LARGE_SCALE_RAG_STORAGE.md`, `36,443` chunks in-memory đã dùng `1.23 GB` RSS (`4.28s` startup); mở rộng thêm >300,000 bài Đường–Tống thi vào V8 RAM trên máy 16 GB sẽ gây nguy cơ OOM. Cần chuyển tầng lưu trữ sang Stage 2 **SQLite FTS5 (`node:sqlite`)** trước khi checkout Batch C.
+4. **[OPEN — PENDING QUEUE]** `33,402` chunks Tier 3 (`宋词`, `元曲`, `五代诗词`, `曹操诗集`, `水墨唐诗`, `纳兰性德`) đã đạt 100% Lexical BM25 và đang nằm sẵn trong `data/rag/pending_embeddings.json` (chạy `node scripts/rag-cli.mjs ingest --all --embed --batch-size 32` mất ~12–15 phút trên RTX 4060 để embed tiếp).
+5. **[OPEN — PENDING LICENSE APPROVAL]** 15 nguồn cổ thư chuyên ngành huyền học (`docs/SPECIALIZED_KNOWLEDGE_GAP.md`) giữ trạng thái `PENDING_LICENSE_VERIFICATION` / `EXCLUDED_COPYRIGHT`, chờ người dùng phê duyệt trước khi tải từ Wikisource API.
+6. **[OBSERVED IN CASE 6]** Trên `qwen3:4b`, prompt Lục Hào (`api/ai/interpret.ts`) chứa chỉ dẫn nhắc tới `<think>` khiến một số lần sinh còn lặp lại lời nhắc tiếng Anh ở đầu đoạn — cần tinh chỉnh câu chữ trong `src/lib/ai/ichingPrompt.ts` ở bước tiếp theo.

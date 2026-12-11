@@ -4,7 +4,12 @@ import {
   buildInterpretUserPrompt,
   ICHING_OLLAMA_SYSTEM_PROMPT,
 } from '../../src/lib/ai/ichingPrompt.js';
-import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.js';
+import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
+import {
+  isRunningOnVercel,
+  resolveCloudAiConfig,
+  streamCloudQwen,
+} from '../../src/lib/ai/cloudProvider.ts';
 import {
   buildAlgorithmicMarkdownReading,
   computeFullAlgorithmicAnalysis,
@@ -126,7 +131,7 @@ async function tryStreamLocalOllama(params: {
         body: JSON.stringify({
           model: localModelName,
           stream: true,
-          think: params.enableThinking,
+          think: true,
           keep_alive: params.keepAlive,
           messages: [
             { role: 'system', content: ICHING_OLLAMA_SYSTEM_PROMPT },
@@ -194,14 +199,18 @@ async function tryStreamLocalOllama(params: {
 
           if (parsed.message?.thinking) {
             fullThinking += parsed.message.thinking;
-            writeSseEvent(params.res, { type: 'thinking', delta: parsed.message.thinking });
+            if (params.enableThinking) {
+              writeSseEvent(params.res, { type: 'thinking', delta: parsed.message.thinking });
+            }
           }
 
           if (parsed.message?.content) {
             const { thinkingDelta, contentDelta } = thinkParser.push(parsed.message.content);
             if (thinkingDelta) {
               fullThinking += thinkingDelta;
-              writeSseEvent(params.res, { type: 'thinking', delta: thinkingDelta });
+              if (params.enableThinking) {
+                writeSseEvent(params.res, { type: 'thinking', delta: thinkingDelta });
+              }
             }
             if (contentDelta) {
               fullContent += contentDelta;
@@ -247,130 +256,6 @@ async function tryStreamLocalOllama(params: {
     content: '',
     errorMessage: lastErrorMessage,
   };
-}
-
-async function tryStreamGroqCloud(params: {
-  groqKey: string;
-  preferredModel: string;
-  enableThinking: boolean;
-  userPrompt: string;
-  numCtx: number;
-  signal: AbortSignal;
-  res: ServerResponse;
-}): Promise<{ ok: boolean; model: string; thinking: string; content: string }> {
-  const defaultCascade = ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.3-70b-versatile'];
-  const isCloudPreferred = defaultCascade.includes(params.preferredModel);
-  const modelsToTry = isCloudPreferred
-    ? [params.preferredModel, ...defaultCascade.filter((m) => m !== params.preferredModel)]
-    : defaultCascade;
-
-  for (const model of modelsToTry) {
-    const reqCtrl = new AbortController();
-    const connectTimer = setTimeout(() => reqCtrl.abort(), 20000);
-    const onParentAbort = () => reqCtrl.abort();
-    params.signal.addEventListener('abort', onParentAbort, { once: true });
-
-    try {
-      const isQwen3 = model.includes('qwen3');
-      const promptWithThinkDirective = isQwen3
-        ? `${params.userPrompt}\n\n${params.enableThinking ? '/think' : '/no_think'}`
-        : params.userPrompt;
-
-      const cloudResp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${params.groqKey}`,
-        },
-        signal: reqCtrl.signal,
-        body: JSON.stringify({
-          model,
-          stream: true,
-          temperature: 0.65,
-          max_tokens: 2200,
-          messages: [
-            { role: 'system', content: ICHING_OLLAMA_SYSTEM_PROMPT },
-            { role: 'user', content: promptWithThinkDirective },
-          ],
-        }),
-      });
-      clearTimeout(connectTimer);
-
-      if (!cloudResp.ok || !cloudResp.body) {
-        continue;
-      }
-
-      writeSseEvent(params.res, {
-        type: 'meta',
-        model,
-        numCtx: params.numCtx,
-        engine: 'cloud-ai',
-      });
-
-      const reader = cloudResp.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      const thinkParser = new ThinkTagStreamParser();
-      let sseBuf = '';
-      let fullThinking = '';
-      let fullContent = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        sseBuf += decoder.decode(value, { stream: true });
-        const lines = sseBuf.split('\n');
-        sseBuf = lines.pop() ?? '';
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith('data: ') || trimmed === 'data: [DONE]') continue;
-          try {
-            const json = JSON.parse(trimmed.slice(6)) as {
-              choices?: Array<{ delta?: { content?: string; reasoning?: string } }>;
-            };
-            const deltaObj = json.choices?.[0]?.delta;
-            if (deltaObj?.reasoning) {
-              fullThinking += deltaObj.reasoning;
-              writeSseEvent(params.res, { type: 'thinking', delta: deltaObj.reasoning });
-            }
-            if (deltaObj?.content) {
-              const { thinkingDelta, contentDelta } = thinkParser.push(deltaObj.content);
-              if (thinkingDelta) {
-                fullThinking += thinkingDelta;
-                writeSseEvent(params.res, { type: 'thinking', delta: thinkingDelta });
-              }
-              if (contentDelta) {
-                fullContent += contentDelta;
-                writeSseEvent(params.res, { type: 'delta', delta: contentDelta });
-              }
-            }
-          } catch {
-            // ignore partial SSE JSON
-          }
-        }
-      }
-
-      const rest = thinkParser.flush();
-      if (rest.thinkingDelta) {
-        fullThinking += rest.thinkingDelta;
-        writeSseEvent(params.res, { type: 'thinking', delta: rest.thinkingDelta });
-      }
-      if (rest.contentDelta) {
-        fullContent += rest.contentDelta;
-        writeSseEvent(params.res, { type: 'delta', delta: rest.contentDelta });
-      }
-
-      if (fullContent.length > 0) {
-        return { ok: true, model, thinking: fullThinking, content: fullContent };
-      }
-    } catch {
-      if (params.signal.aborted) throw new Error('aborted');
-    } finally {
-      clearTimeout(connectTimer);
-      params.signal.removeEventListener('abort', onParentAbort);
-    }
-  }
-  return { ok: false, model: '', thinking: '', content: '' };
 }
 
 export default async function interpretHandler(
@@ -533,10 +418,55 @@ export default async function interpretHandler(
       algoAnalysis,
     );
 
-    const isVercelLocalhost = Boolean(process.env.VERCEL) && /localhost|127\.0\.0\.1/.test(baseUrl);
+    const onVercel = isRunningOnVercel();
+    const isVercelLocalhost = onVercel && /localhost|127\.0\.0\.1/.test(baseUrl);
+    const cloudConfig = resolveCloudAiConfig(req);
+    const preferCloudFirst = Boolean(cloudConfig && (onVercel || cloudConfig.source === 'user-byok'));
 
-    // Tier 1: Local / Tunnel Ollama Server
-    if (!isVercelLocalhost) {
+    const runCloudTier = async (): Promise<boolean> => {
+      if (!cloudConfig) return false;
+      const cloudRes = await streamCloudQwen({
+        config: cloudConfig,
+        preferredModel: selectedModel,
+        systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
+        userPrompt,
+        enableThinking: Boolean(payload.enableThinking),
+        temperature: 0.65,
+        maxTokens: 2400,
+        signal: abortController.signal,
+        onMeta: (model) => {
+          writeSseEvent(res, {
+            type: 'meta',
+            model,
+            numCtx,
+            engine: 'cloud-ai',
+          });
+        },
+        onThinking: (delta) => writeSseEvent(res, { type: 'thinking', delta }),
+        onDelta: (delta) => writeSseEvent(res, { type: 'delta', delta }),
+      });
+
+      if (cloudRes.ok && cloudRes.content.trim()) {
+        saveInterpretCache(cacheKey, {
+          model: cloudRes.model,
+          engine: 'cloud-ai',
+          citations: combinedCitations,
+          thinking: cloudRes.thinking,
+          content: cloudRes.content,
+          createdAt: Date.now(),
+        });
+        writeSseEvent(res, {
+          type: 'done',
+          durationMs: Date.now() - startedAt,
+        });
+        res.end();
+        return true;
+      }
+      return false;
+    };
+
+    const runLocalTier = async (): Promise<boolean> => {
+      if (isVercelLocalhost) return false;
       const localResult = await tryStreamLocalOllama({
         baseUrl,
         model: selectedModel,
@@ -563,39 +493,17 @@ export default async function interpretHandler(
           evalCount: localResult.evalCount,
         });
         res.end();
-        return;
+        return true;
       }
-    }
+      return false;
+    };
 
-    // Tier 2: Multi-Model Cloud AI Stream (GPT-OSS-120B -> Qwen3-32B -> Llama-3.3-70B)
-    const groqKey = process.env.GROQ_API_KEY;
-    if (groqKey) {
-      const cloudRes = await tryStreamGroqCloud({
-        groqKey,
-        preferredModel: selectedModel,
-        enableThinking: Boolean(payload.enableThinking),
-        userPrompt,
-        numCtx,
-        signal: abortController.signal,
-        res,
-      });
-
-      if (cloudRes.ok && cloudRes.content.trim()) {
-        saveInterpretCache(cacheKey, {
-          model: cloudRes.model,
-          engine: 'cloud-ai',
-          citations: combinedCitations,
-          thinking: cloudRes.thinking,
-          content: cloudRes.content,
-          createdAt: Date.now(),
-        });
-        writeSseEvent(res, {
-          type: 'done',
-          durationMs: Date.now() - startedAt,
-        });
-        res.end();
-        return;
-      }
+    if (preferCloudFirst) {
+      if (await runCloudTier()) return;
+      if (await runLocalTier()) return;
+    } else {
+      if (await runLocalTier()) return;
+      if (await runCloudTier()) return;
     }
 
     // Tier 3: Zero-Downtime Algorithmic Chu Dịch + Lục Hào Dụng Thần + RAG Classical Synthesis

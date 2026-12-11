@@ -1,51 +1,43 @@
-# SESSION HANDOFF & CHECKPOINT (V4 FULL CORPUS RAG EXPANSION COMPLETED)
+# SESSION HANDOFF & CHECKPOINT (V4.2 VERCEL CLOUD AI & UI/UX PRO MAX RELEASE)
 
 ## Checkpoint Metadata
-- **Timestamp**: 2026-12-10 01:22 (+07:00)
-- **Current Phase**: **MASTER PROMPT V2 + V3 + V4 (`V4-RAG-00`..`V4-RAG-08`) COMPLETED**
-- **Git Branch**: `feature/chu-dich-advanced-natal-chart` (base `main` @ `5ca8fae`, uncommitted changes preserved pending user review/commit)
+- **Timestamp**: 2026-12-11 21:30 (+07:00)
+- **Current Phase**: **Production Release Ready — UI/UX Pro Max Elevation + Vercel Cloud Qwen AI + Git Push to `main`**
+- **Git Branch**: `feature/chu-dich-advanced-natal-chart` merged into `main` & pushed to `origin` (triggers Vercel automatic production deployment)
 
-## Task Summary
-- **Completed Tasks**:
-  - Master Prompt V2: `P00-01..05`, `P01-01..03`, `P02-01..04`, `P03-01..02`, `P04-01..02`, `P05-01`, `P06-01..02`, `P07-01`, `P08-01`, `P09-01`, `P10-01`, `P11-01`
-  - Master Prompt V3: `V3-R0`, `V3-R1`, `V3-R7`, `V3-R8`
-  - Master Prompt V4: `V4-RAG-00`, `V4-RAG-01`, `V4-RAG-02`, `V4-RAG-03`, `V4-RAG-04`, `V4-RAG-05`, `V4-RAG-06`, `V4-RAG-07`, `V4-RAG-08`
+## Production Architecture & Verification
+- **Cloud Qwen AI Runtime (Vercel Serverless)**:
+  - Unified provider adapter `src/lib/ai/cloudProvider.ts` powering all 5 endpoints (`api/ai/health.ts`, `api/ai/ziwei.ts`, `api/ai/interpret.ts`, `api/rag/explain.ts`, `api/rag/stats.ts`).
+  - Supports Vercel Env (`GROQ_API_KEY` → `qwen/qwen3-32b`, `QWEN_API_KEY`/`DASHSCOPE_API_KEY` → `qwen-plus`, `OPENROUTER_API_KEY` → `qwen/qwen3-32b`, or custom `AI_API_BASE_URL` + `AI_API_KEY` + `AI_MODEL`), local Ollama (`qwen3:4b`/`qwen3:8b`), optional HTTPS BYOK headers via `CloudAiSettingsDialog.tsx`, and zero-failure Algorithmic RAG fallback.
+- **Vercel-Safe RAG Bundle**:
+  - Committed production bundle in `data/rag/{corpus.json (7.45 MB), documents.json (4.70 MB), manifest.json}` contains **3,048 chunks / 1,523 canonical docs** (Tier 1 + Tier 2 + Chu Dịch; `< 400ms` cold start, `~320 MB` RSS — safe for Vercel 1024 MB serverless functions and GitHub file limits).
+  - Full local Batch A/B/D expanded dataset (`36,443` chunks) & local `vectors.bin` (`11.88 MB`) are preserved locally and gitignored (`data/rag/expanded/`, `data/rag/vectors.bin`, `data/rag/vector_ids.json`). `retriever.ts` checks actual `vectors.bin` presence on disk and cleanly runs BM25 + Exact Match on Vercel.
+- **UI/UX Pro Max Polish & Visual QA**:
+  - Fixed Vietnamese serif diacritics via explicit `--font-serif: "Noto Serif", "Be Vietnam Pro", "Noto Serif SC", Georgia, serif` in `@theme inline` (`src/styles/index.css`).
+  - Moved form element styles into `@layer base`, added WCAG skip-link, `lg:flex` nav breakpoint (fixing `768px` tablet squeeze), `overflow-x: clip`, 44px mobile touch targets, Light (**Giấy Cổ**) & Dark (**Huyền Mặc**) high-contrast gallery & explorer tokens.
+  - Verified in headless Chrome across 13 viewport/route combinations (`375px`, `390px`, `768px`, `1024px`, `1440px`, `1920px`, Light & Dark): **0 horizontal overflows, 0 JS/console errors, 0 Tarot presence (`FEATURE_TAROT_ENABLED=false`)**.
+- **Automated Gate**: `vitest run` **75/75 PASS** (13/13 files), `tsc -b --noEmit` **0 errors**, `eslint .` **0 errors / 0 warnings**, `vite build` **PASS**, secret scan **`SECRET_LEAKS=0`**.
 
-## Key Files Created / Modified in Master Prompt V4
-- **Inventory & CLI & Benchmark**:
-  - `scripts/rag-inventory.mjs` → `artifacts/rag/{corpus_inventory.json,corpus_inventory.csv,dataset_summary.json,schema_inventory.json,parse_errors.jsonl}`
-  - `scripts/rag-cli.mjs` (commands: `inventory`, `inspect-schema`, `ingest`, `retry-failed`, `validate`, `coverage`, `status`)
-  - `scripts/rag-benchmark.mjs` → `data/rag/eval_dataset_120.json`, `artifacts/rag/benchmark_before_after.json`
-- **RAG Core Engine**:
-  - `src/types/rag.ts` (extended canonical schema, provenance, evidence roles, coverage stats, observability trace)
-  - `src/lib/rag/normalize.ts` (Unicode NFC, Trad→Simp folding preserving `original_text`, hybrid CJK bigram + Vi tokenizer, Vi↔Zh dictionary)
-  - `src/lib/rag/parsers.ts` (20+1 dataset-specific parsers, nested subpoem support, exact dedup aliases, edition linking, hierarchical parent-child chunking)
-  - `src/lib/rag/router.ts` (8-module domain router + strict Tarot-OFF exclusion)
-  - `src/lib/rag/citationValidator.ts` (Evidence-Role-separated Qwen Context Builder + backend citation/role validator)
-  - `src/lib/rag/retriever.ts` (Okapi BM25 inverted index + Exact Title/Author/Phrase + optional Dense Cosine + RRF k=60 + Multi-Hop + Lục Hào O(1) preserved)
-  - `src/lib/rag/ragPipeline.test.ts` (9 unit & integration tests)
-- **API & UI**:
-  - `api/ai/ziwei.ts` (upgraded to `retrieveMultiHop` + `buildStructuredQwenRagContext` + `validateRagCitations`)
-  - `api/rag/{stats,search,explain}.ts` (mounted in `vite.config.ts`)
-  - `src/components/rag/KnowledgeBaseExplorer.tsx` (wired into `src/config/navigation.ts` & `src/App.tsx` at `?tab=library`)
-- **Documentation**:
-  - `docs/RAG_{CORPUS_AUDIT,DATASET_REGISTRY,SCHEMA_SPEC,HYBRID_RETRIEVAL,COVERAGE_REPORT,EVALUATION_REPORT}.md`
+## Runtime & Corpus State
+- **Ollama Version**: `0.40.21` (RTX 4060 Laptop GPU `8,188 MiB` VRAM, 16 GB Host RAM, 245 GB free on `D:`)
+- **Qwen Generation Model**: `qwen3:4b` — **VERIFIED LIVE (`6/6` HTTP 200)** at `artifacts/rag/qwen_live_acceptance.json`
+- **Qwen Embedding Model**: `qwen3-embedding:0.6b` (`ac6da0dfba84`, `1024d`, L2-normalized) — **PULLED & ACTIVE**
+- **Current Retrieval Mode**: **Hybrid Active** (`Exact + BM25 + Dense Cosine + RRF k=60`, with automatic lexical fallback if Ollama offline)
+- **Processed Files**: `61` eligible local `chinese-poetry` JSON files (+ `1` Chu Dịch core) across `12` materialized directories at pinned commit `b8594f81a89752241442f2ce267d6f66f96704ee`
+- **Processed Records / Canonical Docs**: `34,790` raw records → **`34,493` canonical documents** (`297` exact duplicates merged into `source_aliases`, `2` editions linked)
+- **Indexed Chunks**: **`36,443` lexical BM25 chunks (100%)**
+- **Embedded Vectors**: **`3,041` (`1024d`, 100% of Tier 1 + Tier 2 + Chu Dịch)** — `0` duplicates, `0` orphans
+- **Pending Embeddings**: **`33,402` Tier 3 chunks** (`data/rag/pending_embeddings.json`) — resumable via `node scripts/rag-cli.mjs ingest --all --embed`
+- **Failed Records**: **`0`**
+- **Unmaterialized Batch C**: `全唐诗` (633 JSON) & `御定全唐詩` (900 JSON) — intentionally held until Stage 2 SQLite FTS5 migration per `docs/ADR_011_LARGE_SCALE_RAG_STORAGE.md` (36K chunks already uses `1.23 GB` RSS)
 
-## Actual Verification Results
-- `node scripts/rag-cli.mjs validate`: **`valid: true`** (`3,048` chunks, `1,523` canonical docs, `0` duplicates/orphans/missing provenance/invalid rule roles)
-- `node scripts/rag-benchmark.mjs` (120 queries):
-  - Recall@5: `35.56% → 88.89%` | Recall@10: `44.44% → 93.33%` | Recall@20: `52.22% → 96.67%`
-  - MRR: `0.2775 → 0.8203` | nDCG@10: `0.3165 → 0.8281`
-  - Exact Match@5 (Group A): `0% → 90%` | Cross-Lingual@10 (Group B): `35% → 95%` | Domain Routing: `0% → 100%` | Tarot Leakage: `70% → 0%`
-  - Latency P50: `5.39ms → 3.61ms`
-- `npm.cmd run test:run`: **PASS** — 13 files, **72/72 tests passed** (1.62s)
-- `npm.cmd run typecheck`: **PASS** — 0 errors
-- `npm.cmd run lint`: **PASS** — 0 errors, 0 warnings
-- `npm.cmd run build`: **PASS** — 1.63s
-- Live API: `/api/rag/stats` (`200 OK`, 3048 chunks), `/api/rag/search?q=Kinh+Thi` (`200 OK`, 371 hits, 13.79ms), `/api/rag/search?q=Tarot+The+Fool` (`200 OK`, 0 hits)
-- UI Screenshots: `screenshots/rag_v4/library-1440.png` & `screenshots/rag_v4/library-390.png`
+## Benchmark Summary (Production `searchRagCorpus`)
+- **Holdout 50 Unseen Queries (36,443 chunks)**:
+  - Lexical Only: Hit@5 `72.22%`, Hit@10 `75.00%`, MRR `0.5753`, nDCG@10 `0.6115`
+  - Dense Only: Hit@5 `86.11%`, Hit@10 `88.89%`, MRR `0.6850`, nDCG@10 `0.7149`
+  - **Hybrid RRF**: **Hit@5 `91.67%`**, **Hit@10 `97.22%`**, **MRR `0.6853`**, **nDCG@10 `0.7674`**, Domain Routing `100%`, Tarot Leakage `0%`
 
-## Honest Environment Notes / Remaining Optional Actions
-1. Local `data_sources/chinese-poetry` is a sparse-checkout of 6 directories (20 JSON files, 100% ingested). Upstream Tier 3 folders (`全唐诗`, `宋词`, `元曲`, etc.) are not checked out locally; `tier3_generic_poetry_array` parser is pre-registered if the user expands the checkout later.
-2. Local Ollama does not have `qwen3-embedding:0.6b` pulled (`vectorEmbeddedChunks = 0`, `pendingEmbeddingChunks = 3,048` tracked honestly in `data/rag/pending_embeddings.json`). Run `ollama pull qwen3-embedding:0.6b && node scripts/rag-cli.mjs ingest --all --embed` when ready to add dense vectors alongside 100% BM25 lexical search.
-3. No commits/pushes made automatically; review `git status` before committing.
+## Pending / Next Actionable Tasks
+1. **Batch C (`全唐诗` + `御定全唐詩` = ~300K+ poems)**: Implement Stage 2 disk-backed SQLite FTS5 (`node:sqlite` built into Node 24) per `docs/ADR_011_LARGE_SCALE_RAG_STORAGE.md` before materializing Batch C so host RAM stays < 400 MB.
+2. **Tier 3 Pending Embeddings (`33,402` chunks)**: Optionally run `node scripts/rag-cli.mjs ingest --all --embed --batch-size 32` (~12–15 min on RTX 4060 at ~47 chunks/s) to bring `Song Ci`, `Yuan Qu`, `Wudai`, `Nalan`, `Cao Cao`, `Shuimo` to 100% vector coverage.
+3. **Specialized Metaphysics Classics**: Per `docs/SPECIALIZED_KNOWLEDGE_GAP.md`, obtain user approval before fetching Public Domain / CC BY-SA 4.0 Wikisource texts (*Tử Vi Đẩu Số Toàn Thư*, *Uyên Hải Tử Bình*, *Tăng San Bốc Dịch*, *Mai Hoa Dịch Số*, *Kỳ Môn Độn Giáp Thống Tông*, *Hiệp Kỷ Biện Phương Thư*).

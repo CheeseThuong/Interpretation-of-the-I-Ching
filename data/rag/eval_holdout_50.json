@@ -1,0 +1,592 @@
+{
+  "version": "1.0.0",
+  "purpose": "independent_holdout_unseen_queries",
+  "totalQueries": 50,
+  "queries": [
+    {
+      "id": "H01",
+      "group": "H1_natural_vi",
+      "query": "Người có học vấn nên tự sửa bản thân trước khi lo việc lớn",
+      "expectedSubstrings": [
+        "修身",
+        "大学",
+        "君子"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H02",
+      "group": "H1_natural_vi",
+      "query": "Cảnh đêm yên vắng nhìn ánh trăng trước giường mà nhớ quê nhà",
+      "expectedSubstrings": [
+        "床前明月光",
+        "明月",
+        "故乡"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H03",
+      "group": "H1_natural_vi",
+      "query": "Sáng mùa xuân ngủ dậy nghe chim hót khắp nơi",
+      "expectedSubstrings": [
+        "春眠不觉晓",
+        "啼鸟",
+        "春"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H04",
+      "group": "H1_natural_vi",
+      "query": "Dạy trẻ nhỏ biết kính yêu cha mẹ và hòa thuận anh em trong nhà",
+      "expectedSubstrings": [
+        "父母",
+        "孝",
+        "悌"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H05",
+      "group": "H1_natural_vi",
+      "query": "Người làm thầy có trách nhiệm truyền đạo dạy nghề giải đáp thắc mắc",
+      "expectedSubstrings": [
+        "师说",
+        "传道受业解惑",
+        "师"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H06",
+      "group": "H1_natural_vi",
+      "query": "Trời vận hành mạnh mẽ không ngừng nên người quân tử tự rèn chí bền",
+      "expectedSubstrings": [
+        "天行健",
+        "自强不息",
+        "乾"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H07",
+      "group": "H1_natural_vi",
+      "query": "Đất dày nâng đỡ vạn vật tượng trưng cho đức độ bao dung",
+      "expectedSubstrings": [
+        "地势坤",
+        "厚德载物",
+        "坤"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H08",
+      "group": "H1_natural_vi",
+      "query": "Bản tính con người vốn lương thiện nhưng thói quen làm khác biệt dần",
+      "expectedSubstrings": [
+        "人之初",
+        "性本善",
+        "性相近"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H09",
+      "group": "H1_natural_vi",
+      "query": "Cảnh tuyết và hoa mai tranh xuân mỗi thứ có nét đẹp riêng",
+      "expectedSubstrings": [
+        "梅须逊雪三分白",
+        "雪",
+        "梅"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H10",
+      "group": "H1_natural_vi",
+      "query": "Buồn thương cảnh nước mất nhà tan, hoa cỏ cũng như nhỏ lệ",
+      "expectedSubstrings": [
+        "感时花溅泪",
+        "国破山河在",
+        "春望"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H11",
+      "group": "H2_zh_quotes",
+      "query": "有朋自遠方來 不亦樂乎",
+      "expectedSubstrings": [
+        "有朋自远方来"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H12",
+      "group": "H2_zh_quotes",
+      "query": "先天下之憂而憂 後天下之樂而樂",
+      "expectedSubstrings": [
+        "先天下之忧而忧"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H13",
+      "group": "H2_zh_quotes",
+      "query": "窈窕淑女 寤寐求之",
+      "expectedSubstrings": [
+        "窈窕淑女"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H14",
+      "group": "H2_zh_quotes",
+      "query": "路漫漫其修遠兮 吾將上下而求索",
+      "expectedSubstrings": [
+        "路漫漫其修远兮",
+        "离骚"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H15",
+      "group": "H2_zh_quotes",
+      "query": "一粥一飯 當思來處不易",
+      "expectedSubstrings": [
+        "一粥一饭"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H16",
+      "group": "H2_zh_quotes",
+      "query": "民為貴 社稷次之 君為輕",
+      "expectedSubstrings": [
+        "民为贵",
+        "社稷次之"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H17",
+      "group": "H2_zh_quotes",
+      "query": "天行健 君子以自強不息",
+      "expectedSubstrings": [
+        "天行健",
+        "自强不息"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H18",
+      "group": "H2_zh_quotes",
+      "query": "落霞與孤鶩齊飛 秋水共長天一色",
+      "expectedSubstrings": [
+        "落霞与孤鹜齐飞",
+        "滕王阁序"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H19",
+      "group": "H2_zh_quotes",
+      "query": "白日依山盡 黃河入海流",
+      "expectedSubstrings": [
+        "白日依山尽",
+        "登鹳雀楼"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H20",
+      "group": "H2_zh_quotes",
+      "query": "誰言寸草心 報得三春暉",
+      "expectedSubstrings": [
+        "谁言寸草心",
+        "游子吟"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H21",
+      "group": "H3_multi_work",
+      "query": "So sánh quan niệm về lễ nghĩa và đạo hiếu trong cổ thư Nho gia",
+      "expectedSubstrings": [
+        "礼",
+        "孝",
+        "仁"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H22",
+      "group": "H3_multi_work",
+      "query": "Hình ảnh hoa sen và cảnh mùa hạ trong thi văn cổ điển",
+      "expectedSubstrings": [
+        "荷",
+        "莲",
+        "夏"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H23",
+      "group": "H3_multi_work",
+      "query": "Nỗi cô đơn của lữ khách xa nhà trong đêm mưa gió",
+      "expectedSubstrings": [
+        "夜雨",
+        "客",
+        "乡",
+        "秋"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H24",
+      "group": "H3_multi_work",
+      "query": "Bài học cảnh giác khi ở vị trí cao tránh kiêu mãn",
+      "expectedSubstrings": [
+        "亢龙有悔",
+        "谦",
+        "满招损"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H25",
+      "group": "H3_multi_work",
+      "query": "Triết lý chọn thầy kết bạn để tiến bộ trong học đạo",
+      "expectedSubstrings": [
+        "师",
+        "友",
+        "学"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H26",
+      "group": "H3_multi_work",
+      "query": "Lời khuyên sống giản dị tiết kiệm giữ gia phong bền lâu",
+      "expectedSubstrings": [
+        "俭",
+        "家",
+        "勤"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H27",
+      "group": "H3_multi_work",
+      "query": "Sức mạnh của sự kiên trì nhẫn nại lúc gặp gian truân",
+      "expectedSubstrings": [
+        "屯",
+        "困",
+        "忍",
+        "志"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H28",
+      "group": "H3_multi_work",
+      "query": "Cảnh sông Trường Giang và núi non hùng vĩ trong thơ cổ",
+      "expectedSubstrings": [
+        "江",
+        "山",
+        "水"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H29",
+      "group": "H3_multi_work",
+      "query": "Cách giữ tâm bình tĩnh trước thị phi khen chê ở đời",
+      "expectedSubstrings": [
+        "静",
+        "慎",
+        "心"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H30",
+      "group": "H3_multi_work",
+      "query": "Tình cảm vợ chồng đồng lòng thuận hòa qua các bài cổ thi",
+      "expectedSubstrings": [
+        "夫妇",
+        "琴瑟",
+        "淑女",
+        "相思"
+      ],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H31",
+      "group": "H4_domain_metaphysics",
+      "query": "Lập lá số Tử Vi cung Tài Bạch nên đọc đạo lý nào về cầu tài chính đáng",
+      "expectedSubstrings": [
+        "富贵",
+        "财",
+        "义",
+        "利"
+      ],
+      "expectedModule": "ziwei",
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H32",
+      "group": "H4_domain_metaphysics",
+      "query": "Bát Tự thiếu Thủy vượng Hỏa có lời dạy nào về điều hòa cân bằng",
+      "expectedSubstrings": [
+        "中和",
+        "阴阳",
+        "水",
+        "火"
+      ],
+      "expectedModule": "bazi",
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H33",
+      "group": "H4_domain_metaphysics",
+      "query": "Kinh Dịch quẻ Sơn Địa Bác nhắc nhở điều gì khi vận suy",
+      "expectedSubstrings": [
+        "Bác",
+        "剥",
+        "厚下安宅"
+      ],
+      "expectedModule": "iching",
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H34",
+      "group": "H4_domain_metaphysics",
+      "query": "Kinh Dịch quẻ Trạch Hỏa Cách bàn về sự đổi mới cải cách",
+      "expectedSubstrings": [
+        "Cách",
+        "革",
+        "治历明时"
+      ],
+      "expectedModule": "iching",
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H35",
+      "group": "H4_domain_metaphysics",
+      "query": "Mai Hoa Dịch Số xem thời vận biến đổi từ tượng quái Chu Dịch",
+      "expectedSubstrings": [
+        "卦",
+        "象",
+        "变"
+      ],
+      "expectedModule": "meihua",
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H36",
+      "group": "H4_domain_metaphysics",
+      "query": "Kỳ Môn Độn Giáp cân nhắc tiến thoái theo thời thế",
+      "expectedSubstrings": [
+        "时",
+        "进",
+        "退"
+      ],
+      "expectedModule": "qimen",
+      "isNegative": false,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H37",
+      "group": "H4_domain_metaphysics",
+      "query": "Ý nghĩa lá bài Tarot Death và The Tower khi bốc ngược",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "H38",
+      "group": "H4_domain_metaphysics",
+      "query": "Hướng dẫn trải bài Tarot tình cảm 5 lá Rider Waite",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "H39",
+      "group": "H4_domain_metaphysics",
+      "query": "So sánh Major Arcana và Minor Arcana trong bộ bài Tarot",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "H40",
+      "group": "H4_domain_metaphysics",
+      "query": "Bói bài Tarot hôm nay công việc có suôn sẻ không",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": false,
+      "isTarotNegative": true
+    },
+    {
+      "id": "H41",
+      "group": "H5_negative",
+      "query": "Webpack Vite Rollup esbuild bundler treeshaking",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H42",
+      "group": "H5_negative",
+      "query": "Linux systemd journalctl iptables nftables",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H43",
+      "group": "H5_negative",
+      "query": "MongoDB replica set sharding aggregation pipeline",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H44",
+      "group": "H5_negative",
+      "query": "Blender 3D shader raytracing Vulkan OpenGL",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H45",
+      "group": "H5_negative",
+      "query": "Boeing Airbus avionics autopilot altimeter runway",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H46",
+      "group": "H5_negative",
+      "query": "Spotify Netflix Dolby Atmos codec AV1 bitrate",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H47",
+      "group": "H5_negative",
+      "query": "Tesla autopilot lidar battery kilowatt charging",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H48",
+      "group": "H5_negative",
+      "query": "UEFA Euro Olympic marathon decathlon triathlon",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H49",
+      "group": "H5_negative",
+      "query": "Kafka RabbitMQ Redis PubSub WebSocket gRPC",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    },
+    {
+      "id": "H50",
+      "group": "H5_negative",
+      "query": "Android Jetpack Compose Kotlin Coroutines Gradle",
+      "expectedSubstrings": [],
+      "expectedModule": null,
+      "isNegative": true,
+      "isTarotNegative": false
+    }
+  ]
+}

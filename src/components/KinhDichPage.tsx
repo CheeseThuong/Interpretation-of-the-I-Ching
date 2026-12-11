@@ -17,6 +17,7 @@ import type {
   RagCitation,
 } from '../types/rag';
 import { computeManualHexagramState } from '../utils/hexagram';
+import { getCloudAiRequestHeaders } from '@/lib/ai/clientCloudSettings';
 import { computeDivinationCalendar } from '../utils/lunarCalendar';
 import { computeFullAlgorithmicAnalysis } from '../utils/ichingDeterministic';
 import { getHexagramFull, HEXAGRAMS_FULL } from '../data/hexagramsFull';
@@ -125,7 +126,10 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
       // 1. Check backend /api/ai/health first (gets RAG index status + server Ollama or Cloud AI)
       let backendData: OllamaHealthResponse | null = null;
       try {
-        const resp = await fetch('/api/ai/health');
+        const resp = await fetch('/api/ai/health', {
+          headers: getCloudAiRequestHeaders(),
+          cache: 'no-store',
+        });
         if (resp.ok) {
           backendData = (await resp.json()) as OllamaHealthResponse;
         }
@@ -133,8 +137,8 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
         // ignore network error
       }
 
-      // If backend already has direct local-ollama access (e.g. npm run dev), use it!
-      if (backendData?.online && backendData.mode === 'local-ollama') {
+      // If backend already has Cloud AI (Vercel) or Local Ollama ready, use it immediately without probing localhost!
+      if (backendData?.online && (backendData.mode === 'cloud-ai' || backendData.mode === 'local-ollama')) {
         return { snapshot: backendData, directUrl: null };
       }
 
@@ -532,7 +536,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
       if (!accumulatedAnswer) {
         const resp = await fetch('/api/ai/interpret', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...getCloudAiRequestHeaders() },
           body: JSON.stringify({ ...payload, skipCache: Boolean(options?.skipCache) }),
           signal: controller.signal,
         });
@@ -740,14 +744,14 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="kd-topic">Lĩnh vực cần soi chiếu (xác định Dụng Thần)</label>
                       <select
                         id="kd-topic"
                         value={topic}
                         onChange={(e) => setTopic(e.target.value)}
-                        className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                        className="h-11 rounded-xl border border-input bg-background pl-3 pr-9 text-sm"
                       >
                         {TOPICS.map((t) => (
                           <option key={t} value={t}>
@@ -765,7 +769,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                         id="kd-stem"
                         value={dayStem}
                         onChange={(e) => setDayStem(e.target.value)}
-                        className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                        className="h-11 rounded-xl border border-input bg-background pl-3 pr-9 text-sm"
                       >
                         {heavenlyStems.map((s) => (
                           <option key={s.name} value={s.name}>

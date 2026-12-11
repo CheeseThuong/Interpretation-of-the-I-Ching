@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
+import { getCloudAiRequestHeaders } from '@/lib/ai/clientCloudSettings';
 import {
   buildFullNatalReport,
   createInitialSectionPlan,
@@ -91,7 +92,7 @@ export const AdvancedReportView: React.FC<AdvancedReportViewProps> = ({
     try {
       const resp = await fetch('/api/ai/ziwei', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getCloudAiRequestHeaders() },
         signal: ctrl.signal,
         body: JSON.stringify({
           input: chart.input,

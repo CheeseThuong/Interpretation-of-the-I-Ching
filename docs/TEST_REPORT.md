@@ -59,3 +59,18 @@
 | ESLint | `npm.cmd run lint` | **PASS** — 0 errors, 0 warnings |
 | Production Build | `npm.cmd run build` | **PASS** — 1.63s (`KnowledgeBaseExplorer`: 7.41 kB gzipped) |
 | Live RAG HTTP APIs | `GET /api/rag/stats`, `GET /api/rag/search?q=Kinh+Thi`, `GET /api/rag/search?q=Tarot+The+Fool` | **PASS** — `200 OK` (3048 chunks, 371 hits in 13.79ms, Tarot OFF = 0 hits) |
+
+
+---
+
+## Master Prompt V4.1 — Qwen Recovery, Dense Embeddings, Hybrid Holdout & Batch A/B/D Expansion (2026-12-10)
+
+| Hạng mục | Lệnh chạy thực tế | Kết quả |
+|---|---|---|
+| Live Qwen 6-Case Acceptance Gate | `verify-qwen-live.mjs` + `/api/rag/explain`, `/api/ai/ziwei`, `/api/ai/interpret` (`qwen3:4b`) | **PASS — 6/6 HTTP 200** (`artifacts/rag/qwen_live_acceptance.json`) |
+| Embedding Model Activation & 100-Chunk Pilot | `ollama pull qwen3-embedding:0.6b` + `node scripts/rag-embed-pilot.mjs` | **PASS** — `1024d`, L2-normalized, `0` NaN/zero-norm, `densePilotHitAt5 = 87.5%` |
+| 3,048 Full Embedding & Integrity | `node scripts/rag-cli.mjs ingest --all --embed --batch-size 32; validate` | **PASS** — 3,048/3,048 chunks trong `64.3s`, `vectorIntegrityOk: true`, `0` dup/orphan |
+| V3 3-Mode Benchmark (3,048 chunks) | `node scripts/rag-eval-v41.mjs` (`artifacts/rag/benchmark_v3_hybrid_3048.json`) | **PASS** — Holdout 50: Lexical `72.22%` / Dense `88.89%` / **Hybrid `97.22%`** Hit@10; Tarot `0%` |
+| Batch A/B/D Sparse-Checkout & Ingestion | `git sparse-checkout add ...` + `rag-cli.mjs ingest --all; validate` | **PASS** — 61 JSON files, `34,493` canonical docs, `36,443` chunks (100% lexical), `3,041` vectors preserved, `33,402` pending, `0` failed |
+| V4.1 3-Mode Benchmark (36,443 chunks) | `node scripts/rag-eval-v41.mjs` (`artifacts/rag/benchmark_v41_hybrid_holdout.json`) | **PASS** — Holdout 50 Hybrid Hit@10 = **`97.22%`**, Domain Routing `100%`, Tarot `0%`, RSS `1,225.8 MB` |
+| Full Automated Regression & Build | `npm.cmd run test:run; typecheck; lint; build` | **PASS** — 13/13 files, **74/74 tests**, 0 TS errors, 0 lint errors |

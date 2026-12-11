@@ -95,9 +95,13 @@ function detectEncoding(buf) {
   if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
     return 'utf-16be';
   }
-  // Verify valid UTF-8 by checking replacement characters on decode
+  // Check NUL bytes (true binary like SQLite .db)
+  const sampleLen = Math.min(buf.length, 4096);
+  for (let i = 0; i < sampleLen; i++) {
+    if (buf[i] === 0x00) return 'non-utf8-or-binary';
+  }
   const text = buf.toString('utf8');
-  return text.includes('\uFFFD') ? 'non-utf8-or-binary' : 'utf-8';
+  return text.includes('\uFFFD') ? 'utf-8-with-replacement-char' : 'utf-8';
 }
 
 function isGitLfsPointer(text) {
@@ -208,10 +212,19 @@ function classifyFile(relPath, ext, sizeBytes, encoding, textPreview) {
   if (sizeBytes === 0) {
     return { eligible: false, exclusionReason: 'empty_file' };
   }
+  if (ext.toLowerCase() === '.db' || ext.toLowerCase() === '.sqlite') {
+    return { eligible: false, exclusionReason: 'sqlite_duplicate_of_json_shards' };
+  }
   if (encoding === 'non-utf8-or-binary') {
     return { eligible: false, exclusionReason: 'binary_or_non_utf8' };
   }
-  if (norm.includes('rank/') || baseLower.startsWith('authors.')) {
+  if (
+    norm.includes('rank/') ||
+    norm.includes('strains/') ||
+    baseLower.startsWith('authors.') ||
+    baseLower.startsWith('author.') ||
+    baseLower === 'authors.json'
+  ) {
     return { eligible: false, exclusionReason: 'ranking_or_author_auxiliary_metadata' };
   }
   if (ext.toLowerCase() === '.json' || ext.toLowerCase() === '.jsonl') {

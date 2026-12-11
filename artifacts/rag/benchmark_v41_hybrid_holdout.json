@@ -1,0 +1,152 @@
+{
+  "generatedAt": "2026-12-10T02:39:15.864Z",
+  "metricNote": "Hit Rate@K measures fraction of positive queries with >=1 expected passage in top-K (distinct from full multi-document Recall). All runs execute production `searchRagCorpus()` directly.",
+  "corpusState": {
+    "version": "2.0.0",
+    "chunkCount": 36443,
+    "canonicalDocumentCount": 34493,
+    "hasVectors": true,
+    "dimensions": 1024,
+    "embedModel": "qwen3-embedding:0.6b",
+    "vectorEmbeddedChunks": 3041,
+    "pendingEmbeddingChunks": 33402,
+    "startupLatencyMs": 4282.19,
+    "processRssMb": 1225.8
+  },
+  "regression120": {
+    "lexical_only": {
+      "dataset": "regression_120",
+      "retrievalMode": "lexical_only",
+      "totalQueries": 120,
+      "positiveQueries": 90,
+      "hitRateAt5": 0.9111,
+      "hitRateAt10": 0.9333,
+      "hitRateAt20": 0.9444,
+      "mrr": 0.8859,
+      "ndcgAt10": 0.8633,
+      "domainRoutingAccuracy": 1,
+      "tarotLeakageRate": 0,
+      "negativeAbstentionRate": 1,
+      "falsePositiveRateOnNegatives": 0,
+      "denseQueriesActiveCount": 0,
+      "avgDenseCandidates": 0,
+      "latencyMs": {
+        "p50": 64.11,
+        "p95": 155.53,
+        "avg": 61.4551
+      }
+    },
+    "dense_only": {
+      "dataset": "regression_120",
+      "retrievalMode": "dense_only",
+      "totalQueries": 120,
+      "positiveQueries": 90,
+      "hitRateAt5": 0.9444,
+      "hitRateAt10": 0.9444,
+      "hitRateAt20": 0.9444,
+      "mrr": 0.8513,
+      "ndcgAt10": 0.8605,
+      "domainRoutingAccuracy": 1,
+      "tarotLeakageRate": 0,
+      "negativeAbstentionRate": 0.75,
+      "falsePositiveRateOnNegatives": 0.25,
+      "denseQueriesActiveCount": 110,
+      "avgDenseCandidates": 1914.1444,
+      "latencyMs": {
+        "p50": 28.74,
+        "p95": 36.6,
+        "avg": 47.7305
+      }
+    },
+    "hybrid": {
+      "dataset": "regression_120",
+      "retrievalMode": "hybrid",
+      "totalQueries": 120,
+      "positiveQueries": 90,
+      "hitRateAt5": 0.9111,
+      "hitRateAt10": 0.9333,
+      "hitRateAt20": 0.9444,
+      "mrr": 0.849,
+      "ndcgAt10": 0.8536,
+      "domainRoutingAccuracy": 1,
+      "tarotLeakageRate": 0,
+      "negativeAbstentionRate": 0.9,
+      "falsePositiveRateOnNegatives": 0.1,
+      "denseQueriesActiveCount": 110,
+      "avgDenseCandidates": 872.5444,
+      "latencyMs": {
+        "p50": 96.65,
+        "p95": 196.84,
+        "avg": 95.4628
+      }
+    }
+  },
+  "holdout50": {
+    "lexical_only": {
+      "dataset": "holdout_50",
+      "retrievalMode": "lexical_only",
+      "totalQueries": 50,
+      "positiveQueries": 36,
+      "hitRateAt5": 0.7222,
+      "hitRateAt10": 0.75,
+      "hitRateAt20": 0.8056,
+      "mrr": 0.5753,
+      "ndcgAt10": 0.6115,
+      "domainRoutingAccuracy": 1,
+      "tarotLeakageRate": 0,
+      "negativeAbstentionRate": 0.9,
+      "falsePositiveRateOnNegatives": 0.1,
+      "denseQueriesActiveCount": 0,
+      "avgDenseCandidates": 0,
+      "latencyMs": {
+        "p50": 12.54,
+        "p95": 108.59,
+        "avg": 37.5254
+      }
+    },
+    "dense_only": {
+      "dataset": "holdout_50",
+      "retrievalMode": "dense_only",
+      "totalQueries": 50,
+      "positiveQueries": 36,
+      "hitRateAt5": 0.8611,
+      "hitRateAt10": 0.8889,
+      "hitRateAt20": 0.8889,
+      "mrr": 0.685,
+      "ndcgAt10": 0.7149,
+      "domainRoutingAccuracy": 1,
+      "tarotLeakageRate": 0,
+      "negativeAbstentionRate": 1,
+      "falsePositiveRateOnNegatives": 0,
+      "denseQueriesActiveCount": 46,
+      "avgDenseCandidates": 1727.0833,
+      "latencyMs": {
+        "p50": 29.85,
+        "p95": 36.47,
+        "avg": 27.6006
+      }
+    },
+    "hybrid": {
+      "dataset": "holdout_50",
+      "retrievalMode": "hybrid",
+      "totalQueries": 50,
+      "positiveQueries": 36,
+      "hitRateAt5": 0.9167,
+      "hitRateAt10": 0.9722,
+      "hitRateAt20": 0.9722,
+      "mrr": 0.6853,
+      "ndcgAt10": 0.7674,
+      "domainRoutingAccuracy": 1,
+      "tarotLeakageRate": 0,
+      "negativeAbstentionRate": 0.9,
+      "falsePositiveRateOnNegatives": 0.1,
+      "denseQueriesActiveCount": 46,
+      "avgDenseCandidates": 710.0833,
+      "latencyMs": {
+        "p50": 45.34,
+        "p95": 169.05,
+        "avg": 71.9742
+      }
+    }
+  }
+}

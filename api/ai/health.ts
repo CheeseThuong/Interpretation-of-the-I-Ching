@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { getRagIndexStatus } from '../../src/lib/rag/retriever.js';
-import type { OllamaHealthResponse, OllamaModelInfo } from '../../src/types/rag.js';
+import { getRagIndexStatus } from '../../src/lib/rag/retriever.ts';
+import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.ts';
+import type { OllamaHealthResponse, OllamaModelInfo } from '../../src/types/rag.ts';
 
 interface OllamaTagsPayload {
   models?: Array<{
@@ -29,7 +30,6 @@ function isEmbeddingModelName(name: string): boolean {
 function getOllamaCandidateUrls(rawBaseUrl: string): string[] {
   const cleaned = rawBaseUrl.replace(/\/+$/, '');
   if (cleaned.includes('localhost')) {
-    // Prefer IPv4 127.0.0.1 first on Windows where Node `localhost` often resolves to IPv6 `::1`
     return [cleaned.replace('localhost', '127.0.0.1'), cleaned];
   }
   return [cleaned];
@@ -56,13 +56,40 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
   const numCtx = Number(process.env.OLLAMA_NUM_CTX) || 8192;
   const ragIndex = await getRagIndexStatus();
 
-  const isVercelCloud = Boolean(process.env.VERCEL) && /localhost|127\.0\.0\.1/.test(configuredUrl);
+  const onVercel = isRunningOnVercel();
+  const cloudConfig = resolveCloudAiConfig(req);
 
-  if (!isVercelCloud) {
+  // On Vercel Cloud (or when user explicitly supplies a BYOK key), prioritize Cloud Qwen AI immediately!
+  if ((onVercel || cloudConfig?.source === 'user-byok') && cloudConfig) {
+    return sendJson(res, 200, {
+      online: true,
+      mode: 'cloud-ai',
+      baseUrl: `cloud://${cloudConfig.provider}`,
+      configuredChatModel: cloudConfig.models[0],
+      configuredEmbedModel,
+      numCtx,
+      models: cloudConfig.models.map((name) => ({
+        name,
+        size: 0,
+        parameterSize: cloudConfig.label,
+        isEmbedding: false,
+      })),
+      chatModels: cloudConfig.models,
+      embedModels: [],
+      hasConfiguredChatModel: true,
+      hasConfiguredEmbedModel: false,
+      ragIndex,
+      guideLine: `Đang kết nối trực tiếp ${cloudConfig.label} trên đám mây Vercel.`,
+    });
+  }
+
+  const skipLocalOllama = onVercel && /localhost|127\.0\.0\.1/.test(configuredUrl);
+
+  if (!skipLocalOllama) {
     for (const candidateUrl of getOllamaCandidateUrls(configuredUrl)) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 2800);
+        const timer = setTimeout(() => controller.abort(), 2500);
 
         const resp = await fetch(`${candidateUrl}/api/tags`, {
           method: 'GET',
@@ -124,27 +151,27 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
     }
   }
 
-  // Cloud AI Fallback (e.g. Vercel deployment with GROQ_API_KEY)
-  if (process.env.GROQ_API_KEY) {
-    const cloudModels = ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.3-70b-versatile'];
+  // Cloud AI Fallback when local Ollama is not running
+  if (cloudConfig) {
     return sendJson(res, 200, {
       online: true,
       mode: 'cloud-ai',
-      baseUrl: 'cloud://qwen-groq',
-      configuredChatModel: cloudModels[0],
+      baseUrl: `cloud://${cloudConfig.provider}`,
+      configuredChatModel: cloudConfig.models[0],
       configuredEmbedModel,
       numCtx,
-      models: cloudModels.map((name) => ({
+      models: cloudConfig.models.map((name) => ({
         name,
         size: 0,
-        parameterSize: 'Cloud AI',
+        parameterSize: cloudConfig.label,
         isEmbedding: false,
       })),
-      chatModels: cloudModels,
+      chatModels: cloudConfig.models,
       embedModels: [],
       hasConfiguredChatModel: true,
       hasConfiguredEmbedModel: false,
       ragIndex,
+      guideLine: `Đang kết nối ${cloudConfig.label} (chạy trực tiếp trên web, không cần Ollama local).`,
     });
   }
 
@@ -152,7 +179,7 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
   return sendJson(res, 200, {
     online: false,
     mode: 'algorithmic-rag',
-    baseUrl: configuredUrl,
+    baseUrl: onVercel ? 'cloud://unconfigured' : configuredUrl,
     configuredChatModel,
     configuredEmbedModel,
     numCtx,
@@ -162,7 +189,11 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
     hasConfiguredChatModel: false,
     hasConfiguredEmbedModel: false,
     ragIndex,
-    error: `Chưa kết nối được Ollama tại ${configuredUrl}`,
-    guideLine: `Chưa bật Ollama local — hệ thống sẵn sàng luận giải bằng Thuật Toán Chu Dịch & RAG Cổ Thư, hoặc chạy: ollama serve && ollama pull ${configuredChatModel}`,
+    error: onVercel
+      ? 'Chưa cấu hình biến môi trường Cloud AI (GROQ_API_KEY / QWEN_API_KEY / OPENROUTER_API_KEY) trên Vercel.'
+      : `Chưa kết nối được Ollama tại ${configuredUrl}`,
+    guideLine: onVercel
+      ? 'Thêm GROQ_API_KEY hoặc QWEN_API_KEY trong Vercel Environment Variables (hoặc nhập khóa cá nhân tại nút Cấu Hình AI trên thanh điều hướng) để bật Qwen Cloud trực tiếp.'
+      : 'Chưa bật Ollama local — hệ thống sẵn sàng luận giải bằng Thuật Toán & RAG Cổ Thư, hoặc cấu hình Cloud AI để chạy trực tiếp trên web.',
   });
 }

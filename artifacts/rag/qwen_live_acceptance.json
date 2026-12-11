@@ -1,0 +1,146 @@
+{
+  "generatedAt": "2026-12-10T02:08:14.318Z",
+  "model": "qwen3:4b",
+  "results": [
+    {
+      "case": "1_explain_lunyu",
+      "status": 200,
+      "ms": 35711,
+      "ttftMs": 4728,
+      "aiGenerated": true,
+      "sourcePath": "论语/lunyu.json",
+      "evidenceRole": "DOCTRINAL_SOURCE",
+      "contentLen": 842,
+      "preview": "Đoạn văn \"Luận Ngữ·Vệ Linh Công\" (ID:doc_lunyu_0015_c12d45d1) phản ánh triết lý đạo đức và hành vi của Khổng Tử trong bối cảnh xã hội thời Xuân Thu. Các nguyên tắc như \"Vị cao quý kiên định trong nghèo khó\" (君子固穷) và \"Đừng làm cho người khác những điều bạn khô"
+    },
+    {
+      "case": "2_translate_shijing",
+      "status": 200,
+      "ms": 77309,
+      "ttftMs": 243,
+      "aiGenerated": true,
+      "sourcePath": "诗经/shijing.json",
+      "evidenceRole": "ILLUSTRATIVE_REFERENCE",
+      "contentLen": 373,
+      "preview": "Hán Việt: Quan quan suy châu, ở sông chi châu. Yểu窕 thiếu nữ, anh hùng tìm cầu.  \nTham tham hành thảo, trái phải lưu. Yểu窕 thiếu nữ, thức giấc tìm.  \nTìm không được, thức giấc suy tư. Dần dần, quay quanh.  \nTham tham hành thảo, trái phải thu. Yểu窕 thiếu nữ, đà"
+    },
+    {
+      "case": "3_compare_daxue_zhongyong",
+      "status": 200,
+      "ms": 61755,
+      "ttftMs": 827,
+      "aiGenerated": true,
+      "sourcePath": "四书五经/daxue.json",
+      "evidenceRole": "DOCTRINAL_SOURCE",
+      "contentLen": 527,
+      "preview": "Trong Đại Học (ID:doc_daxue_0001_8c39758c), \"tu thân\" (修身) là nền tảng tự hoàn thiện, quy trình bắt đầu từ \"chính tâm\" đến \"thế giới\". \"Thận độc\" (thận: thận, độc: độc) không xuất hiện trong văn bản này, do mã nguồn chỉ tập trung vào Đại Học, không đề cập Trun"
+    },
+    {
+      "case": "4_ziwei_palace_menh",
+      "status": 200,
+      "ttftMs": 84487,
+      "ms": 109043,
+      "meta": {
+        "type": "meta",
+        "model": "qwen3:4b",
+        "engine": "local-ollama",
+        "promptVersion": "2.0.0-namphai"
+      },
+      "citationCount": 6,
+      "citationIds": [
+        "doc_youxue_0001_2d237636_c002",
+        "doc_shijing_0047_e3ac3179_c001",
+        "doc_shijing_0066_af4397bd_c001",
+        "iching-10-line-1",
+        "doc_lunyu_0007_29a4fe10_c006",
+        "doc_daxue_0001_8c39758c_c001"
+      ],
+      "contentLen": 3390,
+      "contentPreview": "### 1. Tổng Quan & Cấu Trúc Nội Tại  \nCung Mệnh (Quý Mão · Mộc · MỆNH, Triệt) có **sao tọa thủ**: Tử Vi (Bình) và Tham Lang (Hóa). Trạng thái cung **Triệt** thể hiện giai đoạn khởi đầu cần chuẩn bị nền tảng vững chắc, tương đồng với quy tắc \"gốc rễ vừa chớm hì",
+      "validated": {
+        "type": "validated",
+        "valid": true,
+        "warnings": [],
+        "checkedRuleIds": [
+          "CAL_ZIWEI_CAN_CHI",
+          "ZW_AN_MENH_THAN",
+          "ZW_NGU_HANH_CUC",
+          "ZW_14_CHINH_TINH",
+          "PAT_RULE_TPVT_01",
+          "PAT_RULE_SPT_01"
+        ],
+        "citationValidation": {
+          "valid": true,
+          "totalRetrieved": 6,
+          "referencedIds": [],
+          "verifiedIds": [],
+          "unknownIds": [],
+          "roleMisuseWarnings": [],
+          "hasDirectRuleSupport": true,
+          "summary": "Hợp lệ: 0/0 mã trích dẫn xác minh khớp nguồn RAG (6 nguồn cung cấp)."
+        }
+      },
+      "errorEvent": null
+    },
+    {
+      "case": "5_ziwei_interpalace_qa",
+      "status": 200,
+      "ttftMs": 44027,
+      "ms": 60321,
+      "meta": {
+        "type": "meta",
+        "model": "qwen3:4b",
+        "engine": "local-ollama",
+        "promptVersion": "2.0.0-namphai"
+      },
+      "citationCount": 6,
+      "citationIds": [
+        "doc_shijing_0001_ee53c04d_c001",
+        "doc_youxue_0013_29888623_c001",
+        "doc_tangshi300_0004_3b96d8c9_c001",
+        "doc_tangshi300_0295_3cf0760e_c001",
+        "doc_youxue_0009_ea31013b_c001",
+        "doc_shijing_0047_e3ac3179_c001"
+      ],
+      "contentLen": 2493,
+      "contentPreview": "### 1. Tổng Quan & Cấu Trúc Nội Tại  \n- **Mệnh tại Mão** (Văn Khúc), **Thân cư Sửu** (Phu Thê)  \n- **Cục**: Kim Tứ Cục (bình hòa, tự chủ)  \n- **Đại Hạn hiện tại**: Điền Trạch (34–43 tuổi)  \n- **Lưu Thái Tuế 2026**: Hóa Lộc (Thiên Đồng), Hóa Quyền (Thiên Cơ), H",
+      "validated": {
+        "type": "validated",
+        "valid": false,
+        "warnings": [
+          "Phát hiện cách diễn đạt dễ gây hiểu nhầm rằng cổ thư văn học/Nho gia là quy tắc an sao hoặc tính mệnh lý trực tiếp."
+        ],
+        "checkedRuleIds": [
+          "CAL_ZIWEI_CAN_CHI",
+          "ZW_AN_MENH_THAN",
+          "ZW_NGU_HANH_CUC",
+          "ZW_14_CHINH_TINH",
+          "PAT_RULE_TPVT_01",
+          "PAT_RULE_SPT_01"
+        ],
+        "citationValidation": {
+          "valid": false,
+          "totalRetrieved": 6,
+          "referencedIds": [],
+          "verifiedIds": [],
+          "unknownIds": [],
+          "roleMisuseWarnings": [
+            "Phát hiện cách diễn đạt dễ gây hiểu nhầm rằng cổ thư văn học/Nho gia là quy tắc an sao hoặc tính mệnh lý trực tiếp."
+          ],
+          "hasDirectRuleSupport": false,
+          "summary": "Cần rà soát: 0 mã trích dẫn không tồn tại trong ngữ cảnh, 1 cảnh báo vai trò nguồn."
+        }
+      },
+      "errorEvent": null
+    },
+    {
+      "case": "6_liuyao_hexagram",
+      "status": 200,
+      "ttftMs": 32391,
+      "ms": 95130,
+      "citationCount": 7,
+      "contentLen": 11784,
+      "preview": "), hãy suy luận thật cô đọng, ngắn gọn (dưới 120 từ)\".\n\nSo the internal reasoning (the part after the (</think>)) should be under 120 words.\n\nSo first, write the 4 sections in Markdown.\n\nLet me draft "
+    }
+  ]
+}

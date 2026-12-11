@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { GalleryProject } from '../../types';
 import { galleryProjects } from '../../data/shared';
@@ -7,14 +8,12 @@ import GalleryModal from '../ui/GalleryModal';
 import GalleryFallbackMotif from '../ui/GalleryFallbackMotif';
 
 const badgeClasses =
-  'inline-flex items-center rounded-full bg-accent px-2.5 py-1.5 text-[0.75rem] font-black text-gold-soft';
+  'inline-flex items-center rounded-full border border-border-gold/60 bg-card-soft px-2.5 py-1 text-[0.72rem] font-semibold text-gold-soft';
 
-// Shimmer placeholder shown behind the image while it loads (before/loaded state).
 const imageLoaderClasses = (loaded: boolean) =>
   !loaded &&
   "before:absolute before:inset-0 before:z-[1] before:animate-[shimmer_1.3s_linear_infinite] before:[background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05),rgba(255,255,255,0)),var(--bg-card-soft)] before:[background-size:220%_100%] before:content-['']";
 
-// ── Project card ───────────────────────────────────────────────────────────────
 interface ProjectCardProps {
   project: GalleryProject;
   onClick: (project: GalleryProject) => void;
@@ -29,11 +28,11 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onClick }) => {
     <button
       type="button"
       onClick={() => onClick(project)}
-      className="group flex-[0_0_360px] overflow-hidden rounded-[28px] border border-border bg-card text-left shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-[220ms] ease-out hover:-translate-y-1.5 hover:border-[var(--border-gold)] hover:shadow-[var(--shadow-soft)] max-[760px]:flex-[0_0_82vw]"
+      className="group flex-[0_0_340px] overflow-hidden rounded-[22px] border border-border bg-card text-left shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-200 ease-out hover:border-border-gold hover:shadow-[var(--shadow-soft)] max-[760px]:flex-[0_0_84vw]"
     >
       <div
         className={cn(
-          'relative flex h-[250px] items-center justify-center overflow-hidden bg-card-soft text-[var(--gold-muted)]',
+          'relative flex h-[230px] items-center justify-center overflow-hidden bg-card-soft text-gold-muted',
           imageLoaderClasses(loaded),
         )}
       >
@@ -48,33 +47,37 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onClick }) => {
             draggable={false}
             onLoad={() => setImgLoaded(true)}
             onError={() => setHasError(true)}
-            className="relative z-[2] h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+            className="relative z-[2] h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           />
         ) : (
           <GalleryFallbackMotif title={project.title} />
         )}
-        <div className="absolute inset-0 z-[3] flex items-end p-[22px] opacity-0 transition-[background,opacity] duration-200 ease-out group-hover:bg-black/66 group-hover:opacity-100">
+        <div className="pointer-events-none absolute inset-0 z-[3] flex items-end bg-gradient-to-t from-black/75 via-black/25 to-transparent p-5 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100">
           <div>
-            <span className={badgeClasses}>{project.tag}</span>
-            <h3 className="m-0 text-[1.55rem] text-foreground">{project.title}</h3>
+            <span className="inline-flex items-center rounded-full border border-[#DFC68E]/50 bg-black/50 px-2.5 py-0.5 text-[0.7rem] font-semibold text-[#F4E6C5]">
+              {project.tag}
+            </span>
+            <h3 className="mt-1.5 mb-0 font-heading text-xl font-bold text-[#F8F5EE]">
+              {project.title}
+            </h3>
           </div>
         </div>
       </div>
       <div className="p-5">
         <span className={badgeClasses}>{project.tag}</span>
-        <h3 className="mt-1.5 mb-2 text-[1.1rem] text-foreground">{project.title}</h3>
-        <p className="m-0 text-[0.93rem] leading-[1.7] text-[var(--text-secondary)]">{project.description}</p>
+        <h3 className="mt-2.5 mb-1.5 font-heading text-lg font-bold text-foreground">
+          {project.title}
+        </h3>
+        <p className="m-0 text-sm leading-relaxed text-muted-foreground">{project.description}</p>
       </div>
     </button>
   );
 };
 
-// ── Gallery section ────────────────────────────────────────────────────────────
 const GallerySection: React.FC = () => {
   const [activeProject, setActiveProject] = useState<GalleryProject | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  // Drag-to-scroll logic
   const drag = useRef({ isDown: false, startX: 0, scrollLeft: 0, moved: false });
 
   const onMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -105,39 +108,66 @@ const GallerySection: React.FC = () => {
     track.scrollLeft = drag.current.scrollLeft - walk;
   }, []);
 
+  const scrollTrackBy = useCallback((delta: number) => {
+    trackRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
+  }, []);
+
   const handleCardClick = useCallback((project: GalleryProject) => {
     if (!drag.current.moved) setActiveProject(project);
   }, []);
 
+  const visibleProjects = filterTarotItems(galleryProjects);
+
   return (
-    <section id="gallery" className="section-anchor bg-[var(--bg-section)] py-[88px] text-foreground">
-      <div className="mx-auto w-[min(var(--container),calc(100%-32px))]">
-        <div className="reveal mx-auto mb-11 max-w-[780px] text-center">
-          <p className="mb-2.5 text-[0.78rem] font-black uppercase tracking-[0.22em] text-gold">
+    <section id="gallery" className="section-anchor bg-[var(--bg-section)] py-16 text-foreground md:py-20">
+      <div className="mx-auto w-[min(var(--container),calc(100%-24px))] sm:w-[min(var(--container),calc(100%-32px))]">
+        <div className="reveal mx-auto mb-9 max-w-[740px] text-center">
+          <p className="mb-2 text-xs font-bold tracking-[0.22em] text-gold-soft uppercase">
             Hành Trình Khám Phá
           </p>
-          <h2 className="m-0 font-heading text-[clamp(2.1rem,4vw,3.2rem)] leading-[1.05] tracking-[-0.055em] text-foreground">
-            Khám Phá Các Tính Năng
+          <h2 className="m-0 font-heading text-[clamp(1.85rem,3.6vw,2.75rem)] leading-[1.15] font-bold tracking-tight text-foreground">
+            Hệ Sinh Thái Nghiên Cứu Đông Phương
           </h2>
-          <p className="mx-auto mt-4 leading-[1.8] text-muted-foreground">
-            Trải nghiệm hệ sinh thái tâm linh kết hợp giữa trí tuệ cổ xưa và công nghệ AI hiện đại.
+          <p className="mx-auto mt-3.5 max-w-[600px] text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Kết hợp tính toán thiên văn – lịch pháp chuẩn xác, hệ thống suy luận biểu đồ và đối chiếu cổ thư kinh điển.
           </p>
         </div>
 
-        <div className="reveal mb-[22px] inline-flex rounded-[22px] border border-white/8 bg-white/6 px-[18px] py-3 text-[0.88rem] font-bold text-[var(--text-secondary)]">
-          Kéo ngang để khám phá • Bấm để xem chi tiết
+        {/* Accessible Dragging Alternative Controls (WCAG 2.2 AA) */}
+        <div className="reveal mb-5 flex flex-wrap items-center justify-between gap-3">
+          <span className="inline-flex items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-muted-foreground">
+            Kéo ngang hoặc dùng nút mũi tên để khám phá • Nhấn thẻ để xem chi tiết
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => scrollTrackBy(-360)}
+              aria-label="Cuộn danh sách tính năng sang trái"
+              className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:border-gold hover:bg-card-soft"
+            >
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTrackBy(360)}
+              aria-label="Cuộn danh sách tính năng sang phải"
+              className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:border-gold hover:bg-card-soft"
+            >
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div
-          className="reveal flex cursor-grab select-none gap-5 overflow-x-auto px-1 pt-1 pb-[22px] [scrollbar-width:none] [&.dragging]:cursor-grabbing [&::-webkit-scrollbar]:hidden"
-          aria-label="Gallery kéo ngang"
+          className="reveal flex cursor-grab select-none gap-5 overflow-x-auto px-1 pt-1 pb-5 [scrollbar-width:none] [&.dragging]:cursor-grabbing [&::-webkit-scrollbar]:hidden"
+          aria-label="Danh sách các mô-đun nghiên cứu"
           ref={trackRef}
           onMouseDown={onMouseDown}
           onMouseLeave={onMouseLeave}
           onMouseUp={onMouseUp}
           onMouseMove={onMouseMove}
         >
-          {filterTarotItems(galleryProjects).map((project) => (
+          {visibleProjects.map((project) => (
             <ProjectCard key={project.title} project={project} onClick={handleCardClick} />
           ))}
         </div>

@@ -1,35 +1,35 @@
 {
   "metadata": {
-    "generated_at": "2026-12-09T04:17:25.882Z",
+    "generated_at": "2026-12-11T14:20:58.800Z",
     "dataset_root": "D:\\Projects\\kinh_dich\\data_sources\\chinese-poetry",
     "source_repository": "https://github.com/chinese-poetry/chinese-poetry",
     "local_commit_sha": "b8594f81a89752241442f2ce267d6f66f96704ee",
     "sparse_checkout_dirs": [
+      "五代诗词",
+      "元曲",
       "四书五经",
+      "宋词",
       "幽梦影",
+      "曹操诗集",
       "楚辞",
+      "水墨唐诗",
+      "纳兰性德",
       "蒙学",
       "论语",
       "诗经"
     ],
     "unmaterialized_upstream_collections": [
       "全唐诗",
-      "御定全唐詩",
-      "宋词",
-      "五代诗词",
-      "元曲",
-      "曹操诗集",
-      "纳兰性德",
-      "水墨唐诗"
+      "御定全唐詩"
     ],
-    "total_files_scanned": 33,
-    "eligible_content_files": 20,
-    "excluded_files": 13,
-    "total_disk_bytes": 1781352,
-    "eligible_disk_bytes": 1722583,
-    "total_eligible_records": 1468,
+    "total_files_scanned": 85,
+    "eligible_content_files": 61,
+    "excluded_files": 24,
+    "total_disk_bytes": 22686763,
+    "eligible_disk_bytes": 15751145,
+    "total_eligible_records": 34862,
     "parse_error_count": 0,
-    "unique_schema_signatures": 16
+    "unique_schema_signatures": 25
   },
   "datasets": [
     {
@@ -134,6 +134,131 @@
         "蒙学/youxueqionglin.json",
         "蒙学/zengguangxianwen.json",
         "蒙学/zhuzijiaxun.json"
+      ]
+    },
+    {
+      "dataset": "五代诗词",
+      "collection_vi": "Ngũ Đại Thi Từ",
+      "tier": 3,
+      "total_files": 16,
+      "eligible_files": 13,
+      "excluded_files": 3,
+      "total_bytes": 333961,
+      "eligible_bytes": 325588,
+      "total_records": 544,
+      "parse_errors": 0,
+      "files": [
+        "五代诗词/huajianji/huajianji-0-preface.json",
+        "五代诗词/huajianji/huajianji-1-juan.json",
+        "五代诗词/huajianji/huajianji-2-juan.json",
+        "五代诗词/huajianji/huajianji-3-juan.json",
+        "五代诗词/huajianji/huajianji-4-juan.json",
+        "五代诗词/huajianji/huajianji-5-juan.json",
+        "五代诗词/huajianji/huajianji-6-juan.json",
+        "五代诗词/huajianji/huajianji-7-juan.json",
+        "五代诗词/huajianji/huajianji-8-juan.json",
+        "五代诗词/huajianji/huajianji-9-juan.json",
+        "五代诗词/huajianji/huajianji-x-juan.json",
+        "五代诗词/nantang/intro.json",
+        "五代诗词/nantang/poetrys.json"
+      ]
+    },
+    {
+      "dataset": "元曲",
+      "collection_vi": "Nguyên Khúc",
+      "tier": 3,
+      "total_files": 1,
+      "eligible_files": 1,
+      "excluded_files": 0,
+      "total_bytes": 4199658,
+      "eligible_bytes": 4199658,
+      "total_records": 11057,
+      "parse_errors": 0,
+      "files": [
+        "元曲/yuanqu.json"
+      ]
+    },
+    {
+      "dataset": "宋词",
+      "collection_vi": "Tống Từ",
+      "tier": 3,
+      "total_files": 29,
+      "eligible_files": 24,
+      "excluded_files": 5,
+      "total_bytes": 16171040,
+      "eligible_bytes": 9306033,
+      "total_records": 21333,
+      "parse_errors": 0,
+      "files": [
+        "宋词/ci.song.0.json",
+        "宋词/ci.song.1000.json",
+        "宋词/ci.song.10000.json",
+        "宋词/ci.song.11000.json",
+        "宋词/ci.song.12000.json",
+        "宋词/ci.song.13000.json",
+        "宋词/ci.song.14000.json",
+        "宋词/ci.song.15000.json",
+        "宋词/ci.song.16000.json",
+        "宋词/ci.song.17000.json",
+        "宋词/ci.song.18000.json",
+        "宋词/ci.song.19000.json",
+        "宋词/ci.song.2000.json",
+        "宋词/ci.song.20000.json",
+        "宋词/ci.song.2019y.json",
+        "宋词/ci.song.21000.json",
+        "宋词/ci.song.3000.json",
+        "宋词/ci.song.4000.json",
+        "宋词/ci.song.5000.json",
+        "宋词/ci.song.6000.json",
+        "宋词/ci.song.7000.json",
+        "宋词/ci.song.8000.json",
+        "宋词/ci.song.9000.json",
+        "宋词/宋词三百首.json"
+      ]
+    },
+    {
+      "dataset": "曹操诗集",
+      "collection_vi": "Tào Tháo Thi Tập",
+      "tier": 3,
+      "total_files": 2,
+      "eligible_files": 1,
+      "excluded_files": 1,
+      "total_bytes": 18668,
+      "eligible_bytes": 17318,
+      "total_records": 26,
+      "parse_errors": 0,
+      "files": [
+        "曹操诗集/caocao.json"
+      ]
+    },
+    {
+      "dataset": "水墨唐诗",
+      "collection_vi": "Thủy Mặc Đường Thi",
+      "tier": 3,
+      "total_files": 2,
+      "eligible_files": 1,
+      "excluded_files": 1,
+      "total_bytes": 98406,
+      "eligible_bytes": 97604,
+      "total_records": 176,
+      "parse_errors": 0,
+      "files": [
+        "水墨唐诗/shuimotangshi.json"
+      ]
+    },
+    {
+      "dataset": "纳兰性德",
+      "collection_vi": "Nạp Lan Tính Đức",
+      "tier": 3,
+      "total_files": 2,
+      "eligible_files": 1,
+      "excluded_files": 1,
+      "total_bytes": 83678,
+      "eligible_bytes": 82361,
+      "total_records": 258,
+      "parse_errors": 0,
+      "files": [
+        "纳兰性德/纳兰性德诗集.json"
       ]
     },
     {

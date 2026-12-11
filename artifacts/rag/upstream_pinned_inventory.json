@@ -1,0 +1,149 @@
+{
+  "commit": "b8594f81a89752241442f2ce267d6f66f96704ee",
+  "partialClonePromisor": true,
+  "totalTrackedFiles": 2285,
+  "totalJsonFiles": 2246,
+  "materializedFiles": 85,
+  "folders": [
+    {
+      "folder": "御定全唐詩",
+      "files": 901,
+      "jsonFiles": 900,
+      "materializedFiles": 0,
+      "materializedJsonFiles": 0
+    },
+    {
+      "folder": "全唐诗",
+      "files": 634,
+      "jsonFiles": 633,
+      "materializedFiles": 0,
+      "materializedJsonFiles": 0
+    },
+    {
+      "folder": "rank",
+      "files": 338,
+      "jsonFiles": 336,
+      "materializedFiles": 0,
+      "materializedJsonFiles": 0
+    },
+    {
+      "folder": "strains",
+      "files": 314,
+      "jsonFiles": 313,
+      "materializedFiles": 0,
+      "materializedJsonFiles": 0
+    },
+    {
+      "folder": "宋词",
+      "files": 29,
+      "jsonFiles": 25,
+      "materializedFiles": 29,
+      "materializedJsonFiles": 25
+    },
+    {
+      "folder": "五代诗词",
+      "files": 16,
+      "jsonFiles": 14,
+      "materializedFiles": 16,
+      "materializedJsonFiles": 14
+    },
+    {
+      "folder": "蒙学",
+      "files": 14,
+      "jsonFiles": 13,
+      "materializedFiles": 14,
+      "materializedJsonFiles": 13
+    },
+    {
+      "folder": "四书五经",
+      "files": 4,
+      "jsonFiles": 3,
+      "materializedFiles": 4,
+      "materializedJsonFiles": 3
+    },
+    {
+      "folder": "loader",
+      "files": 2,
+      "jsonFiles": 1,
+      "materializedFiles": 0,
+      "materializedJsonFiles": 0
+    },
+    {
+      "folder": "幽梦影",
+      "files": 2,
+      "jsonFiles": 1,
+      "materializedFiles": 2,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "曹操诗集",
+      "files": 2,
+      "jsonFiles": 1,
+      "materializedFiles": 2,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "水墨唐诗",
+      "files": 2,
+      "jsonFiles": 1,
+      "materializedFiles": 2,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "纳兰性德",
+      "files": 2,
+      "jsonFiles": 1,
+      "materializedFiles": 2,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "论语",
+      "files": 2,
+      "jsonFiles": 1,
+      "materializedFiles": 2,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "诗经",
+      "files": 2,
+      "jsonFiles": 1,
+      "materializedFiles": 2,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "元曲",
+      "files": 1,
+      "jsonFiles": 1,
+      "materializedFiles": 1,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "楚辞",
+      "files": 1,
+      "jsonFiles": 1,
+      "materializedFiles": 1,
+      "materializedJsonFiles": 1
+    },
+    {
+      "folder": "images",
+      "files": 9,
+      "jsonFiles": 0,
+      "materializedFiles": 0,
+      "materializedJsonFiles": 0
+    },
+    {
+      "folder": "_root",
+      "files": 8,
+      "jsonFiles": 0,
+      "materializedFiles": 8,
+      "materializedJsonFiles": 0
+    },
+    {
+      "folder": ".github",
+      "files": 2,
+      "jsonFiles": 0,
+      "materializedFiles": 0,
+      "materializedJsonFiles": 0
+    }
+  ]
+}

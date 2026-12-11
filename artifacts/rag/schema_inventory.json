@@ -1,9 +1,65 @@
 {
   "metadata": {
-    "generated_at": "2026-12-09T04:17:25.882Z",
-    "unique_schemas": 16
+    "generated_at": "2026-12-11T14:20:58.800Z",
+    "unique_schemas": 25
   },
   "schemas": [
+    {
+      "schema_signature": "array<{author:string;paragraphs:array<string>;rhythmic:string}>",
+      "top_level_type": "array",
+      "files": [
+        "宋词/ci.song.0.json",
+        "宋词/ci.song.1000.json",
+        "宋词/ci.song.10000.json",
+        "宋词/ci.song.11000.json",
+        "宋词/ci.song.12000.json",
+        "宋词/ci.song.13000.json",
+        "宋词/ci.song.14000.json",
+        "宋词/ci.song.15000.json",
+        "宋词/ci.song.16000.json",
+        "宋词/ci.song.17000.json",
+        "宋词/ci.song.18000.json",
+        "宋词/ci.song.19000.json",
+        "宋词/ci.song.2000.json",
+        "宋词/ci.song.20000.json",
+        "宋词/ci.song.2019y.json",
+        "宋词/ci.song.21000.json",
+        "宋词/ci.song.3000.json",
+        "宋词/ci.song.4000.json",
+        "宋词/ci.song.5000.json",
+        "宋词/ci.song.6000.json",
+        "宋词/ci.song.7000.json",
+        "宋词/ci.song.8000.json",
+        "宋词/ci.song.9000.json"
+      ],
+      "total_records": 21053
+    },
+    {
+      "schema_signature": "array<{author:string;dynasty:string;paragraphs:array<string>;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "元曲/yuanqu.json"
+      ],
+      "total_records": 11057
+    },
+    {
+      "schema_signature": "array<{author:string;notes:array<string>;paragraphs:array<string>;rhythmic:string;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "五代诗词/huajianji/huajianji-0-preface.json",
+        "五代诗词/huajianji/huajianji-1-juan.json",
+        "五代诗词/huajianji/huajianji-2-juan.json",
+        "五代诗词/huajianji/huajianji-3-juan.json",
+        "五代诗词/huajianji/huajianji-4-juan.json",
+        "五代诗词/huajianji/huajianji-5-juan.json",
+        "五代诗词/huajianji/huajianji-7-juan.json",
+        "五代诗词/huajianji/huajianji-8-juan.json",
+        "五代诗词/huajianji/huajianji-9-juan.json",
+        "五代诗词/huajianji/huajianji-x-juan.json",
+        "五代诗词/nantang/poetrys.json"
+      ],
+      "total_records": 493
+    },
     {
       "schema_signature": "{content:array<{content:array<{author:string;chapter:string;paragraphs:array<string>;subchapter:object}>;type:string}>;title:string}",
       "top_level_type": "object_nested_content",
@@ -19,6 +75,22 @@
         "诗经/shijing.json"
       ],
       "total_records": 305
+    },
+    {
+      "schema_signature": "array<{author:string;paragraphs:array<string>;rhythmic:string;tags:array<string>}>",
+      "top_level_type": "array",
+      "files": [
+        "宋词/宋词三百首.json"
+      ],
+      "total_records": 280
+    },
+    {
+      "schema_signature": "array<{author:string;para:array<string>;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "纳兰性德/纳兰性德诗集.json"
+      ],
+      "total_records": 258
     },
     {
       "schema_signature": "{abstract:array<string>;content:array<{content:array<{author:string;chapter:string;paragraphs:array<string>;source:string}>;title:string}>;title:string}",
@@ -45,6 +117,14 @@
       "total_records": 219
     },
     {
+      "schema_signature": "array<{author:string;paragraphs:array<string>;prologue:string;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "水墨唐诗/shuimotangshi.json"
+      ],
+      "total_records": 176
+    },
+    {
       "schema_signature": "array<{author:string;content:array<string>;section:string;title:string}>",
       "top_level_type": "array",
       "files": [
@@ -62,6 +142,14 @@
       "total_records": 63
     },
     {
+      "schema_signature": "array<{author:string;notes:array<empty>;paragraphs:array<string>;rhythmic:string;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "五代诗词/huajianji/huajianji-6-juan.json"
+      ],
+      "total_records": 50
+    },
+    {
       "schema_signature": "array<{chapter:string;paragraphs:array<string>}>",
       "top_level_type": "array",
       "files": [
@@ -69,6 +157,14 @@
         "论语/lunyu.json"
       ],
       "total_records": 34
+    },
+    {
+      "schema_signature": "array<{paragraphs:array<string>;title:string}>",
+      "top_level_type": "array",
+      "files": [
+        "曹操诗集/caocao.json"
+      ],
+      "total_records": 26
     },
     {
       "schema_signature": "{author:string;content:array<{chapter:string;paragraphs:array<string>}>;title:string}",
@@ -111,6 +207,14 @@
         "蒙学/zengguangxianwen.json"
       ],
       "total_records": 2
+    },
+    {
+      "schema_signature": "{desc:array<string>;title:string}",
+      "top_level_type": "object",
+      "files": [
+        "五代诗词/nantang/intro.json"
+      ],
+      "total_records": 1
     },
     {
       "schema_signature": "{author:string;origin:array<{place:string;surname:string}>;paragraphs:array<string>;tags:string;title:string}",

@@ -1,36 +1,30 @@
 {
   "version": "2.0.0",
-  "createdAt": "2026-12-09T04:17:26.049Z",
+  "createdAt": "2026-12-11T14:20:59.591Z",
   "embedModel": "qwen3-embedding:0.6b",
-  "dimensions": 0,
+  "dimensions": 1024,
   "chunkCount": 3048,
   "ichingCoreCount": 448,
   "classicalRefCount": 2600,
-  "hasVectors": false,
+  "hasVectors": true,
   "sourceCommit": "b8594f81a89752241442f2ce267d6f66f96704ee",
   "sourceRepository": "https://github.com/chinese-poetry/chinese-poetry",
   "parserVersion": "2.0.0",
   "chunkingVersion": "2.0.0",
-  "totalFilesScanned": 33,
+  "totalFilesScanned": 85,
   "eligibleContentFiles": 20,
-  "excludedFiles": 13,
+  "excludedFiles": 24,
   "rawRecordsParsed": 1539,
   "canonicalDocumentCount": 1523,
   "exactDuplicatesMerged": 16,
   "editionVariantsLinked": 2,
   "lexicalIndexedChunks": 3048,
-  "vectorEmbeddedChunks": 0,
-  "pendingEmbeddingChunks": 3048,
+  "vectorEmbeddedChunks": 3041,
+  "pendingEmbeddingChunks": 7,
   "failedRecordCount": 0,
   "unmaterializedUpstreamCollections": [
     "全唐诗",
-    "御定全唐詩",
-    "宋词",
-    "五代诗词",
-    "元曲",
-    "曹操诗集",
-    "纳兰性德",
-    "水墨唐诗"
+    "御定全唐詩"
   ],
   "datasets": [
     {
@@ -45,8 +39,8 @@
       "edition_variants_linked": 0,
       "chunks_created": 448,
       "lexical_indexed": 448,
-      "vector_embedded": 0,
-      "pending_embeddings": 448,
+      "vector_embedded": 448,
+      "pending_embeddings": 0,
       "failed_records": 0
     },
     {
@@ -61,8 +55,8 @@
       "edition_variants_linked": 0,
       "chunks_created": 233,
       "lexical_indexed": 233,
-      "vector_embedded": 0,
-      "pending_embeddings": 233,
+      "vector_embedded": 233,
+      "pending_embeddings": 0,
       "failed_records": 0
     },
     {
@@ -77,8 +71,8 @@
       "edition_variants_linked": 0,
       "chunks_created": 143,
       "lexical_indexed": 143,
-      "vector_embedded": 0,
-      "pending_embeddings": 143,
+      "vector_embedded": 143,
+      "pending_embeddings": 0,
       "failed_records": 0
     },
     {
@@ -93,8 +87,8 @@
       "edition_variants_linked": 0,
       "chunks_created": 97,
       "lexical_indexed": 97,
-      "vector_embedded": 0,
-      "pending_embeddings": 97,
+      "vector_embedded": 97,
+      "pending_embeddings": 0,
       "failed_records": 0
     },
     {
@@ -109,8 +103,8 @@
       "edition_variants_linked": 0,
       "chunks_created": 317,
       "lexical_indexed": 317,
-      "vector_embedded": 0,
-      "pending_embeddings": 317,
+      "vector_embedded": 317,
+      "pending_embeddings": 0,
       "failed_records": 0
     },
     {
@@ -125,8 +119,8 @@
       "edition_variants_linked": 0,
       "chunks_created": 224,
       "lexical_indexed": 224,
-      "vector_embedded": 0,
-      "pending_embeddings": 224,
+      "vector_embedded": 224,
+      "pending_embeddings": 0,
       "failed_records": 0
     },
     {
@@ -141,8 +135,8 @@
       "edition_variants_linked": 2,
       "chunks_created": 1586,
       "lexical_indexed": 1586,
-      "vector_embedded": 0,
-      "pending_embeddings": 1586,
+      "vector_embedded": 1579,
+      "pending_embeddings": 7,
       "failed_records": 0
     }
   ]

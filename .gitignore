@@ -46,6 +46,8 @@ coverage
 # Raw external classical datasets (chinese-poetry, etc.) — never push hundreds of MB
 data_sources/
 data/rag/vectors.bin
+data/rag/vector_ids.json
+data/rag/expanded/
 
 # Isolated UI/UX reference repositories (never commit or import directly)
 _ui_references/

@@ -1084,8 +1084,318 @@ const baijiaxingParser = makeSingleWorkParagraphsParser({
 });
 
 /**
- * Extensible generic Tier-3 poetry/ci/qu array parser (activates automatically if
- * user later materializes 全唐诗, 宋词, 元曲, 五代诗词, 曹操诗集, 纳兰性德, 水墨唐诗).
+ * Dedicated Tier-3 Parsers (Master Prompt V4.1 Section 12 — verified against actual JSON schemas)
+ */
+
+const yuanquParser: DatasetParserDefinition = {
+  id: 'tier3_yuanqu',
+  version: PARSER_VERSION,
+  collection: '元曲',
+  collectionVi: 'Nguyên Khúc',
+  tier: 3,
+  matches: (p) => p.endsWith('元曲/yuanqu.json'),
+  parse: (raw, ctx) => {
+    if (!Array.isArray(raw)) return [];
+    const docs: CanonicalRagDocument[] = [];
+    raw.forEach((item, idx) => {
+      const rec = item as { title?: string; author?: string; dynasty?: string; paragraphs?: unknown[] };
+      const paragraphs = asStringArray(rec?.paragraphs);
+      if (paragraphs.length === 0) return;
+      const title = asOptionalString(rec.title) ?? `Khúc ${idx + 1}`;
+      const author = asOptionalString(rec.author);
+      docs.push(
+        buildDoc({
+          idPrefix: 'yuanqu',
+          index: idx + 1,
+          collection: '元曲',
+          collectionVi: 'Nguyên Khúc',
+          tier: 3,
+          workTitleOriginal: title,
+          workTitleVi: `Nguyên Khúc — ${title}`,
+          authorOriginal: author,
+          dynasty: asOptionalString(rec.dynasty) ?? 'Nguyên',
+          chapter: null,
+          section: null,
+          paragraphs,
+          genre: 'yuanqu',
+          domains: ['yuanqu', 'cultural_reference'],
+          topics: ['nguyên khúc', author ?? ''].filter(Boolean),
+          evidenceRole: 'ILLUSTRATIVE_REFERENCE',
+          pointer: `$[${idx}]`,
+          ctx,
+        }),
+      );
+    });
+    return docs;
+  },
+};
+
+const caocaoParser: DatasetParserDefinition = {
+  id: 'tier3_caocao',
+  version: PARSER_VERSION,
+  collection: '曹操诗集',
+  collectionVi: 'Tào Tháo Thi Tập',
+  tier: 3,
+  matches: (p) => p.endsWith('曹操诗集/caocao.json'),
+  parse: (raw, ctx) => {
+    if (!Array.isArray(raw)) return [];
+    const docs: CanonicalRagDocument[] = [];
+    raw.forEach((item, idx) => {
+      const rec = item as { title?: string; paragraphs?: unknown[] };
+      const paragraphs = asStringArray(rec?.paragraphs);
+      if (paragraphs.length === 0) return;
+      const title = asOptionalString(rec.title) ?? `Bài ${idx + 1}`;
+      docs.push(
+        buildDoc({
+          idPrefix: 'caocao',
+          index: idx + 1,
+          collection: '曹操诗集',
+          collectionVi: 'Tào Tháo Thi Tập',
+          tier: 3,
+          workTitleOriginal: title,
+          workTitleVi: `Tào Tháo Thi Tập — ${title}`,
+          authorOriginal: '曹操',
+          authorVi: 'Tào Tháo',
+          dynasty: 'Đông Hán — Tam Quốc',
+          chapter: null,
+          section: null,
+          paragraphs,
+          genre: 'classical_poetry',
+          domains: ['classical_prose', 'cultural_reference'],
+          topics: ['tào tháo', 'kiến an', 'thơ cổ'],
+          evidenceRole: 'ILLUSTRATIVE_REFERENCE',
+          pointer: `$[${idx}]`,
+          ctx,
+        }),
+      );
+    });
+    return docs;
+  },
+};
+
+const nalanParser: DatasetParserDefinition = {
+  id: 'tier3_nalanxingde',
+  version: PARSER_VERSION,
+  collection: '纳兰性德',
+  collectionVi: 'Nạp Lan Tính Đức Thi Tập',
+  tier: 3,
+  matches: (p) => p.startsWith('纳兰性德/') && p.endsWith('.json'),
+  parse: (raw, ctx) => {
+    if (!Array.isArray(raw)) return [];
+    const docs: CanonicalRagDocument[] = [];
+    raw.forEach((item, idx) => {
+      // Verified schema: uses `para: string[]` (NOT `paragraphs`)!
+      const rec = item as { title?: string; author?: string; para?: unknown[]; paragraphs?: unknown[] };
+      const paragraphs = asStringArray(rec?.para ?? rec?.paragraphs);
+      if (paragraphs.length === 0) return;
+      const title = asOptionalString(rec.title) ?? `Từ ${idx + 1}`;
+      const author = asOptionalString(rec.author) ?? '纳兰性德';
+      docs.push(
+        buildDoc({
+          idPrefix: 'nalan',
+          index: idx + 1,
+          collection: '纳兰性德',
+          collectionVi: 'Nạp Lan Tính Đức Thi Tập',
+          tier: 3,
+          workTitleOriginal: title,
+          workTitleVi: `Nạp Lan Tính Đức — ${title}`,
+          authorOriginal: author,
+          authorVi: 'Nạp Lan Tính Đức',
+          dynasty: 'Thanh',
+          chapter: null,
+          section: null,
+          paragraphs,
+          genre: 'classical_poetry',
+          domains: ['cultural_reference'],
+          topics: ['nạp lan tính đức', 'từ đời thanh'],
+          evidenceRole: 'ILLUSTRATIVE_REFERENCE',
+          pointer: `$[${idx}]`,
+          ctx,
+        }),
+      );
+    });
+    return docs;
+  },
+};
+
+const wudaiParser: DatasetParserDefinition = {
+  id: 'tier3_wudaishici',
+  version: PARSER_VERSION,
+  collection: '五代诗词',
+  collectionVi: 'Ngũ Đại Thi Từ',
+  tier: 3,
+  matches: (p) => p.startsWith('五代诗词/') && p.endsWith('.json') && !p.endsWith('authors.json'),
+  parse: (raw, ctx) => {
+    // Handle `五代诗词/nantang/intro.json`: { title, desc: string[] }
+    if (!Array.isArray(raw) && raw && typeof raw === 'object') {
+      const obj = raw as { title?: string; desc?: unknown[] };
+      const desc = asStringArray(obj.desc);
+      if (desc.length === 0) return [];
+      const title = asOptionalString(obj.title) ?? '南唐二主词序';
+      return [
+        buildDoc({
+          idPrefix: 'wudai_intro',
+          index: 1,
+          collection: '五代诗词',
+          collectionVi: 'Ngũ Đại Thi Từ',
+          tier: 3,
+          workTitleOriginal: title,
+          workTitleVi: `Ngũ Đại Thi Từ — ${title}`,
+          authorOriginal: null,
+          dynasty: 'Ngũ Đại (Nam Đường)',
+          chapter: 'Nam Đường Nhị Chủ Từ',
+          section: null,
+          paragraphs: desc,
+          genre: 'five_dynasties',
+          domains: ['five_dynasties', 'literary_commentary', 'cultural_reference'],
+          topics: ['ngũ đại thi từ', 'nam đường'],
+          evidenceRole: 'CULTURAL_CONTEXT',
+          pointer: '$',
+          ctx,
+        }),
+      ];
+    }
+
+    if (!Array.isArray(raw)) return [];
+    const subCol = ctx.sourcePath.includes('huajianji') ? 'Hoa Gian Tập' : 'Nam Đường Nhị Chủ Từ';
+    const fileSlug = ctx.sourcePath.split('/').pop()?.replace('.json', '').replace(/[^a-z0-9]/gi, '_') ?? 'wd';
+    const docs: CanonicalRagDocument[] = [];
+    raw.forEach((item, idx) => {
+      const rec = item as {
+        title?: string;
+        rhythmic?: string;
+        author?: string;
+        paragraphs?: unknown[];
+        notes?: unknown[];
+      };
+      const baseParas = asStringArray(rec?.paragraphs);
+      if (baseParas.length === 0) return;
+      const notes = asStringArray(rec?.notes);
+      const paragraphs = notes.length > 0 ? [...baseParas, ...notes.map((n) => `【注】${n}`)] : baseParas;
+      const title = asOptionalString(rec.title) ?? asOptionalString(rec.rhythmic) ?? `Bài ${idx + 1}`;
+      const author = asOptionalString(rec.author);
+      docs.push(
+        buildDoc({
+          idPrefix: `wudai_${fileSlug.slice(0, 12)}`,
+          index: idx + 1,
+          collection: '五代诗词',
+          collectionVi: 'Ngũ Đại Thi Từ',
+          tier: 3,
+          workTitleOriginal: title,
+          workTitleVi: `${subCol} — ${title}`,
+          authorOriginal: author,
+          dynasty: 'Ngũ Đại',
+          chapter: asOptionalString(rec.rhythmic) ?? subCol,
+          section: subCol,
+          paragraphs,
+          genre: 'five_dynasties',
+          domains: ['five_dynasties', 'cultural_reference'],
+          topics: ['ngũ đại thi từ', subCol, author ?? ''].filter(Boolean),
+          evidenceRole: 'ILLUSTRATIVE_REFERENCE',
+          pointer: `$[${idx}]`,
+          ctx,
+        }),
+      );
+    });
+    return docs;
+  },
+};
+
+const shuimotangshiParser: DatasetParserDefinition = {
+  id: 'tier3_shuimotangshi',
+  version: PARSER_VERSION,
+  collection: '水墨唐诗',
+  collectionVi: 'Thủy Mặc Đường Thi',
+  tier: 3,
+  matches: (p) => p.endsWith('水墨唐诗/shuimotangshi.json'),
+  parse: (raw, ctx) => {
+    if (!Array.isArray(raw)) return [];
+    const docs: CanonicalRagDocument[] = [];
+    raw.forEach((item, idx) => {
+      const rec = item as { title?: string; author?: string; prologue?: string; paragraphs?: unknown[] };
+      const baseParas = asStringArray(rec?.paragraphs);
+      if (baseParas.length === 0) return;
+      const prologue = asOptionalString(rec.prologue);
+      const paragraphs = prologue ? [`【序】${prologue}`, ...baseParas] : baseParas;
+      const title = asOptionalString(rec.title) ?? `Bài ${idx + 1}`;
+      const author = asOptionalString(rec.author);
+      docs.push(
+        buildDoc({
+          idPrefix: 'shuimo',
+          index: idx + 1,
+          collection: '水墨唐诗',
+          collectionVi: 'Thủy Mặc Đường Thi',
+          tier: 3,
+          workTitleOriginal: title,
+          workTitleVi: `Thủy Mặc Đường Thi — ${title}`,
+          authorOriginal: author,
+          dynasty: 'Đường',
+          chapter: null,
+          section: null,
+          paragraphs,
+          genre: 'tang_poetry',
+          domains: ['tang_poetry', 'cultural_reference'],
+          topics: ['thủy mặc đường thi', 'đường thi', author ?? ''].filter(Boolean),
+          evidenceRole: 'ILLUSTRATIVE_REFERENCE',
+          pointer: `$[${idx}]`,
+          sourceEdition: 'shuimotangshi',
+          ctx,
+        }),
+      );
+    });
+    return docs;
+  },
+};
+
+const songciParser: DatasetParserDefinition = {
+  id: 'tier3_songci',
+  version: PARSER_VERSION,
+  collection: '宋词',
+  collectionVi: 'Tống Từ',
+  tier: 3,
+  matches: (p) => p.startsWith('宋词/') && p.endsWith('.json') && !p.includes('author.'),
+  parse: (raw, ctx) => {
+    if (!Array.isArray(raw)) return [];
+    const fileSlug = ctx.sourcePath.split('/').pop()?.replace('.json', '').replace(/[^a-z0-9]/gi, '_') ?? 'sc';
+    const is300 = ctx.sourcePath.includes('宋词三百首');
+    const docs: CanonicalRagDocument[] = [];
+    raw.forEach((item, idx) => {
+      const rec = item as { rhythmic?: string; author?: string; paragraphs?: unknown[]; tags?: unknown[] };
+      const paragraphs = asStringArray(rec?.paragraphs);
+      if (paragraphs.length === 0) return;
+      const rhythmic = asOptionalString(rec.rhythmic) ?? `Từ ${idx + 1}`;
+      const author = asOptionalString(rec.author);
+      const tags = asStringArray(rec?.tags);
+      docs.push(
+        buildDoc({
+          idPrefix: is300 ? 'songci300' : `songci_${fileSlug.slice(0, 10)}`,
+          index: idx + 1,
+          collection: '宋词',
+          collectionVi: is300 ? 'Tống Từ Tam Bách Thủ' : 'Tống Từ',
+          tier: 3,
+          workTitleOriginal: rhythmic,
+          workTitleVi: `Tống Từ — ${rhythmic}`,
+          authorOriginal: author,
+          dynasty: 'Tống',
+          chapter: rhythmic,
+          section: is300 ? 'Tống Từ Tam Bách Thủ' : null,
+          paragraphs,
+          genre: 'song_ci',
+          domains: ['song_ci', 'cultural_reference'],
+          topics: ['tống từ', rhythmic, author ?? '', ...tags].filter(Boolean),
+          evidenceRole: 'ILLUSTRATIVE_REFERENCE',
+          pointer: `$[${idx}]`,
+          sourceEdition: is300 ? 'songci_300' : fileSlug,
+          ctx,
+        }),
+      );
+    });
+    return docs;
+  },
+};
+
+/**
+ * Extensible generic Tier-3 poetry array parser for Batch C (全唐诗, 御定全唐詩).
  */
 const tier3PoetryArrayParser: DatasetParserDefinition = {
   id: 'tier3_generic_poetry_array',
@@ -1094,20 +1404,16 @@ const tier3PoetryArrayParser: DatasetParserDefinition = {
   collectionVi: 'Thơ Từ Cổ Điển (Tier 3)',
   tier: 3,
   matches: (p) =>
-    /^(全唐诗|御定全唐詩|宋词|五代诗词|元曲|曹操诗集|纳兰性德|水墨唐诗)\/.*\.json$/.test(p) &&
+    /^(全唐诗|御定全唐詩)\/.*\.json$/.test(p) &&
     !p.includes('/authors.') &&
+    !p.includes('/author.') &&
     !p.includes('/rank/'),
   parse: (raw, ctx) => {
     if (!Array.isArray(raw)) return [];
     const folder = ctx.sourcePath.split('/')[0];
-    const domain: RagDomain =
-      folder.includes('宋词')
-        ? 'song_ci'
-        : folder.includes('元曲')
-          ? 'yuanqu'
-          : folder.includes('五代')
-            ? 'five_dynasties'
-            : 'tang_poetry';
+    const fileSlug = ctx.sourcePath.split('/').pop()?.replace('.json', '').replace(/[^a-z0-9]/gi, '_') ?? 'p';
+    const isSong = ctx.sourcePath.includes('poet.song.');
+    const domain: RagDomain = isSong ? 'song_poetry' : 'tang_poetry';
     const docs: CanonicalRagDocument[] = [];
     raw.forEach((item, idx) => {
       const rec = item as {
@@ -1124,15 +1430,15 @@ const tier3PoetryArrayParser: DatasetParserDefinition = {
       const author = asOptionalString(rec.author);
       docs.push(
         buildDoc({
-          idPrefix: `t3_${folder.slice(0, 2)}`,
+          idPrefix: `t3_${fileSlug.slice(0, 12)}`,
           index: idx + 1,
           collection: folder,
-          collectionVi: folder,
+          collectionVi: isSong ? 'Toàn Tống Thi' : folder,
           tier: 3,
           workTitleOriginal: title,
           workTitleVi: null,
           authorOriginal: author,
-          dynasty: asOptionalString(rec.dynasty),
+          dynasty: asOptionalString(rec.dynasty) ?? (isSong ? 'Tống' : 'Đường'),
           chapter: asOptionalString(rec.rhythmic),
           section: null,
           paragraphs,
@@ -1170,6 +1476,12 @@ export const PARSER_REGISTRY: ReadonlyArray<DatasetParserDefinition> = [
   sanzijingNewParser,
   qianziwenParser,
   baijiaxingParser,
+  yuanquParser,
+  caocaoParser,
+  nalanParser,
+  wudaiParser,
+  shuimotangshiParser,
+  songciParser,
   tier3PoetryArrayParser,
 ];
 

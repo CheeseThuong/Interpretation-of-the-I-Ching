@@ -1,8 +1,16 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.schema.json",
   "functions": {
-    "api/**/*.ts": {
-      "includeFiles": "data/rag/**"
+    "api/ai/*.ts": {
+      "maxDuration": 60,
+      "includeFiles": "data/rag/{corpus.json,documents.json,manifest.json}"
+    },
+    "api/rag/*.ts": {
+      "maxDuration": 60,
+      "includeFiles": "data/rag/{corpus.json,documents.json,manifest.json}"
+    },
+    "api/*.ts": {
+      "maxDuration": 30
     }
   }
 }
-
