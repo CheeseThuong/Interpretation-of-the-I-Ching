@@ -36,6 +36,10 @@ describe('Phase 07 — Full 12-Palace Report, 4+4 Axes, 8 Chapters & Consistency
       expect(p.sections.K_realLifeInterpretation.length).toBeGreaterThan(10);
       expect(p.sections.L_practicalAdvice.length).toBeGreaterThan(0);
       expect(p.sections.M_classicalEvidence.ruleIds.length).toBeGreaterThan(0);
+      // V5 Section 10 & 11: Full A–N 14 sections + 8-layer reasoning trace
+      expect(p.sectionsV5.B_majorStars.length).toBeGreaterThan(0);
+      expect(p.sectionsV5.N_classicalCitations.length).toBeGreaterThan(0);
+      expect(p.eightLayerTrace.length).toBe(8);
     }
 
     // Cung Thân dedicated analysis does not assert absolute age 30 rule

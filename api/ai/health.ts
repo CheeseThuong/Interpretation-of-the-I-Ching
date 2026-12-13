@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
 import { getRagIndexStatus } from '../../src/lib/rag/retriever.ts';
 import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.ts';
 import type { OllamaHealthResponse, OllamaModelInfo } from '../../src/types/rag.ts';
@@ -56,11 +57,33 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
   const numCtx = Number(process.env.OLLAMA_NUM_CTX) || 8192;
   const ragIndex = await getRagIndexStatus();
 
-  const onVercel = isRunningOnVercel();
-  const cloudConfig = resolveCloudAiConfig(req);
+  const remoteEnabled = isRemoteAiEnabled();
+  const ollamaEnabled = isOllamaHttpEnabled();
 
-  // On Vercel Cloud (or when user explicitly supplies a BYOK key), prioritize Cloud Qwen AI immediately!
-  if ((onVercel || cloudConfig?.source === 'user-byok') && cloudConfig) {
+  if (!remoteEnabled && !ollamaEnabled) {
+    return sendJson(res, 200, {
+      online: false,
+      mode: 'algorithmic-rag',
+      baseUrl: 'browser://webgpu-local',
+      configuredChatModel: 'Qwen3-4B-q4f16_1-MLC',
+      configuredEmbedModel: 'lexical-only-local',
+      numCtx: 4096,
+      models: [],
+      chatModels: [],
+      embedModels: [],
+      hasConfiguredChatModel: false,
+      hasConfiguredEmbedModel: false,
+      ragIndex,
+      guideLine:
+        'Chế độ V5 Zero Remote API đang bật: suy luận AI chạy trực tiếp trong trình duyệt (WebGPU/WebLLM) và truy xuất cổ thư cục bộ qua IndexedDB.',
+    });
+  }
+
+  const onVercel = isRunningOnVercel();
+  const cloudConfig = remoteEnabled ? resolveCloudAiConfig(req) : null;
+
+  // Prioritize Cloud Qwen AI whenever a cloud API key (Vercel env, .env.local, or BYOK) is configured!
+  if (cloudConfig) {
     return sendJson(res, 200, {
       online: true,
       mode: 'cloud-ai',
@@ -83,7 +106,7 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
     });
   }
 
-  const skipLocalOllama = onVercel && /localhost|127\.0\.0\.1/.test(configuredUrl);
+  const skipLocalOllama = !ollamaEnabled || (onVercel && /localhost|127\.0\.0\.1/.test(configuredUrl));
 
   if (!skipLocalOllama) {
     for (const candidateUrl of getOllamaCandidateUrls(configuredUrl)) {

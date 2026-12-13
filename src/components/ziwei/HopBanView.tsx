@@ -5,12 +5,15 @@ import { Badge } from '@/components/ui/badge';
 import { evaluateHopBan, type HopBanMode } from '@/lib/synastry/hopBanEngine';
 import type { ZiWeiChart, ZiWeiChartInput } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
+import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
+import { buildHopBanContext } from '@/lib/ai/ziweiContextBuilder';
 
 interface HopBanViewProps {
   chartA: ZiWeiChart;
+  profileId?: string;
 }
 
-export const HopBanView: React.FC<HopBanViewProps> = ({ chartA }) => {
+export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => {
   const [mode, setMode] = useState<HopBanMode>('HON_NHAN');
   const [nameB, setNameB] = useState('Đối tác / Bạn đời');
   const [genderB, setGenderB] = useState<'male' | 'female'>(
@@ -80,7 +83,7 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA }) => {
                 className={cn(
                   'rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
                   mode === m.id
-                    ? 'border-jade bg-primary text-primary-foreground'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-muted-foreground hover:border-gold',
                 )}
               >
@@ -149,7 +152,7 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA }) => {
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div className="rounded-lg border border-border bg-card-soft/40 p-3">
-                    <div className="font-bold text-jade">{report.data!.personA.label}</div>
+                    <div className="font-bold text-primary">{report.data!.personA.label}</div>
                     <div className="mt-0.5 text-foreground">{ax.personAFact}</div>
                   </div>
                   <div className="rounded-lg border border-border bg-card-soft/40 p-3">
@@ -158,7 +161,7 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA }) => {
                   </div>
                 </div>
                 <p className="m-0 text-foreground">{ax.analysis}</p>
-                <div className="rounded-lg bg-jade-soft/25 px-3 py-2 text-foreground">
+                <div className="rounded-lg bg-accent/55 px-3 py-2 text-foreground">
                   <strong>Khuyến nghị ranh giới thực tế:</strong> {ax.practicalBoundary}
                 </div>
               </div>
@@ -168,7 +171,7 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA }) => {
           {/* Asymmetric Cross-Chart Phi Hóa */}
           <div className="oriental-card space-y-3 p-5 text-xs">
             <div className="inline-flex items-center gap-1.5 font-heading text-base font-bold text-foreground">
-              <ArrowRightLeft className="size-4 text-jade" />
+              <ArrowRightLeft className="size-4 text-primary" />
               Đối Chiếu Phi Hóa Hai Chiều (Bất Đối Xứng A → B và B → A)
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -198,6 +201,20 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA }) => {
               ))}
             </div>
           </div>
+
+          <ModuleAiAdvisor
+            mode="hop_ban"
+            scopeId={`${chartA.chartId}_vs_${yearB}-${monthB}-${dayB}-${hourB}-${genderB}`}
+            subKey={`hopban_${mode}`}
+            title={`Luận Giải AI Hợp Bàn (${report.data.modeLabel})`}
+            subtitle="Phân tích tương tác hai chiều A ↔ B bằng ngôn ngữ gần gũi: vì sao hợp, dễ va chạm ở đâu và nguyên tắc dung hòa thực tế."
+            buttonLabel="Luận Hợp Bàn 2 Lá Số bằng AI"
+            profileId={profileId}
+            chartId={chartA.chartId}
+            targetYear={chartA.annualLayer.targetYear}
+            buildContext={() => buildHopBanContext(report.data!)}
+            userRequest={`Hãy luận giải Hợp Bàn chế độ "${report.data.modeLabel}" giữa ${report.data.personA.label} và ${report.data.personB.label}, giải thích ngọn ngành cơ chế tương tác 2 chiều, điểm cộng hưởng, điểm dễ hiểu lầm và nguyên tắc dung hòa thực tế.`}
+          />
         </>
       )}
     </div>

@@ -33,16 +33,28 @@
   color: var(--text-secondary);
 }
 
-.kd-markdown h2,
+.kd-markdown h2 {
+  font-family: "Noto Serif", "Noto Serif SC", Georgia, serif;
+  color: var(--primary);
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 1.55rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.42rem;
+  border-bottom: 1.5px solid var(--border-gold);
+  line-height: 1.35;
+}
+
 .kd-markdown h3 {
   font-family: "Noto Serif", "Noto Serif SC", Georgia, serif;
   color: var(--text-primary);
+  font-size: 1.03rem;
   font-weight: 700;
-  margin-top: 1.6rem;
-  margin-bottom: 0.65rem;
-  padding-bottom: 0.45rem;
-  border-bottom: 1px solid var(--border-gold);
-  line-height: 1.35;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border-soft);
+  line-height: 1.38;
 }
 
 .kd-markdown h3:first-child,

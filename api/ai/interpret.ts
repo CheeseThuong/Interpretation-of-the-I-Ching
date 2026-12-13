@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
 import { retrieveForHexagramReading } from '../../src/lib/rag/retriever.js';
 import {
   buildInterpretUserPrompt,
@@ -10,6 +11,7 @@ import {
   resolveCloudAiConfig,
   streamCloudQwen,
 } from '../../src/lib/ai/cloudProvider.ts';
+import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.ts';
 import {
   buildAlgorithmicMarkdownReading,
   computeFullAlgorithmicAnalysis,
@@ -269,6 +271,19 @@ export default async function interpretHandler(
     return;
   }
 
+  if (!isRemoteAiEnabled() && !isOllamaHttpEnabled()) {
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(
+      JSON.stringify({
+        code: 'REMOTE_AI_DISABLED',
+        error:
+          'Tuyến HTTP luận giải AI/Ollama cũ đang tắt mặc định theo chuẩn V5 Zero Remote API. Hãy sử dụng Local Qwen trên trình duyệt hoặc bộ phân tích Lục Hào cục bộ.',
+      }),
+    );
+    return;
+  }
+
   let payload: InterpretHexagramPayload & { citationsOnly?: boolean; skipCache?: boolean };
   try {
     payload = (await readRequestBody(req)) as InterpretHexagramPayload & {
@@ -421,18 +436,18 @@ export default async function interpretHandler(
     const onVercel = isRunningOnVercel();
     const isVercelLocalhost = onVercel && /localhost|127\.0\.0\.1/.test(baseUrl);
     const cloudConfig = resolveCloudAiConfig(req);
-    const preferCloudFirst = Boolean(cloudConfig && (onVercel || cloudConfig.source === 'user-byok'));
+    const preferCloudFirst = Boolean(cloudConfig);
 
     const runCloudTier = async (): Promise<boolean> => {
       if (!cloudConfig) return false;
       const cloudRes = await streamCloudQwen({
         config: cloudConfig,
         preferredModel: selectedModel,
-        systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
+        systemPrompt: `${ICHING_OLLAMA_SYSTEM_PROMPT}\n\nQUY TẮC TRÌNH BÀY SẠCH: Không in bất kỳ mã hệ thống, nhãn [ID:...], [Dữ kiện...], (DIRECT_RULE_SOURCE) hay tên model AI nào. Viết tiếng Việt rõ ràng, giải thích ngọn ngành từng quẻ/hào sang ngôn ngữ đời thường, đoạn ngắn 3–5 dòng và kết thúc trọn vẹn câu chữ.`,
         userPrompt,
         enableThinking: Boolean(payload.enableThinking),
-        temperature: 0.65,
-        maxTokens: 2400,
+        temperature: 0.55,
+        maxTokens: 4096,
         signal: abortController.signal,
         onMeta: (model) => {
           writeSseEvent(res, {
@@ -447,12 +462,13 @@ export default async function interpretHandler(
       });
 
       if (cloudRes.ok && cloudRes.content.trim()) {
+        const cleanContent = sanitizeAiDisplayMarkdown(cloudRes.content);
         saveInterpretCache(cacheKey, {
           model: cloudRes.model,
           engine: 'cloud-ai',
           citations: combinedCitations,
           thinking: cloudRes.thinking,
-          content: cloudRes.content,
+          content: cleanContent,
           createdAt: Date.now(),
         });
         writeSseEvent(res, {

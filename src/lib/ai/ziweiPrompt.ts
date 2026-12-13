@@ -58,12 +58,13 @@ export function buildZiWeiContextPrompt(params: {
         const tr = s.transformations.map((t) => `${t.type}[${t.layer}]`).join(',');
         return `${s.name}${s.brightness ? `(${s.brightness})` : ''}${tr ? ` [${tr}]` : ''}`;
       });
-    const minors = p.stars
-      .filter((s) => s.category !== 'chinh_tinh' && s.category !== 'thai_tue' && s.category !== 'bac_si')
-      .map((s) => {
-        const tr = s.transformations.map((t) => `${t.type}[${t.layer}]`).join(',');
-        return `${s.name}${tr ? ` [${tr}]` : ''}`;
-      });
+    const goodMinors = p.stars
+      .filter((s) => s.category !== 'chinh_tinh' && s.category !== 'trang_sinh' && (s.nature ?? 'cat') === 'cat')
+      .map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}`);
+    const badMinors = p.stars
+      .filter((s) => s.category !== 'chinh_tinh' && s.category !== 'trang_sinh' && s.nature === 'hung')
+      .map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}`);
+    const trangSinh = p.stars.find((s) => s.category === 'trang_sinh');
     const flags = [
       p.isMenh ? 'MỆNH' : '',
       p.isThan ? 'THÂN' : '',
@@ -71,7 +72,7 @@ export function buildZiWeiContextPrompt(params: {
       p.hasTuan ? 'Tuần' : '',
       p.hasTriet ? 'Triệt' : '',
     ].filter(Boolean);
-    return `- Cung ${p.palaceName} (${p.stem} ${p.branch} · ${p.element}${flags.length ? ` · ${flags.join(', ')}` : ''}) | Đại Hạn ${p.majorPeriodStartAge}–${p.majorPeriodEndAge} tuổi\n  Chính tinh: ${majors.join(', ') || 'Vô Chính Diệu'}\n  Phụ tinh chính: ${minors.join(', ') || '—'}`;
+    return `- Cung ${p.palaceName} (${p.stem} ${p.branch} · ${p.element}${flags.length ? ` · ${flags.join(', ')}` : ''}) | Đại Hạn ${p.majorPeriodStartAge}–${p.majorPeriodEndAge} tuổi | Tiểu Hạn ${p.tieuHan ?? '—'} | Nguyệt Hạn ${(p.nguyetHan ?? []).join(',') || '—'}${trangSinh ? ` | Vòng Tràng Sinh: ${trangSinh.name}` : ''}\n  Chính tinh: ${majors.join(', ') || 'Vô Chính Diệu'}\n  Cát tinh: ${goodMinors.join(', ') || '—'}\n  Sát/Hung/Bại tinh: ${badMinors.join(', ') || '—'}`;
   };
 
   const lines: string[] = [

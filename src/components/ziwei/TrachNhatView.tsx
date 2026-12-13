@@ -9,12 +9,15 @@ import {
 } from '@/lib/electional/trachNhatEngine';
 import type { ZiWeiChart } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
+import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
+import { buildTrachNhatContext } from '@/lib/ai/ziweiContextBuilder';
 
 interface TrachNhatViewProps {
   chart: ZiWeiChart;
+  profileId?: string;
 }
 
-export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart }) => {
+export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart, profileId }) => {
   const now = new Date();
   const [day, setDay] = useState(now.getDate());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -101,7 +104,7 @@ export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart }) => {
               <p className="mt-1 mb-0 text-muted-foreground">
                 Tiết khí: <strong>{result.data.solarTerm}</strong> · Tháng tiết khí:{' '}
                 <strong>{result.data.monthPillar.label}</strong> · Trực:{' '}
-                <strong className="text-jade">{result.data.officer.name}</strong> ({result.data.officer.meaning})
+                <strong className="text-primary">{result.data.officer.name}</strong> ({result.data.officer.meaning})
               </p>
             </div>
             <Badge
@@ -119,7 +122,7 @@ export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart }) => {
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="rounded-xl border border-border bg-card-soft/40 p-3.5">
-              <div className="font-bold text-jade">Thập Nhị Kiến Trừ — Trực {result.data.officer.name}</div>
+              <div className="font-bold text-primary">Thập Nhị Kiến Trừ — Trực {result.data.officer.name}</div>
               <p className="mt-1 mb-0 text-foreground">{result.data.officer.traditionalUsage}</p>
             </div>
             <div
@@ -137,7 +140,7 @@ export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart }) => {
 
           <div>
             <div className="mb-2 inline-flex items-center gap-1.5 font-bold text-foreground">
-              <Clock className="size-3.5 text-jade" />
+              <Clock className="size-3.5 text-primary" />
               6 Giờ Hoàng Đạo trong ngày (Bảng Thanh Long Hoàng Đạo):
             </div>
             <div className="flex flex-wrap gap-2">
@@ -157,6 +160,20 @@ export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart }) => {
             <div>Rules: <code>{result.data.rulesApplied.join(' · ')}</code></div>
             <div className="mt-1">{result.data.practicalReminder}</div>
           </div>
+
+          <ModuleAiAdvisor
+            mode="trach_nhat"
+            scopeId={`${chart.chartId}_trachnhat_${year}-${month}-${day}`}
+            subKey={`trachnhat_${purpose}`}
+            title={`Luận Giải AI Trạch Nhật — Ngày ${day}/${month}/${year}`}
+            subtitle="Giải thích rõ ý nghĩa Trực Kiến Trừ, tương quan tuổi mệnh chủ, khung Giờ Hoàng Đạo và việc nên làm/nên tránh theo mục đích thực tế."
+            buttonLabel="Luận Ngày Giờ Cát Lành bằng AI"
+            profileId={profileId}
+            chartId={chart.chartId}
+            targetYear={year}
+            buildContext={() => buildTrachNhatContext(result.data!, chart)}
+            userRequest={`Hãy giải thích chi tiết ngày ${day}/${month}/${year} cho việc "${result.data.purposeLabel}" đối chiếu với tuổi ${chart.pillars.year.label}, hướng dẫn chọn khung Giờ Hoàng Đạo và việc nên ưu tiên/tránh.`}
+          />
         </div>
       )}
     </div>

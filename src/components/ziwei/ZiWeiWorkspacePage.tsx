@@ -1,23 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Calendar,
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Download,
-  Eye,
   FileText,
-  GitBranch,
   History,
   Image as ImageIcon,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
+  Pencil,
   Plus,
   Printer,
   Save,
   Scale,
+  ShieldCheck,
   Trash2,
+  UserCheck,
   Users,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -26,15 +32,25 @@ import {
   calculateZiWeiChart,
   exportReportToMarkdown,
   type PalaceKey,
+  type PlacedStar,
+  type ZiWeiChart,
   type ZiWeiChartInput,
 } from '@/lib/ziwei';
 import { CANH_GIO_LIST } from '@/lib/calendar';
 import {
-  deleteBirthProfile,
-  listBirthProfiles,
-  saveBirthProfile,
-  type SavedBirthProfile,
-} from '@/lib/memory/birthProfiles';
+  ensureDeviceCacheReady,
+  listProfiles,
+  listProfilesSync,
+  removeProfile,
+  subscribeDeviceCache,
+  upsertProfile,
+  type StoredProfileRecord,
+} from '@/lib/storage/deviceCache';
+import {
+  buildChartOverviewContext,
+  buildMenhPalaceContext,
+} from '@/lib/ai/ziweiContextBuilder';
+import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
 import { NatalChartForm } from './NatalChartForm';
 import { NatalChartGrid, type ChartDisplayOptions } from './NatalChartGrid';
 import { PalaceInspector } from './PalaceInspector';
@@ -46,16 +62,68 @@ import { TrachNhatView } from './TrachNhatView';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
 import { cn } from '@/lib/utils';
 
-type WorkspaceMode = 'studio' | 'report' | 'temporal' | 'bazi' | 'hopban' | 'trachnhat';
+type WorkspaceMode =
+  | 'studio'
+  | 'overview'
+  | 'menh'
+  | 'report'
+  | 'temporal'
+  | 'bazi'
+  | 'hopban'
+  | 'trachnhat';
+
+const ACTIVE_PROFILE_STORAGE_KEY = 'chudich_active_profile_id_v6';
+
+function buildProfileSummary(chart: ZiWeiChart): StoredProfileRecord['summary'] {
+  const menh = chart.palaces.find((p) => p.isMenh);
+  return {
+    solarLabel: `${chart.solarDate.day}/${chart.solarDate.month}/${chart.solarDate.year}`,
+    lunarLabel: `${chart.lunarDate.day}/${chart.lunarDate.month}${chart.lunarDate.isLeap ? ' (Nhuận)' : ''}/${chart.lunarDate.year}`,
+    canChiYear: chart.pillars.year.label,
+    banMenh: chart.banMenh.name,
+    cucName: chart.cuc.name,
+    menhBranch: menh?.branch ?? '—',
+    thanCu: chart.thanCuPalaceName,
+  };
+}
 
 const ZiWeiWorkspacePage: React.FC = () => {
-  const [profiles, setProfiles] = useState<SavedBirthProfile[]>(listBirthProfiles);
+  const [profiles, setProfiles] = useState<StoredProfileRecord[]>(() => listProfilesSync());
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeInput, setActiveInput] = useState<ZiWeiChartInput | null>(null);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState<boolean>(() => {
+    try {
+      const savedId = localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
+      const list = listProfilesSync();
+      return !(savedId && list.some((p) => p.id === savedId));
+    } catch {
+      return true;
+    }
+  });
+  const [activeInput, setActiveInput] = useState<ZiWeiChartInput | null>(() => {
+    try {
+      const savedId = localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
+      const list = listProfilesSync();
+      const found = savedId ? list.find((p) => p.id === savedId) : undefined;
+      return found ? found.input : null;
+    } catch {
+      return null;
+    }
+  });
+
   const [candidateHours, setCandidateHours] = useState<number[] | null>(null);
   const [selectedPalaceKey, setSelectedPalaceKey] = useState<PalaceKey>('menh');
+  const [selectedStar, setSelectedStar] = useState<PlacedStar | null>(null);
+  const [fullscreenChart, setFullscreenChart] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('studio');
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const [displayOptions, setDisplayOptions] = useState<ChartDisplayOptions>({
     showLinks: true,
@@ -63,7 +131,35 @@ const ZiWeiWorkspacePage: React.FC = () => {
     showSixHarmony: false,
     showFlanking: false,
     showAnnualLayer: true,
+    showTuHoaBadges: true,
+    zoomScale: 1,
   });
+
+  // Hydrate profiles from IndexedDB and stay synced across tabs
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      await ensureDeviceCacheReady();
+      const list = await listProfiles();
+      if (!active) return;
+      setProfiles(list);
+      if (activeProfileId && !activeInput) {
+        const match = list.find((p) => p.id === activeProfileId);
+        if (match) {
+          setActiveInput(match.input);
+          setIsFormOpen(false);
+        }
+      }
+    };
+    void refresh();
+    const unsub = subscribeDeviceCache((kind) => {
+      if (kind === 'profiles' || kind === 'all') void refresh();
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [activeProfileId, activeInput]);
 
   const activeChart = useMemo(() => {
     if (!activeInput) return null;
@@ -74,34 +170,97 @@ const ZiWeiWorkspacePage: React.FC = () => {
     }
   }, [activeInput]);
 
-  const handleCreateSubmit = (input: ZiWeiChartInput, candidates?: number[]) => {
-    setActiveInput(input);
+  const persistActiveId = (id: string | null) => {
+    setActiveProfileId(id);
+    try {
+      if (id) localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, id);
+      else localStorage.removeItem(ACTIVE_PROFILE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  /**
+   * Handles both Create New Profile and Edit Existing Profile in-place (Full CRUD, zero duplicates).
+   */
+  const handleCreateOrUpdateSubmit = async (input: ZiWeiChartInput, candidates?: number[]) => {
+    const compiled = calculateZiWeiChart(input);
+    const saved = await upsertProfile({
+      existingId: editingProfileId ?? undefined,
+      input,
+      summary: buildProfileSummary(compiled),
+    });
+    const nextList = await listProfiles();
+    setProfiles(nextList);
+    persistActiveId(saved.id);
+    setActiveInput(saved.input);
+    setEditingProfileId(null);
+    setIsFormOpen(false);
     setCandidateHours(candidates ?? null);
     setSelectedPalaceKey('menh');
-    setSavedNotice(false);
+    setSelectedStar(null);
+    setSavedNotice(editingProfileId ? 'Đã cập nhật hồ sơ & lưu đồng bộ' : 'Đã lưu tự động vào thiết bị');
   };
 
-  const handleSaveCurrent = () => {
-    if (!activeInput) return;
-    saveBirthProfile(activeInput);
-    setProfiles(listBirthProfiles());
-    setSavedNotice(true);
+  const handleSaveCurrent = async () => {
+    if (!activeInput || !activeChart) return;
+    const saved = await upsertProfile({
+      existingId: activeProfileId ?? undefined,
+      input: activeInput,
+      summary: buildProfileSummary(activeChart),
+    });
+    setProfiles(await listProfiles());
+    persistActiveId(saved.id);
+    setSavedNotice('Đã lưu đầy đủ hồ sơ vào thiết bị');
   };
 
-  const handleDeleteProfile = (id: string) => {
-    deleteBirthProfile(id);
-    setProfiles(listBirthProfiles());
+  const handleStartEditProfile = (prof: StoredProfileRecord) => {
+    setEditingProfileId(prof.id);
+    setActiveInput(prof.input);
+    persistActiveId(prof.id);
+    setIsFormOpen(true);
+    setSavedNotice(null);
+  };
+
+  const handleDeleteProfile = async (id: string) => {
+    await removeProfile(id);
+    const nextList = await listProfiles();
+    setProfiles(nextList);
+    if (activeProfileId === id) {
+      persistActiveId(null);
+      setActiveInput(null);
+      setEditingProfileId(null);
+      setIsFormOpen(true);
+    }
   };
 
   const updateTargetYear = (delta: number) => {
     if (!activeInput) return;
     const currentYear = activeInput.targetYear ?? new Date().getFullYear();
-    setActiveInput({ ...activeInput, targetYear: currentYear + delta });
+    const updated = { ...activeInput, targetYear: currentYear + delta };
+    setActiveInput(updated);
+    if (activeProfileId) {
+      const compiled = calculateZiWeiChart(updated);
+      void upsertProfile({
+        existingId: activeProfileId,
+        input: updated,
+        summary: buildProfileSummary(compiled),
+      });
+    }
   };
 
   const setExactTargetYear = (year: number) => {
     if (!activeInput) return;
-    setActiveInput({ ...activeInput, targetYear: year });
+    const updated = { ...activeInput, targetYear: year };
+    setActiveInput(updated);
+    if (activeProfileId) {
+      const compiled = calculateZiWeiChart(updated);
+      void upsertProfile({
+        existingId: activeProfileId,
+        input: updated,
+        summary: buildProfileSummary(compiled),
+      });
+    }
   };
 
   const handleExportReportJson = () => {
@@ -131,21 +290,25 @@ const ZiWeiWorkspacePage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const editingProfile = editingProfileId
+    ? profiles.find((p) => p.id === editingProfileId) ?? null
+    : null;
+
   return (
     <div className="fade-in mx-auto w-[min(1440px,calc(100%-24px))] py-6 md:py-8">
       <div className="flex flex-col gap-5 lg:flex-row">
-        {/* Collapsible Left Sidebar: Profiles & Quick Navigation */}
+        {/* Collapsible Left Sidebar: Full CRUD Profiles synced via IndexedDB */}
         <aside
           className={cn(
             'oriental-card shrink-0 transition-all',
-            sidebarOpen ? 'w-full lg:w-[250px]' : 'w-full lg:w-[52px]',
+            sidebarOpen ? 'w-full lg:w-[270px]' : 'w-full lg:w-[52px]',
           )}
         >
           <div className="flex items-center justify-between border-b border-border p-3">
             {sidebarOpen && (
               <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-gold-soft uppercase">
                 <History className="size-3.5" />
-                Hồ Sơ Mệnh Chủ
+                Hồ Sơ Đã Lưu ({profiles.length})
               </span>
             )}
             <button
@@ -163,10 +326,14 @@ const ZiWeiWorkspacePage: React.FC = () => {
               <Button
                 size="sm"
                 onClick={() => {
+                  setEditingProfileId(null);
                   setActiveInput(null);
+                  persistActiveId(null);
                   setCandidateHours(null);
+                  setIsFormOpen(true);
+                  setSavedNotice(null);
                 }}
-                className="w-full justify-start text-xs"
+                className="w-full justify-start bg-primary text-xs text-primary-foreground"
               >
                 <Plus className="mr-1.5 size-3.5" />
                 Lập lá số mới
@@ -174,36 +341,64 @@ const ZiWeiWorkspacePage: React.FC = () => {
 
               {profiles.length === 0 ? (
                 <p className="m-0 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-                  Chưa có hồ sơ đã lưu. Lập lá số và bấm <strong>Lưu hồ sơ</strong> để đối chiếu lâu dài.
+                  Chưa có hồ sơ nào. Lập lá số để hệ thống tự động lưu đầy đủ thông tin và đồng bộ lịch sử trên thiết bị này.
                 </p>
               ) : (
                 <div className="space-y-1.5">
-                  {profiles.map((prof) => (
-                    <div
-                      key={prof.id}
-                      className="flex items-center justify-between gap-1 rounded-lg border border-border bg-card-soft/50 px-2.5 py-2 text-xs hover:border-gold"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveInput(prof.input);
-                          setCandidateHours(null);
-                          setSelectedPalaceKey('menh');
-                        }}
-                        className="min-w-0 flex-1 truncate text-left font-medium text-foreground"
+                  {profiles.map((prof) => {
+                    const isActive = activeProfileId === prof.id && !isFormOpen;
+                    return (
+                      <div
+                        key={prof.id}
+                        className={cn(
+                          'flex items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs transition-colors',
+                          isActive
+                            ? 'border-gold bg-accent/65 font-semibold'
+                            : 'border-border bg-card-soft/50 hover:border-gold',
+                        )}
                       >
-                        {prof.label}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Xóa hồ sơ ${prof.label}`}
-                        onClick={() => handleDeleteProfile(prof.id)}
-                        className="shrink-0 p-1 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            persistActiveId(prof.id);
+                            setEditingProfileId(null);
+                            setActiveInput(prof.input);
+                            setIsFormOpen(false);
+                            setCandidateHours(null);
+                            setSelectedPalaceKey('menh');
+                            setSelectedStar(null);
+                            setSavedNotice(null);
+                          }}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="truncate font-medium text-foreground">{prof.label}</div>
+                          {prof.summary && (
+                            <div className="truncate text-[10px] text-muted-foreground">
+                              {prof.summary.canChiYear} · {prof.summary.cucName}
+                            </div>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Chỉnh sửa hồ sơ ${prof.label}`}
+                          title="Chỉnh sửa đầy đủ thông tin hồ sơ"
+                          onClick={() => handleStartEditProfile(prof)}
+                          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-card hover:text-gold-soft"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Xóa hồ sơ ${prof.label}`}
+                          title="Xóa hồ sơ"
+                          onClick={() => void handleDeleteProfile(prof.id)}
+                          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-card hover:text-destructive"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -212,8 +407,21 @@ const ZiWeiWorkspacePage: React.FC = () => {
 
         {/* Main Workspace Area */}
         <div className="min-w-0 flex-1 space-y-5">
-          {!activeChart ? (
-            <NatalChartForm onSubmit={handleCreateSubmit} />
+          {isFormOpen || !activeChart ? (
+            <NatalChartForm
+              key={editingProfileId ?? 'new-chart'}
+              initialInput={activeInput ?? undefined}
+              editingLabel={editingProfile?.label}
+              onCancelEdit={
+                activeInput
+                  ? () => {
+                      setEditingProfileId(null);
+                      setIsFormOpen(false);
+                    }
+                  : undefined
+              }
+              onSubmit={(inp, cands) => void handleCreateOrUpdateSubmit(inp, cands)}
+            />
           ) : (
             <>
               {/* Chart Studio Toolbar */}
@@ -222,19 +430,23 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setActiveInput(null)}
+                    onClick={() => {
+                      setEditingProfileId(activeProfileId);
+                      setIsFormOpen(true);
+                    }}
                     className="text-xs"
                   >
+                    <Pencil className="mr-1.5 size-3.5 text-gold-soft" />
                     Sửa thông tin sinh
                   </Button>
                   <Button
                     size="sm"
                     variant={savedNotice ? 'secondary' : 'outline'}
-                    onClick={handleSaveCurrent}
+                    onClick={() => void handleSaveCurrent()}
                     className="text-xs"
                   >
-                    <Save className="mr-1.5 size-3.5" />
-                    {savedNotice ? 'Đã lưu hồ sơ' : 'Lưu hồ sơ'}
+                    <Save className="mr-1.5 size-3.5 text-primary" />
+                    {savedNotice ? 'Đã lưu đồng bộ' : 'Lưu hồ sơ'}
                   </Button>
                   <Button
                     size="sm"
@@ -294,14 +506,24 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Display toggles */}
+                {/* Display toggles + Zoom + Fullscreen + Validator Status */}
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {activeChart.validationReport && (
+                    <span
+                      title={`Kiểm định tự động: ${activeChart.validationReport.overallStatus} (${activeChart.validationReport.totalChecksRun} tiêu chí)`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border-gold bg-accent px-2 py-1.5 text-[11px] font-semibold text-gold-soft"
+                    >
+                      <ShieldCheck className="size-3.5" />
+                      {activeChart.validationReport.overallStatus}
+                    </span>
+                  )}
                   {(
                     [
-                      { key: 'showLinks', label: 'Đường liên kết', icon: GitBranch },
-                      { key: 'showMinorStars', label: 'Phụ tinh', icon: Eye },
-                      { key: 'showSixHarmony', label: 'Nhị hợp', icon: GitBranch },
-                      { key: 'showAnnualLayer', label: 'Sao lưu', icon: Eye },
+                      { key: 'showLinks', label: 'Đường liên kết' },
+                      { key: 'showMinorStars', label: 'Phụ tinh' },
+                      { key: 'showTuHoaBadges', label: 'Tứ Hóa' },
+                      { key: 'showSixHarmony', label: 'Nhị hợp' },
+                      { key: 'showAnnualLayer', label: 'Sao lưu' },
                     ] as const
                   ).map(({ key, label }) => (
                     <button
@@ -313,17 +535,62 @@ const ZiWeiWorkspacePage: React.FC = () => {
                       className={cn(
                         'rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors',
                         displayOptions[key]
-                          ? 'border-jade bg-jade-soft text-foreground'
+                          ? 'border-gold bg-accent text-foreground font-semibold'
                           : 'border-border bg-card text-muted-foreground',
                       )}
                     >
                       {label}
                     </button>
                   ))}
+                  <div className="inline-flex items-center rounded-lg border border-border bg-card">
+                    <button
+                      type="button"
+                      aria-label="Thu nhỏ lá số"
+                      onClick={() =>
+                        setDisplayOptions((prev) => ({
+                          ...prev,
+                          zoomScale: Math.max(0.85, Number(((prev.zoomScale ?? 1) - 0.05).toFixed(2))),
+                        }))
+                      }
+                      className="p-1.5 text-muted-foreground hover:text-foreground"
+                    >
+                      <ZoomOut className="size-3.5" />
+                    </button>
+                    <span className="px-1 font-mono text-[11px] text-muted-foreground">
+                      {Math.round((displayOptions.zoomScale ?? 1) * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Phóng to lá số"
+                      onClick={() =>
+                        setDisplayOptions((prev) => ({
+                          ...prev,
+                          zoomScale: Math.min(1.15, Number(((prev.zoomScale ?? 1) + 0.05).toFixed(2))),
+                        }))
+                      }
+                      className="p-1.5 text-muted-foreground hover:text-foreground"
+                    >
+                      <ZoomIn className="size-3.5" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={fullscreenChart ? 'Thu gọn khung lá số' : 'Mở rộng lá số toàn chiều ngang'}
+                    onClick={() => setFullscreenChart((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium text-muted-foreground hover:border-gold hover:text-foreground"
+                  >
+                    {fullscreenChart ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                  </button>
                 </div>
               </div>
 
-              {/* Birth Time Candidates Switcher (if Period or Unknown mode was selected) */}
+              {savedNotice && (
+                <div className="rounded-xl border border-border-gold bg-accent/55 px-3.5 py-2 text-xs font-medium text-foreground">
+                  {savedNotice}
+                </div>
+              )}
+
+              {/* Birth Time Candidates Switcher */}
               {candidateHours && candidateHours.length > 1 && activeInput && (
                 <div className="oriental-card-gold space-y-2 p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -346,7 +613,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                           className={cn(
                             'rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
                             isCurrent
-                              ? 'border-jade bg-primary text-primary-foreground'
+                              ? 'border-primary bg-primary text-primary-foreground'
                               : 'border-border bg-card text-foreground hover:border-gold',
                           )}
                         >
@@ -358,12 +625,14 @@ const ZiWeiWorkspacePage: React.FC = () => {
                 </div>
               )}
 
-              {/* 6-View Research Studio Mode Bar (V3) */}
+              {/* 8-Tab Separated Studio Navigation Bar */}
               <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5">
                 {(
                   [
                     { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
-                    { id: 'report', label: 'Báo Cáo (12 Cung · 12 Chương)', icon: BookOpen },
+                    { id: 'overview', label: 'Tổng Quan Lá Số', icon: Compass },
+                    { id: 'menh', label: 'Luận Cung Mệnh', icon: UserCheck },
+                    { id: 'report', label: 'Báo Cáo 12 Cung · 12 Chương', icon: BookOpen },
                     { id: 'temporal', label: 'Vận Hạn · Khảo Giờ', icon: Calendar },
                     { id: 'bazi', label: 'Bát Tự & Hội Luận', icon: Scale },
                     { id: 'hopban', label: 'Hợp Bàn (2 Lá Số)', icon: Users },
@@ -375,7 +644,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     type="button"
                     onClick={() => setWorkspaceMode(mode.id)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors',
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
                       workspaceMode === mode.id
                         ? 'bg-primary text-primary-foreground shadow-xs'
                         : 'text-muted-foreground hover:bg-card hover:text-foreground',
@@ -389,24 +658,78 @@ const ZiWeiWorkspacePage: React.FC = () => {
 
               {/* Active Workspace View */}
               {workspaceMode === 'studio' && (
-                <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.45fr_0.95fr]">
+                <div
+                  className={cn(
+                    'grid grid-cols-1 gap-5',
+                    !fullscreenChart && 'xl:grid-cols-[1.45fr_0.95fr]',
+                  )}
+                >
                   <NatalChartGrid
                     chart={activeChart}
                     selectedPalaceKey={selectedPalaceKey}
-                    onSelectPalace={setSelectedPalaceKey}
+                    selectedStarId={selectedStar?.id ?? null}
+                    onSelectPalace={(k) => {
+                      setSelectedPalaceKey(k);
+                      setSelectedStar(null);
+                    }}
+                    onSelectStar={(star, palaceKey) => {
+                      setSelectedPalaceKey(palaceKey);
+                      setSelectedStar(star);
+                    }}
                     options={displayOptions}
                   />
                   <PalaceInspector
                     chart={activeChart}
+                    profileId={activeProfileId ?? undefined}
                     selectedPalaceKey={selectedPalaceKey}
-                    onSelectPalace={setSelectedPalaceKey}
+                    selectedStar={selectedStar}
+                    onSelectPalace={(k) => {
+                      setSelectedPalaceKey(k);
+                      setSelectedStar(null);
+                    }}
+                    onSelectStar={setSelectedStar}
                   />
                 </div>
+              )}
+
+              {/* DEDICATED FUNCTION 1: TỔNG QUAN TOÀN LÁ SỐ */}
+              {workspaceMode === 'overview' && (
+                <ModuleAiAdvisor
+                  mode="chart_overview"
+                  scopeId={activeChart.chartId}
+                  subKey="full_chart_overview"
+                  title={`Tổng Quan Toàn Lá Số — ${activeChart.input.fullName || 'Mệnh chủ'}`}
+                  subtitle="Phân tích bức tranh toàn cảnh cuộc đời dựa trên tương quan Mệnh – Thân – Cục, Tam Phương Tứ Chính, Cách cục chủ đạo, 4 trục Sự nghiệp – Tài lộc – Tình duyên – Phúc đức/Sức khỏe và chiến lược sống dài hạn."
+                  buttonLabel="Luận Tổng Quan Lá Số"
+                  profileId={activeProfileId ?? undefined}
+                  chartId={activeChart.chartId}
+                  targetYear={activeChart.annualLayer.targetYear}
+                  buildContext={() => buildChartOverviewContext(activeChart)}
+                  userRequest="Hãy viết bài Tổng quan toàn bộ lá số cả cuộc đời bằng tiếng Việt mạch lạc, giải thích ngọn ngành cơ chế nhân – quả, làm rõ Mệnh – Thân – Cục, Cách cục chủ đạo, 4 trục lớn của đời người, điểm mạnh cốt lõi, điểm nghẽn lớn nhất và chiến lược sống dài hạn."
+                />
+              )}
+
+              {/* DEDICATED FUNCTION 2: LUẬN CHUYÊN SÂU CUNG MỆNH */}
+              {workspaceMode === 'menh' && (
+                <ModuleAiAdvisor
+                  mode="menh_palace"
+                  scopeId={activeChart.chartId}
+                  subKey="menh"
+                  title={`Luận Chuyên Sâu Cung Mệnh — ${activeChart.input.fullName || 'Mệnh chủ'}`}
+                  subtitle="Đào sâu riêng vào Cung Mệnh: giải mã bản chất con người, khí chất, nội tâm, tư duy, cách hành xử, ý nghĩa từng chính tinh/phụ tinh, vòng Tràng Sinh, ngũ hành cung vị, ưu/nhược điểm tính cách và lộ trình rèn luyện bản thân."
+                  buttonLabel="Luận Chuyên Sâu Cung Mệnh"
+                  profileId={activeProfileId ?? undefined}
+                  chartId={activeChart.chartId}
+                  targetYear={activeChart.annualLayer.targetYear}
+                  buildContext={() => buildMenhPalaceContext(activeChart)}
+                  userRequest="Hãy luận giải chuyên sâu riêng Cung Mệnh: giải thích cặn kẽ từng chính tinh, phụ tinh, độ sáng, Tứ Hóa, Tuần/Triệt, vòng Tràng Sinh và ngũ hành cung sang ngôn ngữ đời thường dễ hiểu, phân tích ưu/nhược điểm tính cách và cách rèn luyện bản thân."
+                />
               )}
 
               {workspaceMode === 'report' && (
                 <AdvancedReportView
                   chart={activeChart}
+                  profileId={activeProfileId ?? undefined}
                   onJumpToPalace={(key) => {
                     setSelectedPalaceKey(key);
                     setWorkspaceMode('studio');
@@ -417,6 +740,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
               {workspaceMode === 'temporal' && (
                 <TemporalAnalysisView
                   chart={activeChart}
+                  profileId={activeProfileId ?? undefined}
                   onChangeTargetYear={setExactTargetYear}
                   onSwitchCandidateHour={(repHour) => {
                     if (!activeInput) return;
@@ -426,11 +750,17 @@ const ZiWeiWorkspacePage: React.FC = () => {
                 />
               )}
 
-              {workspaceMode === 'bazi' && <BaZiSynthesisView chart={activeChart} />}
+              {workspaceMode === 'bazi' && (
+                <BaZiSynthesisView chart={activeChart} profileId={activeProfileId ?? undefined} />
+              )}
 
-              {workspaceMode === 'hopban' && <HopBanView chartA={activeChart} />}
+              {workspaceMode === 'hopban' && (
+                <HopBanView chartA={activeChart} profileId={activeProfileId ?? undefined} />
+              )}
 
-              {workspaceMode === 'trachnhat' && <TrachNhatView chart={activeChart} />}
+              {workspaceMode === 'trachnhat' && (
+                <TrachNhatView chart={activeChart} profileId={activeProfileId ?? undefined} />
+              )}
             </>
           )}
         </div>
@@ -440,4 +770,3 @@ const ZiWeiWorkspacePage: React.FC = () => {
 };
 
 export default ZiWeiWorkspacePage;
-

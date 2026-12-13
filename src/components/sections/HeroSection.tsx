@@ -105,16 +105,16 @@ const HeroSection: React.FC<HeroSectionProps> = ({
               Nền tảng học thuật hợp nhất <strong className="font-semibold text-foreground">Tử Vi Đẩu Số</strong>,{' '}
               <strong className="font-semibold text-foreground">Bát Tự Tứ Trụ</strong>,{' '}
               <strong className="font-semibold text-foreground">Kinh Dịch Lục Hào</strong>,{' '}
-              <strong className="font-semibold text-foreground">Kho Cổ Thư RAG</strong> và{' '}
-              <strong className="font-semibold text-foreground">Qwen AI trực tuyến</strong> — minh bạch thuật toán,
-              truy vết nguồn gốc và tĩnh tại trong từng trang luận giải.
+              <strong className="font-semibold text-foreground">Kho Cổ Thư</strong> và{' '}
+              <strong className="font-semibold text-foreground">Trợ Lý Luận Giải AI Chuyên Sâu</strong> — minh bạch thuật toán,
+              giải thích ngọn ngành dễ hiểu và tự động đồng bộ hồ sơ ngay trên thiết bị của bạn.
             </p>
 
             {/* Primary & Secondary Action Bar (single unmistakable primary CTA per UI/UX Pro Max) */}
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Button
                 size="lg"
-                className="h-12 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_6px_18px_rgba(52,91,80,0.22)] transition hover:opacity-92"
+                className="h-12 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_6px_18px_rgba(158,27,27,0.24)] transition hover:opacity-92"
                 onClick={() => onTuViClick?.()}
               >
                 <Sparkles className="mr-1.5 size-4" aria-hidden="true" />

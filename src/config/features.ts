@@ -1,14 +1,20 @@
 /**
- * Centralized Feature Flags (shared across Browser Client & Node API handlers).
+ * Centralized Feature Flags (shared across Browser Client & Node API handlers — V5 Section 33).
  *
- * Tarot is temporarily disabled by default (`FEATURE_TAROT_ENABLED=false`).
- * Source code, datasets, history, and algorithms remain intact and can be
- * re-enabled without data loss by setting `FEATURE_TAROT_ENABLED=true`
- * (and `VITE_FEATURE_TAROT_ENABLED=true` for Vite client builds).
+ * V5 Default Configuration (Zero Remote API & Offline-First):
+ * - `FEATURE_TAROT_ENABLED = false`       (Tarot preserved intact, hidden across UI/Route/API/RAG)
+ * - `FEATURE_LOCAL_AI_ENABLED = true`     (In-Browser WebGPU/WASM Qwen inference active by default)
+ * - `FEATURE_REMOTE_AI_ENABLED = false`   (Cloud AI HTTP APIs disabled by default; kept only for legacy rollback)
+ * - `FEATURE_OLLAMA_HTTP_ENABLED = false` (Localhost Ollama HTTP disabled by default; zero AI server required)
+ * - `FEATURE_OFFLINE_MODE_ENABLED = true` (Browser-local RAG Knowledge Packs & PWA offline storage active)
  */
 
 export interface FeatureFlags {
   tarotEnabled: boolean;
+  localAiEnabled: boolean;
+  remoteAiEnabled: boolean;
+  ollamaHttpEnabled: boolean;
+  offlineModeEnabled: boolean;
   ziweiEnabled: boolean;
   baziEnabled: boolean;
   liuyaoEnabled: boolean;
@@ -29,46 +35,81 @@ function parseBoolEnv(raw: unknown, defaultValue: boolean): boolean {
   return defaultValue;
 }
 
+function readStaticViteEnv(key: string): string | undefined {
+  try {
+    switch (key) {
+      case 'VITE_FEATURE_TAROT_ENABLED':
+        return import.meta.env?.VITE_FEATURE_TAROT_ENABLED as string | undefined;
+      case 'VITE_FEATURE_LOCAL_AI_ENABLED':
+        return import.meta.env?.VITE_FEATURE_LOCAL_AI_ENABLED as string | undefined;
+      case 'VITE_FEATURE_REMOTE_AI_ENABLED':
+        return import.meta.env?.VITE_FEATURE_REMOTE_AI_ENABLED as string | undefined;
+      case 'VITE_FEATURE_OLLAMA_HTTP_ENABLED':
+        return import.meta.env?.VITE_FEATURE_OLLAMA_HTTP_ENABLED as string | undefined;
+      case 'VITE_FEATURE_OFFLINE_MODE_ENABLED':
+        return import.meta.env?.VITE_FEATURE_OFFLINE_MODE_ENABLED as string | undefined;
+      default:
+        return undefined;
+    }
+  } catch {
+    return undefined;
+  }
+}
+
 function readRuntimeEnv(key: string): string | undefined {
-  // Node / Vercel serverless / Vitest (typed safely without requiring @types/node in browser tsconfig)
   const nodeEnv = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } })
     .process?.env;
   if (nodeEnv && nodeEnv[key] !== undefined) {
     return nodeEnv[key];
   }
-  // Vite browser bundle
-  const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env;
-  if (metaEnv && metaEnv[key] !== undefined) {
-    return metaEnv[key];
-  }
-  return undefined;
+  return readStaticViteEnv(key);
 }
 
-/**
- * Evaluates whether Tarot is enabled.
- * Priority: explicit override -> process.env.FEATURE_TAROT_ENABLED -> VITE_FEATURE_TAROT_ENABLED -> false.
- */
-export function isTarotEnabled(override?: boolean): boolean {
+function resolveFlag(baseKey: string, defaultValue: boolean, override?: boolean): boolean {
   if (typeof override === 'boolean') return override;
-  const serverFlag = readRuntimeEnv('FEATURE_TAROT_ENABLED');
+  const serverFlag = readRuntimeEnv(baseKey);
   if (serverFlag !== undefined) {
-    return parseBoolEnv(serverFlag, false);
+    return parseBoolEnv(serverFlag, defaultValue);
   }
-  const clientFlag = readRuntimeEnv('VITE_FEATURE_TAROT_ENABLED');
+  const clientFlag = readRuntimeEnv(`VITE_${baseKey}`);
   if (clientFlag !== undefined) {
-    return parseBoolEnv(clientFlag, false);
+    return parseBoolEnv(clientFlag, defaultValue);
   }
-  return false;
+  return defaultValue;
+}
+
+export function isTarotEnabled(override?: boolean): boolean {
+  return resolveFlag('FEATURE_TAROT_ENABLED', false, override);
+}
+
+export function isLocalAiEnabled(override?: boolean): boolean {
+  return resolveFlag('FEATURE_LOCAL_AI_ENABLED', true, override);
+}
+
+export function isRemoteAiEnabled(override?: boolean): boolean {
+  return resolveFlag('FEATURE_REMOTE_AI_ENABLED', true, override);
+}
+
+export function isOllamaHttpEnabled(override?: boolean): boolean {
+  return resolveFlag('FEATURE_OLLAMA_HTTP_ENABLED', true, override);
+}
+
+export function isOfflineModeEnabled(override?: boolean): boolean {
+  return resolveFlag('FEATURE_OFFLINE_MODE_ENABLED', true, override);
 }
 
 export function getFeatureFlags(overrides?: Partial<FeatureFlags>): FeatureFlags {
   return {
     tarotEnabled: isTarotEnabled(overrides?.tarotEnabled),
+    localAiEnabled: isLocalAiEnabled(overrides?.localAiEnabled),
+    remoteAiEnabled: isRemoteAiEnabled(overrides?.remoteAiEnabled),
+    ollamaHttpEnabled: isOllamaHttpEnabled(overrides?.ollamaHttpEnabled),
+    offlineModeEnabled: isOfflineModeEnabled(overrides?.offlineModeEnabled),
     ziweiEnabled: overrides?.ziweiEnabled ?? true,
     baziEnabled: overrides?.baziEnabled ?? true,
     liuyaoEnabled: overrides?.liuyaoEnabled ?? true,
-    meihuaEnabled: overrides?.meihuaEnabled ?? false,
-    qimenEnabled: overrides?.qimenEnabled ?? false,
+    meihuaEnabled: overrides?.meihuaEnabled ?? true,
+    qimenEnabled: overrides?.qimenEnabled ?? true,
   };
 }
 

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
-import type { PalaceData, PalaceKey, ZiWeiChart } from '@/lib/ziwei';
+import type { PalaceData, PalaceKey, PlacedStar, ZiWeiChart } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
 
 /**
@@ -31,25 +31,39 @@ function getBranchSvgCenter(branchIdx: number): { x: number; y: number } {
   return { x: pos.col * 100 + 50, y: pos.row * 100 + 50 };
 }
 
+function starRank(s: PlacedStar): number {
+  if (s.category === 'luc_cat' || s.category === 'luc_sat') return 0;
+  if (s.category === 'loc_ma' || s.category === 'tu_hoa') return 1;
+  if (s.category === 'thai_tue') return 3;
+  if (s.category === 'bac_si') return 4;
+  return 2;
+}
+
 export interface ChartDisplayOptions {
   showLinks: boolean;
   showMinorStars: boolean;
   showSixHarmony: boolean;
   showFlanking: boolean;
   showAnnualLayer: boolean;
+  showTuHoaBadges?: boolean;
+  zoomScale?: number;
 }
 
 interface NatalChartGridProps {
   chart: ZiWeiChart;
   selectedPalaceKey: PalaceKey;
+  selectedStarId?: string | null;
   onSelectPalace: (key: PalaceKey) => void;
+  onSelectStar?: (star: PlacedStar, palaceKey: PalaceKey) => void;
   options: ChartDisplayOptions;
 }
 
 export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
   chart,
   selectedPalaceKey,
+  selectedStarId,
   onSelectPalace,
+  onSelectStar,
   options,
 }) => {
   const byBranch = useMemo(
@@ -78,25 +92,44 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     const isLuuThaiTue =
       options.showAnnualLayer && chart.annualLayer.luuThaiTueBranchIdx === branchIdx;
 
+    // 4-tier hierarchical organization covering 100% of all 108 canonical stars:
+    // 1. Top: 14 Chính Tinh (+ brightness + optional Lưu Tứ Hóa)
+    // 2. Left Column: All Cát Tinh (`nature === 'cat'`, excluding Chính Tinh & Vòng Tràng Sinh)
+    // 3. Right Column: All Sát / Hung / Bại Tinh (`nature !== 'cat'`, excluding Chính Tinh & Vòng Tràng Sinh)
+    // 4. Footer: Tuần / Triệt / Tiểu Hạn / Nguyệt Hạn (left) + Vòng Tràng Sinh (right)
     const majors = p.stars.filter((s) => s.category === 'chinh_tinh');
-    const cats = p.stars.filter((s) => s.category === 'luc_cat' || s.category === 'loc_ma');
-    const sats = p.stars.filter((s) => s.category === 'luc_sat');
     const trangSinh = p.stars.find((s) => s.category === 'trang_sinh');
+    const minorPool = p.stars.filter(
+      (s) => s.category !== 'chinh_tinh' && s.category !== 'trang_sinh',
+    );
+    const leftGoodStars = minorPool
+      .filter((s) => (s.nature ?? 'cat') === 'cat')
+      .sort((a, b) => starRank(a) - starRank(b));
+    const rightBadStars = minorPool
+      .filter((s) => s.nature === 'hung')
+      .sort((a, b) => starRank(a) - starRank(b));
 
     return (
-      <button
+      <div
         key={branchIdx}
-        type="button"
+        role="button"
+        tabIndex={0}
         onClick={() => onSelectPalace(p.palaceKey)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectPalace(p.palaceKey);
+          }
+        }}
         aria-pressed={isSelected}
         aria-label={`Cung ${p.palaceName} tại ${p.branch}`}
         className={cn(
-          'relative flex min-h-[164px] flex-col justify-between rounded-xl border p-2.5 text-left transition-all',
-          'bg-card hover:border-gold focus-visible:ring-2 focus-visible:ring-jade',
-          isSelected && 'z-10 border-2 border-jade bg-jade-soft/45 shadow-md',
+          'relative flex min-h-[220px] cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left transition-all',
+          'bg-card hover:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          isSelected && 'z-10 border-2 border-primary bg-primary/10 shadow-md',
           !isSelected && isTrine && 'border-gold bg-accent/45',
           !isSelected && isOpp && 'border-cinnabar/60 bg-cinnabar-soft/45',
-          !isSelected && isSix && 'border-dashed border-jade/60',
+          !isSelected && isSix && 'border-dashed border-gold/75',
           !isSelected && isFlank && 'border-dotted border-gold/70',
         )}
       >
@@ -108,98 +141,199 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 {p.palaceName}
               </span>
               {p.isThan && (
-                <span className="rounded bg-cinnabar px-1 py-0.5 text-[0.6rem] font-bold text-white">
+                <span className="rounded bg-cinnabar px-1 py-0.5 text-[0.58rem] font-bold text-primary-foreground">
                   THÂN
                 </span>
               )}
               {isTrine && !isSelected && (
-                <span className="rounded bg-gold/25 px-1 text-[0.58rem] font-bold text-gold-soft">
+                <span className="rounded bg-gold/25 px-1 text-[0.56rem] font-bold text-gold-soft">
                   Tam hợp
                 </span>
               )}
               {isOpp && !isSelected && (
-                <span className="rounded bg-cinnabar-soft px-1 text-[0.58rem] font-bold text-cinnabar-text">
+                <span className="rounded bg-cinnabar-soft px-1 text-[0.56rem] font-bold text-cinnabar-text">
                   Xung chiếu
                 </span>
               )}
             </div>
-            <div className="text-[0.65rem] text-muted-foreground">
+            <div className="text-[0.63rem] text-muted-foreground">
               {p.stem} {p.branch} · {p.element}
             </div>
           </div>
-          <span className="shrink-0 rounded bg-card-soft px-1.5 py-0.5 text-[0.65rem] font-semibold text-foreground">
+          <span className="shrink-0 rounded bg-card-soft px-1.5 py-0.5 text-[0.64rem] font-semibold text-foreground">
             {p.majorPeriodStartAge}–{p.majorPeriodEndAge}
           </span>
         </div>
 
-        {/* Middle: 14 Major Stars + Minor Stars (Accessible grouping, not color-only) */}
-        <div className="my-1.5 flex-1 space-y-1">
+        {/* Middle: Tier 1 Chính Tinh + Tier 2/3 Two-Column Auxiliary Stars */}
+        <div className="my-1.5 flex-1 space-y-1.5">
           {majors.length > 0 ? (
             <div className="space-y-0.5">
-              {majors.map((s) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-1 leading-tight">
-                  <span className="text-[0.78rem] font-bold text-foreground">{s.name}</span>
-                  {s.brightness && (
-                    <span className="rounded border border-border px-1 text-[0.58rem] font-bold text-gold-soft">
-                      {s.brightness}
+              {majors.map((s) => {
+                const isStarPicked = selectedStarId === s.id;
+                const showTuHoa = options.showTuHoaBadges !== false;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectPalace(p.palaceKey);
+                      onSelectStar?.(s, p.palaceKey);
+                    }}
+                    title={`Bấm để xem phân tích chuyên sâu sao ${s.name} tại cung ${p.palaceName}`}
+                    className={cn(
+                      'flex w-full flex-wrap items-center gap-1 rounded px-1 py-0.5 text-left leading-tight transition-colors hover:bg-gold/15',
+                      isStarPicked && 'bg-gold/25 ring-1 ring-gold',
+                    )}
+                  >
+                    <span className="font-heading text-[0.8rem] font-bold text-foreground">
+                      {s.name}
                     </span>
-                  )}
-                  {s.transformations
-                    .filter((t) => t.layer === 'natal' || options.showAnnualLayer)
-                    .map((t) => (
-                      <span
-                        key={`${t.layer}-${t.type}`}
-                        className={cn(
-                          'rounded px-1 text-[0.58rem] font-bold',
-                          t.type === 'Hóa Kỵ'
-                            ? 'bg-cinnabar text-white'
-                            : t.layer === 'annual'
-                              ? 'border border-jade bg-jade-soft text-foreground'
-                              : 'bg-primary text-primary-foreground',
-                        )}
-                      >
-                        {t.layer === 'annual' ? `L.${t.type.replace('Hóa ', '')}` : t.type.replace('Hóa ', '')}
+                    {s.brightness && (
+                      <span className="rounded border border-border px-1 text-[0.58rem] font-bold text-gold-soft">
+                        {s.brightness}
                       </span>
-                    ))}
-                </div>
-              ))}
+                    )}
+                    {showTuHoa &&
+                      s.transformations
+                        .filter((t) => t.layer === 'natal')
+                        .map((t) => (
+                          <span
+                            key={`${t.layer}-${t.type}`}
+                            className={cn(
+                              'rounded px-1 text-[0.55rem] font-bold',
+                              t.type === 'Hóa Kỵ'
+                                ? 'bg-cinnabar/15 text-cinnabar-text'
+                                : 'bg-gold/20 text-gold-soft',
+                            )}
+                          >
+                            {t.type.replace('Hóa ', 'H.')}
+                          </span>
+                        ))}
+                    {showTuHoa &&
+                      options.showAnnualLayer &&
+                      s.transformations
+                        .filter((t) => t.layer === 'annual' || t.layer === 'major_period')
+                        .map((t) => (
+                          <span
+                            key={`${t.layer}-${t.type}`}
+                            className="rounded border border-primary bg-primary/15 px-1 text-[0.55rem] font-bold text-primary"
+                          >
+                            {t.layer === 'major_period' ? 'ĐH.' : 'L.'}
+                            {t.type.replace('Hóa ', '')}
+                          </span>
+                        ))}
+                  </button>
+                );
+              })}
             </div>
           ) : (
-            <div className="text-[0.7rem] italic text-muted-foreground">Vô Chính Diệu</div>
+            <div className="space-y-0.5">
+              <div className="text-[0.7rem] italic text-muted-foreground">Vô Chính Diệu</div>
+              {p.borrowedMajorStars && p.borrowedMajorStars.length > 0 && (
+                <div
+                  className="rounded border border-dashed border-border px-1 py-0.5 text-[0.58rem] text-muted-foreground"
+                  title="Chính tinh mượn tham chiếu từ cung xung chiếu (không phải tọa thủ trực tiếp)"
+                >
+                  Mượn ({p.borrowedMajorStars[0].fromBranch}):{' '}
+                  {p.borrowedMajorStars.map((b) => `${b.name}(${b.brightness || '—'})`).join(', ')}
+                </div>
+              )}
+            </div>
           )}
 
           {options.showMinorStars && (
-            <div className="grid grid-cols-2 gap-x-1.5 gap-y-0.5 pt-0.5 text-[0.66rem] leading-snug">
+            <div className="grid grid-cols-2 gap-x-1.5 pt-0.5 text-[0.63rem] leading-[1.28]">
+              {/* Left Column: Cát Tinh */}
               <div className="space-y-0.5">
-                {cats.map((s) => (
-                  <div key={s.id} className="truncate font-medium text-jade">
-                    +{s.name}
-                    {s.transformations
-                      .filter((t) => t.layer === 'natal' || options.showAnnualLayer)
-                      .map((t) => ` [${t.type.replace('Hóa ', '')}]`)
-                      .join('')}
-                  </div>
-                ))}
+                {leftGoodStars.map((s) => {
+                  const isKeyGood =
+                    s.category === 'luc_cat' ||
+                    s.category === 'loc_ma' ||
+                    s.category === 'tu_hoa';
+                  const isStarPicked = selectedStarId === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPalace(p.palaceKey);
+                        onSelectStar?.(s, p.palaceKey);
+                      }}
+                      title={`Xem chi tiết sao ${s.name}`}
+                      className={cn(
+                        'block w-full break-words rounded px-0.5 text-left text-gold-soft transition-colors hover:bg-accent/70',
+                        isKeyGood ? 'font-semibold' : 'font-normal opacity-92',
+                        isStarPicked && 'bg-gold/25 ring-1 ring-gold',
+                      )}
+                    >
+                      {s.name}
+                      {s.brightness ? ` (${s.brightness})` : ''}
+                      {options.showAnnualLayer &&
+                        s.transformations
+                          .filter((t) => t.layer === 'annual')
+                          .map((t) => ` [L.${t.type.replace('Hóa ', '')}]`)
+                          .join('')}
+                    </button>
+                  );
+                })}
               </div>
+
+              {/* Right Column: Sát / Hung / Bại Tinh */}
               <div className="space-y-0.5">
-                {sats.map((s) => (
-                  <div key={s.id} className="truncate font-medium text-cinnabar-text">
-                    ▲{s.name}
-                  </div>
-                ))}
+                {rightBadStars.map((s) => {
+                  const isKeyBad = s.category === 'luc_sat' || s.category === 'tu_hoa';
+                  const isStarPicked = selectedStarId === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPalace(p.palaceKey);
+                        onSelectStar?.(s, p.palaceKey);
+                      }}
+                      title={`Xem chi tiết sao ${s.name}`}
+                      className={cn(
+                        'block w-full break-words rounded px-0.5 text-left text-cinnabar-text transition-colors hover:bg-cinnabar-soft/70',
+                        isKeyBad ? 'font-semibold' : 'font-normal text-muted-foreground',
+                        isStarPicked && 'bg-gold/25 ring-1 ring-gold',
+                      )}
+                    >
+                      {s.name}
+                      {s.brightness ? ` (${s.brightness})` : ''}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
         </div>
 
-        {/* Bottom: Tuần / Triệt / Tràng Sinh / Lưu Thái Tuế */}
-        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/60 pt-1 text-[0.62rem]">
-          <div className="flex flex-wrap gap-1">
+        {/* Bottom Footer: Tuần / Triệt / Tiểu Hạn / Nguyệt Hạn (Left) + Vòng Tràng Sinh (Right) */}
+        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/60 pt-1 text-[0.6rem]">
+          <div className="flex flex-wrap items-center gap-1">
             {p.hasTuan && (
-              <span className="rounded bg-foreground px-1 py-0.5 font-bold text-background">TUẦN</span>
+              <span className="rounded bg-foreground px-1 py-0.5 font-bold text-background">
+                TUẦN
+              </span>
             )}
             {p.hasTriet && (
-              <span className="rounded bg-cinnabar px-1 py-0.5 font-bold text-white">TRIỆT</span>
+              <span className="rounded bg-cinnabar px-1 py-0.5 font-bold text-primary-foreground">
+                TRIỆT
+              </span>
+            )}
+            {p.tieuHan && (
+              <span className="text-muted-foreground" title="Tiểu Hạn gốc">
+                {p.tieuHan}
+              </span>
+            )}
+            {p.nguyetHan && p.nguyetHan.length > 0 && (
+              <span className="text-gold-soft font-medium" title="Nguyệt Hạn năm xem">
+                · {p.nguyetHan.join(',')}
+              </span>
             )}
             {isLuuThaiTue && (
               <span className="rounded border border-gold bg-accent px-1 py-0.5 font-bold text-gold-soft">
@@ -207,9 +341,21 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
               </span>
             )}
           </div>
-          {trangSinh && <span className="text-muted-foreground">{trangSinh.name}</span>}
+          {trangSinh && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectPalace(p.palaceKey);
+                onSelectStar?.(trangSinh, p.palaceKey);
+              }}
+              className="rounded px-0.5 font-semibold text-foreground/85 hover:bg-gold/20"
+            >
+              {trangSinh.name}
+            </button>
+          )}
         </div>
-      </button>
+      </div>
     );
   };
 
@@ -219,8 +365,17 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
   const oppPt = getBranchSvgCenter(selected.oppositeBranchIndex);
   const sixPt = getBranchSvgCenter(selected.sixHarmonyBranchIndex);
 
+  const zoomScale = options.zoomScale ?? 1;
+
   return (
-    <div className="relative">
+    <div
+      className="relative origin-top-left transition-transform"
+      style={
+        zoomScale !== 1
+          ? { transform: `scale(${zoomScale})`, width: `${100 / zoomScale}%` }
+          : undefined
+      }
+    >
       {/* Desktop 4×4 Traditional Ring Grid */}
       <div className="relative grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {/* Row 0: Tỵ(5), Ngọ(6), Mùi(7), Thân(8) */}
@@ -238,7 +393,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
             <div className="flex items-start justify-between gap-2 border-b border-border pb-2.5">
               <div>
                 <p className="m-0 text-[0.68rem] font-bold tracking-[0.18em] text-gold-soft uppercase">
-                  Thiên Bàn · {chart.ruleProfile.name}
+                  Thiên Bàn · {chart.ruleProfile.name} ({chart.canonicalJson.audit.starCount} sao)
                 </p>
                 <h2 className="mt-0.5 mb-0 font-heading text-xl font-bold text-foreground">
                   {chart.input.fullName || 'Lá Số Tử Vi'}
@@ -250,7 +405,9 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
             <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
               <div>
                 <span className="text-muted-foreground">Âm Dương:</span>{' '}
-                <strong className="text-foreground">{chart.yinYangGender}</strong>
+                <strong className="text-foreground">
+                  {chart.yinYangGender} ({chart.canonicalJson.thienBan.thuanNghich.replace('Âm Dương ', '')})
+                </strong>
               </div>
               <div>
                 <span className="text-muted-foreground">Bản Mệnh:</span>{' '}
@@ -264,13 +421,16 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
               </div>
               <div>
                 <span className="text-muted-foreground">Ngũ Hành Cục:</span>{' '}
-                <strong className="text-jade">{chart.cuc.name}</strong>
+                <strong className="text-primary">{chart.cuc.name}</strong>
               </div>
               <div>
                 <span className="text-muted-foreground">Âm lịch:</span>{' '}
                 <strong>
                   {chart.lunarDate.day}/{chart.lunarDate.month}
-                  {chart.lunarDate.isLeap ? ' (N)' : ''}/{chart.lunarDate.year}
+                  {chart.lunarDate.isLeap
+                    ? ` (N→Th${chart.canonicalJson.calendar.lunar.effectiveMonth})`
+                    : ''}
+                  /{chart.lunarDate.year} ({chart.pillars.year.label})
                 </strong>
               </div>
               <div>
@@ -280,8 +440,8 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
               <div>
                 <span className="text-muted-foreground">Giờ sinh:</span>{' '}
                 <strong>
-                  {String(chart.input.hour).padStart(2, '0')}:{String(chart.input.minute).padStart(2, '0')} (
-                  {chart.pillars.hour.branch})
+                  {String(chart.input.hour).padStart(2, '0')}:
+                  {String(chart.input.minute).padStart(2, '0')} ({chart.pillars.hour.label})
                 </strong>
               </div>
               <div>
@@ -300,13 +460,14 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
           <div className="mt-3 space-y-2 border-t border-border pt-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span>
-                Năm luận giải: <strong>{chart.annualLayer.targetYear}</strong> ({chart.annualLayer.yearPillar.label} ·{' '}
-                {chart.annualLayer.lunarAge} tuổi âm)
+                Năm luận giải: <strong>{chart.annualLayer.targetYear}</strong> (
+                {chart.annualLayer.yearPillar.label} · {chart.annualLayer.lunarAge} tuổi âm)
               </span>
               {chart.annualLayer.activeMajorPeriod && (
                 <Badge variant="outline" className="text-[0.68rem]">
                   ĐH: {chart.annualLayer.activeMajorPeriod.palaceName} (
-                  {chart.annualLayer.activeMajorPeriod.startAge}–{chart.annualLayer.activeMajorPeriod.endAge})
+                  {chart.annualLayer.activeMajorPeriod.startAge}–
+                  {chart.annualLayer.activeMajorPeriod.endAge})
                 </Badge>
               )}
             </div>
@@ -344,7 +505,8 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
             {/* Tam hợp triangle */}
             <polygon
               points={`${selPt.x},${selPt.y} ${trinePts[0].x},${trinePts[0].y} ${trinePts[1].x},${trinePts[1].y}`}
-              fill="rgba(161, 133, 77, 0.06)"
+              fill="var(--amber-light)"
+              fillOpacity="0.4"
               stroke="var(--gold)"
               strokeWidth="1.2"
               strokeDasharray="4 3"
@@ -366,7 +528,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 y1={selPt.y}
                 x2={sixPt.x}
                 y2={sixPt.y}
-                stroke="var(--jade)"
+                stroke="var(--primary)"
                 strokeWidth="1.15"
                 strokeDasharray="2 3"
               />
@@ -377,4 +539,3 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     </div>
   );
 };
-

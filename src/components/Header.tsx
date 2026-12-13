@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Cloud, Menu, Moon, Sun, Type } from 'lucide-react';
+import React, { useState } from 'react';
+import { Cpu, Menu, Moon, Sun, Type } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -12,8 +12,8 @@ import type { ThemeMode } from '../hooks/useTheme';
 import type { FontScale } from '../hooks/useFontScale';
 import { cn } from '@/lib/utils';
 import { getVisibleNavLinks, type TabType } from '@/config/navigation';
-import { getCloudAiRequestHeaders } from '@/lib/ai/clientCloudSettings';
-import CloudAiSettingsDialog from './ai/CloudAiSettingsDialog';
+import { useLocalAi } from '@/lib/local-ai';
+import LocalAiCenter from './local-ai/LocalAiCenter';
 
 export type { TabType };
 
@@ -35,33 +35,9 @@ const Header: React.FC<HeaderProps> = ({
   onCycleFontScale,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [aiDialogOpen, setAiDialogOpen] = useState(false);
-  const [aiMode, setAiMode] = useState<'cloud-ai' | 'local-ollama' | 'algorithmic-rag' | 'checking'>('checking');
+  const [aiCenterOpen, setAiCenterOpen] = useState(false);
+  const localAi = useLocalAi();
   const navLinks = getVisibleNavLinks();
-
-  useEffect(() => {
-    let active = true;
-    const probe = async () => {
-      try {
-        const res = await fetch('/api/ai/health', {
-          headers: getCloudAiRequestHeaders(),
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as { mode?: 'cloud-ai' | 'local-ollama' | 'algorithmic-rag' };
-        if (active && data.mode) setAiMode(data.mode);
-      } catch {
-        if (active) setAiMode('algorithmic-rag');
-      }
-    };
-    void probe();
-    const onSettingsChange = () => void probe();
-    window.addEventListener('chudich-ai-settings-changed', onSettingsChange);
-    return () => {
-      active = false;
-      window.removeEventListener('chudich-ai-settings-changed', onSettingsChange);
-    };
-  }, []);
 
   const goToTab = (id: TabType) => {
     setActiveTab(id);
@@ -75,18 +51,22 @@ const Header: React.FC<HeaderProps> = ({
   };
 
   const aiDotClass =
-    aiMode === 'cloud-ai'
-      ? 'bg-emerald-500'
-      : aiMode === 'local-ollama'
-        ? 'bg-primary'
-        : 'bg-amber-500';
+    localAi.status === 'ready' || localAi.status === 'generating'
+      ? 'bg-gold'
+      : localAi.status === 'downloading' || localAi.status === 'initializing'
+        ? 'bg-cinnabar animate-pulse'
+        : localAi.status === 'cached'
+          ? 'bg-primary'
+          : 'bg-gold';
 
   const aiLabel =
-    aiMode === 'cloud-ai'
-      ? 'Qwen Cloud'
-      : aiMode === 'local-ollama'
-        ? 'Qwen Local'
-        : 'Cấu hình AI';
+    localAi.status === 'ready' || localAi.status === 'generating'
+      ? 'AI Sẵn sàng'
+      : localAi.status === 'downloading'
+        ? `Tải ${Math.round(localAi.downloadProgress * 100)}%`
+        : localAi.status === 'initializing'
+          ? 'Đang nạp...'
+          : 'Trung tâm AI';
 
   return (
     <>
@@ -115,7 +95,7 @@ const Header: React.FC<HeaderProps> = ({
             <div className="flex min-w-0 flex-col leading-tight">
               <span className="truncate">Chu Dịch Thư Viện</span>
               <span className="hidden truncate font-sans text-[0.65rem] font-medium tracking-[0.14em] text-muted-foreground uppercase sm:block">
-                Tử Vi · Bát Tự · Kinh Dịch
+                Tử Vi · Bát Tự · Kinh Dịch · Cổ Thư
               </span>
             </div>
           </a>
@@ -142,17 +122,17 @@ const Header: React.FC<HeaderProps> = ({
             ))}
           </nav>
 
-          {/* Right Controls: Cloud AI Config + Font Size + Theme Toggle + Mobile Menu */}
+          {/* Right Controls: On-Device Local AI Center + Font Size + Theme Toggle + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              onClick={() => setAiDialogOpen(true)}
-              aria-label={`Cấu hình kết nối AI (${aiLabel})`}
-              title="Cấu hình Qwen AI Cloud (Vercel) hoặc Ollama Local"
+              onClick={() => setAiCenterOpen(true)}
+              aria-label={`Mở Trung tâm Local Qwen AI (${aiLabel})`}
+              title="Trung tâm Local Qwen AI trên thiết bị (WebGPU + IndexedDB Offline)"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-gold sm:px-3"
             >
               <span className={cn('size-2 shrink-0 rounded-full', aiDotClass)} aria-hidden="true" />
-              <Cloud className="size-3.5 text-primary" aria-hidden="true" />
+              <Cpu className="size-3.5 text-primary" aria-hidden="true" />
               <span className="hidden xl:inline">{aiLabel}</span>
             </button>
 
@@ -185,12 +165,12 @@ const Header: React.FC<HeaderProps> = ({
               {theme === 'dark' ? (
                 <>
                   <Sun className="size-4 text-gold" aria-hidden="true" />
-                  <span className="hidden md:inline">Giấy Cổ</span>
+                  <span className="hidden 2xl:inline">Giấy Cổ</span>
                 </>
               ) : (
                 <>
                   <Moon className="size-4 text-gold-soft" aria-hidden="true" />
-                  <span className="hidden md:inline">Huyền Mặc</span>
+                  <span className="hidden 2xl:inline">Huyền Mặc</span>
                 </>
               )}
             </button>
@@ -244,13 +224,13 @@ const Header: React.FC<HeaderProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
-                        setAiDialogOpen(true);
+                        setAiCenterOpen(true);
                       }}
                       className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-semibold text-foreground"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Cloud className="size-4 text-primary" aria-hidden="true" />
-                        Cấu hình Qwen AI Cloud
+                        <Cpu className="size-4 text-primary" aria-hidden="true" />
+                        Local Qwen AI ({aiLabel})
                       </span>
                       <span className={cn('size-2 rounded-full', aiDotClass)} aria-hidden="true" />
                     </button>
@@ -275,8 +255,8 @@ const Header: React.FC<HeaderProps> = ({
         </div>
       </header>
 
-      {aiDialogOpen && (
-        <CloudAiSettingsDialog open={aiDialogOpen} onClose={() => setAiDialogOpen(false)} />
+      {aiCenterOpen && (
+        <LocalAiCenter open={aiCenterOpen} onClose={() => setAiCenterOpen(false)} />
       )}
     </>
   );

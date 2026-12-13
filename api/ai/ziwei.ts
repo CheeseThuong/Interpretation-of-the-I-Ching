@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
 import { calculateZiWeiChart, extractPalaceSubgraph } from '../../src/lib/ziwei/index.js';
 import type { PalaceKey, ZiWeiChartInput } from '../../src/lib/ziwei/types.js';
 import {
   ZIWEI_PROMPT_VERSION,
   ZIWEI_QWEN_SYSTEM_PROMPT,
-  buildZiWeiContextPrompt,
   validateZiWeiOutput,
   type ZiWeiGenerationMode,
 } from '../../src/lib/ai/ziweiPrompt.js';
@@ -14,11 +14,15 @@ import {
   resolveCloudAiConfig,
   streamCloudQwen,
 } from '../../src/lib/ai/cloudProvider.ts';
-import { retrieveMultiHop } from '../../src/lib/rag/retriever.ts';
+import { getSystemPromptForMode, type UnifiedAiModuleMode } from '../../src/lib/ai/modulePrompts.ts';
+import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.ts';
 import {
-  buildStructuredQwenRagContext,
-  validateRagCitations,
-} from '../../src/lib/rag/citationValidator.ts';
+  buildChartOverviewContext,
+  buildMenhPalaceContext,
+  buildPalaceDeepContext,
+} from '../../src/lib/ai/ziweiContextBuilder.ts';
+import { retrieveMultiHop } from '../../src/lib/rag/retriever.ts';
+import { validateRagCitations } from '../../src/lib/rag/citationValidator.ts';
 import type { RagCitation } from '../../src/types/rag.ts';
 
 interface ZiWeiApiPayload {
@@ -98,7 +102,8 @@ async function streamLocalOllamaQwen(params: {
           ],
           options: {
             num_ctx: params.numCtx,
-            temperature: 0.45,
+            num_predict: 4096,
+            temperature: 0.55,
             top_p: 0.9,
           },
         }),
@@ -195,6 +200,19 @@ export default async function ziweiAiHandler(
     return;
   }
 
+  if (!isRemoteAiEnabled() && !isOllamaHttpEnabled()) {
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(
+      JSON.stringify({
+        code: 'REMOTE_AI_DISABLED',
+        error:
+          'Tuyến HTTP AI/Ollama cũ đang tắt mặc định theo chuẩn V5 Zero Remote API. Hãy dùng Local Qwen (WebGPU) hoặc Rule-only Mode trực tiếp trên trình duyệt.',
+      }),
+    );
+    return;
+  }
+
   let payload: ZiWeiApiPayload;
   try {
     payload = (await readJsonBody(req)) as ZiWeiApiPayload;
@@ -274,7 +292,6 @@ export default async function ziweiAiHandler(
     // Stage 3: Multi-hop Hybrid RAG retrieval (strictly non-Tarot, evidence-role separated)
     writeSse(res, { type: 'stage', stage: 'retrieving_sources', label: 'Đang truy xuất cổ thư đa tầng (Hybrid RRF)...' });
     let citations: RagCitation[] = [];
-    let knowledgeGapNote: string | null = null;
     try {
       const subQueries: string[] = [];
       if (payload.question?.trim()) {
@@ -302,7 +319,6 @@ export default async function ziweiAiHandler(
         includeParentContext: true,
       });
       citations = rag.citations;
-      knowledgeGapNote = rag.knowledgeGapNote;
     } catch {
       citations = [];
     }
@@ -319,38 +335,65 @@ export default async function ziweiAiHandler(
 
     const onVercel = isRunningOnVercel();
     const cloudConfig = resolveCloudAiConfig(req);
-    const preferCloudFirst = Boolean(cloudConfig && (onVercel || cloudConfig.source === 'user-byok'));
+    const preferCloudFirst = Boolean(cloudConfig);
 
-    const structuredRag = buildStructuredQwenRagContext(citations, {
-      moduleName: 'ziwei',
-      knowledgeGapNote,
-    });
+    const resolvedMode: UnifiedAiModuleMode =
+      mode === 'quick_overview'
+        ? 'chart_overview'
+        : mode === 'palace_deep' && payload.palaceKey === 'menh'
+          ? 'menh_palace'
+          : mode === 'palace_deep'
+            ? 'palace_deep'
+            : 'expert_chat';
 
-    const userPrompt = `${buildZiWeiContextPrompt({
-      chart,
-      mode,
-      subgraph,
-      question: payload.question,
-      citations,
-    })}\n\n${structuredRag.formattedPromptBlock}`;
+    const dynamicSystemPrompt = getSystemPromptForMode(resolvedMode);
+    const cleanContext =
+      resolvedMode === 'chart_overview'
+        ? buildChartOverviewContext(chart)
+        : resolvedMode === 'menh_palace'
+          ? buildMenhPalaceContext(chart)
+          : payload.palaceKey
+            ? buildPalaceDeepContext(chart, payload.palaceKey)
+            : buildChartOverviewContext(chart);
+
+    const ragNotesBlock =
+      citations.length > 0
+        ? `\n\nGỢI Ý CỔ THƯ THAM KHẢO NỘI BỘ (CHỈ DÙNG ĐỂ ĐỐI CHIẾU Ý NGHĨA, KHÔNG ĐƯỢC DÁN MÃ ID HAY NHÃN HỆ THỐNG VÀO BÀI VIẾT):\n${citations
+            .slice(0, 4)
+            .map((c) => `- ${c.source_book} (${c.chapter}): ${(c.content_vi || c.content_zh).slice(0, 260)}`)
+            .join('\n')}`
+        : '';
+
+    const userPrompt = `${cleanContext}${ragNotesBlock}\n\nYÊU CẦU:\n${
+      payload.question?.trim()
+        ? payload.question.trim()
+        : resolvedMode === 'chart_overview'
+          ? 'Hãy viết bài Tổng quan toàn bộ lá số thật rõ ràng, ngọn ngành và dễ hiểu.'
+          : resolvedMode === 'menh_palace'
+            ? 'Hãy luận giải chuyên sâu riêng Cung Mệnh, giải thích cặn kẽ bản chất con người, khí chất, tư duy, ưu/nhược điểm và cách rèn luyện.'
+            : `Hãy luận giải chuyên sâu cung ${subgraph?.target.palaceName ?? ''} bằng ngôn ngữ dễ hiểu, giải thích rõ nguyên nhân và biểu hiện thực tế.`
+    }`;
 
     const tryCloud = async () => {
       if (!cloudConfig) return null;
       writeSse(res, {
         type: 'stage',
         stage: 'generating_qwen',
-        label: subgraph
-          ? `Đang luận giải cung ${subgraph.target.palaceName} qua ${cloudConfig.label}...`
-          : `Đang luận giải tổng quan lá số qua ${cloudConfig.label}...`,
+        label:
+          resolvedMode === 'chart_overview'
+            ? `Đang tổng hợp Tổng quan toàn lá số qua ${cloudConfig.label}...`
+            : resolvedMode === 'menh_palace'
+              ? `Đang luận chuyên sâu Cung Mệnh qua ${cloudConfig.label}...`
+              : `Đang luận giải cung ${subgraph?.target.palaceName ?? ''} qua ${cloudConfig.label}...`,
       });
       return streamCloudQwen({
         config: cloudConfig,
         preferredModel: payload.model,
-        systemPrompt: ZIWEI_QWEN_SYSTEM_PROMPT,
+        systemPrompt: dynamicSystemPrompt,
         userPrompt,
         enableThinking: Boolean(payload.enableThinking),
-        temperature: 0.45,
-        maxTokens: 2800,
+        temperature: 0.55,
+        maxTokens: 4096,
         signal: abortController.signal,
         onMeta: (model, label) => {
           writeSse(res, {
@@ -418,21 +461,16 @@ export default async function ziweiAiHandler(
     }
 
     if (aiResult.ok && aiResult.content.trim()) {
-      writeSse(res, { type: 'stage', stage: 'validating', label: 'Đang kiểm tra căn cứ & trích dẫn cổ thư...' });
-      const validation = validateZiWeiOutput(aiResult.content, chart);
-      const citationCheck = validateRagCitations(aiResult.content, citations, 'ziwei');
-      const combinedWarnings = [
-        ...validation.warnings,
-        ...citationCheck.roleMisuseWarnings,
-        ...(citationCheck.unknownIds.length > 0
-          ? [`Phát hiện mã nguồn ngoài ngữ cảnh RAG: ${citationCheck.unknownIds.join(', ')}`]
-          : []),
-      ];
+      const sanitizedContent = sanitizeAiDisplayMarkdown(aiResult.content);
+      writeSse(res, { type: 'stage', stage: 'validating', label: 'Đang chuẩn hóa bài luận...' });
+      const validation = validateZiWeiOutput(sanitizedContent, chart);
+      const citationCheck = validateRagCitations(sanitizedContent, citations, 'ziwei');
+      const combinedWarnings = [...validation.warnings];
 
       ZIWEI_CACHE.set(cacheKey, {
         model: aiResult.model,
         engine: finalEngine,
-        content: aiResult.content,
+        content: sanitizedContent,
         thinking: aiResult.thinking,
         citations,
         validationWarnings: combinedWarnings,
@@ -444,8 +482,12 @@ export default async function ziweiAiHandler(
       }
 
       writeSse(res, {
+        type: 'final',
+        content: sanitizedContent,
+      });
+      writeSse(res, {
         type: 'validated',
-        valid: validation.valid && citationCheck.valid,
+        valid: validation.valid,
         warnings: combinedWarnings,
         checkedRuleIds: validation.checkedRuleIds,
         citationValidation: citationCheck,

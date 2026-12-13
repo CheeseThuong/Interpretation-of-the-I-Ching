@@ -99,6 +99,8 @@ const CLOUD_ENV_KEYS = [
   'VERCEL',
   'VERCEL_ENV',
   'VERCEL_URL',
+  'FEATURE_REMOTE_AI_ENABLED',
+  'FEATURE_OLLAMA_HTTP_ENABLED',
 ] as const;
 
 function saveAndClearCloudEnv(): Record<string, string | undefined> {
@@ -136,11 +138,11 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
     }
   }, 15000);
 
-  it('POST /api/ai/interpret never fails: streams RAG citations + full 4-section Algorithmic Markdown when offline', async () => {
+  it('POST /api/ai/interpret blocks with 403 REMOTE_AI_DISABLED under V5 defaults and works when legacy rollback flag is ON', async () => {
     const saved = saveAndClearCloudEnv();
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:19999';
     try {
-      const req = {
+      const sampleReq = {
         method: 'POST',
         headers: {},
         body: {
@@ -164,8 +166,18 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
         },
       } as unknown as IncomingMessage & { body: unknown };
 
+      // 1. Explicit FEATURE_REMOTE_AI_ENABLED=false returns 403 REMOTE_AI_DISABLED
+      process.env.FEATURE_REMOTE_AI_ENABLED = 'false';
+      process.env.FEATURE_OLLAMA_HTTP_ENABLED = 'false';
+      const blockedMock = createMockResponse();
+      await interpretHandler(sampleReq, blockedMock.res);
+      expect(blockedMock.getStatus()).toBe(403);
+      expect(JSON.parse(blockedMock.getBody()).code).toBe('REMOTE_AI_DISABLED');
+
+      // 2. Default / enabled mode preserves SSE algorithmic fallback when no cloud key is present
+      process.env.FEATURE_REMOTE_AI_ENABLED = 'true';
       const mock = createMockResponse();
-      await interpretHandler(req, mock.res);
+      await interpretHandler(sampleReq, mock.res);
 
       expect(mock.headers['content-type']).toContain('text/event-stream');
       const rawSse = mock.getBody();
@@ -233,8 +245,16 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
       expect(groq?.provider).toBe('groq');
       expect(groq?.models[0]).toBe('qwen/qwen3-32b');
 
-      // 3. /api/ai/health returns cloud-ai online immediately on Vercel when GROQ_API_KEY is present
+      // 3. /api/ai/health returns cloud-ai when GROQ_API_KEY is active, and browser://webgpu-local when explicitly disabled
       const req = { method: 'GET', headers: {} } as unknown as IncomingMessage;
+      process.env.FEATURE_REMOTE_AI_ENABLED = 'false';
+      process.env.FEATURE_OLLAMA_HTTP_ENABLED = 'false';
+      const disabledMock = createMockResponse();
+      await healthHandler(req, disabledMock.res);
+      expect(disabledMock.getStatus()).toBe(200);
+      expect(JSON.parse(disabledMock.getBody()).baseUrl).toBe('browser://webgpu-local');
+
+      delete process.env.FEATURE_REMOTE_AI_ENABLED;
       const mock = createMockResponse();
       await healthHandler(req, mock.res);
       expect(mock.getStatus()).toBe(200);

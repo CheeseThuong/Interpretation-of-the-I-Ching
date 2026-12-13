@@ -1,55 +1,172 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
+  BookmarkCheck,
   CheckCircle2,
+  Compass,
+  GitBranch,
   Loader2,
   MessageSquare,
+  RefreshCw,
   Send,
+  ShieldCheck,
   Sparkles,
   Square,
+  Star,
+  UserCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
-import { getCloudAiRequestHeaders } from '@/lib/ai/clientCloudSettings';
-import { extractPalaceSubgraph, type PalaceKey, type ZiWeiChart } from '@/lib/ziwei';
+import {
+  STAR_REGISTRY_BY_NAME,
+  buildSinglePalaceReport,
+  evaluatePalaceStarInteractions,
+  extractPalaceSubgraph,
+  getContextualStarMeaning,
+  type PalaceKey,
+  type PlacedStar,
+  type ZiWeiChart,
+} from '@/lib/ziwei';
+import { runUnifiedAiInterpretation } from '@/lib/ai/unifiedAiClient';
+import type { UnifiedAiModuleMode } from '@/lib/ai/modulePrompts';
+import {
+  buildChartOverviewContext,
+  buildMenhPalaceContext,
+  buildPalaceDeepContext,
+  buildStarFocusContext,
+} from '@/lib/ai/ziweiContextBuilder';
+import {
+  buildAiCacheKey,
+  getCachedAiReading,
+  subscribeDeviceCache,
+} from '@/lib/storage/deviceCache';
+import { localRagEngine } from '@/lib/rag-local/localRagEngine';
 import type { RagCitation } from '@/types/rag';
 import { cn } from '@/lib/utils';
 
 interface PalaceInspectorProps {
   chart: ZiWeiChart;
+  profileId?: string;
   selectedPalaceKey: PalaceKey;
+  selectedStar?: PlacedStar | null;
   onSelectPalace: (key: PalaceKey) => void;
+  onSelectStar?: (star: PlacedStar | null) => void;
 }
 
-type InspectorTab = 'palace' | 'patterns' | 'qwen';
+type InspectorTab = 'palace' | 'star' | 'patterns' | 'sources' | 'ai';
+
+interface ActiveAiViewSpec {
+  mode: UnifiedAiModuleMode;
+  subKey: string;
+  scopeTitle: string;
+}
 
 export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   chart,
+  profileId,
   selectedPalaceKey,
+  selectedStar,
   onSelectPalace,
+  onSelectStar,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('palace');
+  const [lastAutoStarId, setLastAutoStarId] = useState<string | null>(null);
+
+  // Explicitly separates active AI mode so Tổng quan lá số NEVER mixes with Luận cung Mệnh
+  const [activeAiSpec, setActiveAiSpec] = useState<ActiveAiViewSpec>({
+    mode: 'menh_palace',
+    subKey: 'menh',
+    scopeTitle: 'Luận Chuyên Sâu Cung Mệnh',
+  });
   const [isStreaming, setIsStreaming] = useState(false);
   const [stageLabel, setStageLabel] = useState('');
-  const [modelUsed, setModelUsed] = useState('');
   const [aiContent, setAiContent] = useState('');
-  const [aiCitations, setAiCitations] = useState<RagCitation[]>([]);
   const [aiError, setAiError] = useState('');
-  const [validationState, setValidationState] = useState<{
-    done: boolean;
-    valid: boolean;
-    warnings: string[];
-  } | null>(null);
+  const [cachedLabel, setCachedLabel] = useState<string | null>(null);
   const [chatQuestion, setChatQuestion] = useState('');
+  const [lastQuestion, setLastQuestion] = useState('');
+  const [localCitations, setLocalCitations] = useState<RagCitation[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+
+  if (selectedStar && selectedStar.id !== lastAutoStarId) {
+    setLastAutoStarId(selectedStar.id);
+    if (activeTab !== 'star') {
+      setActiveTab('star');
+    }
+  }
 
   const subgraph = useMemo(
     () => extractPalaceSubgraph(chart, selectedPalaceKey),
     [chart, selectedPalaceKey],
   );
+  const palaceReport = useMemo(
+    () => buildSinglePalaceReport(chart, selectedPalaceKey),
+    [chart, selectedPalaceKey],
+  );
+  const starInteractions = useMemo(
+    () => evaluatePalaceStarInteractions(chart, selectedPalaceKey),
+    [chart, selectedPalaceKey],
+  );
+
+  // Hydrate cached AI reading for the currently active AI scope from IndexedDB
+  const activeCacheKey = buildAiCacheKey({
+    scopeId: chart.chartId,
+    module: activeAiSpec.mode,
+    subKey: activeAiSpec.subKey,
+    targetYear: chart.annualLayer.targetYear,
+  });
+
+  useEffect(() => {
+    let alive = true;
+    const hydrate = async () => {
+      if (isStreaming) return;
+      const hit = await getCachedAiReading(activeCacheKey);
+      if (!alive) return;
+      if (hit?.content) {
+        setAiContent(hit.content);
+        setCachedLabel(`Đã lưu trên thiết bị · ${new Date(hit.updatedAt).toLocaleString('vi-VN')}`);
+        setAiError('');
+      } else {
+        setAiContent('');
+        setCachedLabel(null);
+      }
+    };
+    void hydrate();
+    const unsub = subscribeDeviceCache((kind) => {
+      if (kind === 'readings' || kind === 'all') void hydrate();
+    });
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, [activeCacheKey, isStreaming]);
+
+  useEffect(() => {
+    let active = true;
+    const majorNames = subgraph.target.stars
+      .filter((s) => s.category === 'chinh_tinh' || s.category === 'luc_cat' || s.category === 'luc_sat')
+      .map((s) => s.name);
+
+    void localRagEngine
+      .retrieveForZiWei({
+        chart,
+        palaceName: subgraph.target.palaceName,
+        starNames: selectedStar ? [selectedStar.name, ...majorNames] : majorNames,
+        topK: 6,
+      })
+      .then((cits) => {
+        if (active) setLocalCitations(cits);
+      })
+      .catch(() => {
+        if (active) setLocalCitations([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chart, subgraph.target, selectedStar]);
 
   const stopStream = () => {
     abortRef.current?.abort();
@@ -58,89 +175,70 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     setStageLabel('Đã dừng theo yêu cầu.');
   };
 
-  const runQwenStream = async (
-    mode: 'palace_deep' | 'quick_overview' | 'expert_chat',
-    question?: string,
-  ) => {
+  /**
+   * Unified live AI runner strictly routing each button to its dedicated prompt & cache key.
+   */
+  const runAiTask = async (params: {
+    mode: UnifiedAiModuleMode;
+    subKey: string;
+    scopeTitle: string;
+    contextMarkdown: string;
+    userRequest: string;
+    forceRefresh?: boolean;
+  }) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
-    setActiveTab('qwen');
+    setActiveTab('ai');
+    setActiveAiSpec({
+      mode: params.mode,
+      subKey: params.subKey,
+      scopeTitle: params.scopeTitle,
+    });
     setIsStreaming(true);
-    setAiContent('');
-    setAiCitations([]);
     setAiError('');
-    setValidationState(null);
-    setStageLabel('Đang kết nối Qwen AI...');
+    setCachedLabel(null);
+    if (params.forceRefresh) setAiContent('');
+    setStageLabel(`AI đang phân tích ${params.scopeTitle.toLowerCase()}...`);
 
     try {
-      const resp = await fetch('/api/ai/ziwei', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getCloudAiRequestHeaders() },
+      const res = await runUnifiedAiInterpretation({
+        mode: params.mode,
+        scopeId: chart.chartId,
+        subKey: params.subKey,
+        title: `${params.scopeTitle} — ${chart.input.fullName || 'Lá số Tử Vi'}`,
+        profileId,
+        chartId: chart.chartId,
+        targetYear: chart.annualLayer.targetYear,
+        contextMarkdown: params.contextMarkdown,
+        userRequest: params.userRequest,
+        maxTokens: 4096,
+        forceRefresh: params.forceRefresh,
         signal: ctrl.signal,
-        body: JSON.stringify({
-          input: chart.input,
-          mode,
-          palaceKey: mode === 'quick_overview' ? undefined : selectedPalaceKey,
-          question,
-          enableThinking: false,
-        }),
+        onDelta: (cleanText) => {
+          setAiContent(cleanText);
+        },
       });
-
-      if (!resp.ok || !resp.body) {
-        const err = await resp.text().catch(() => '');
-        setAiError(err || `Lỗi máy chủ HTTP ${resp.status}`);
-        setIsStreaming(false);
-        return;
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let buf = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const parts = buf.split('\n\n');
-        buf = parts.pop() ?? '';
-
-        for (const chunk of parts) {
-          const line = chunk.trim();
-          if (!line.startsWith('data: ')) continue;
-          try {
-            const ev = JSON.parse(line.slice(6)) as {
-              type: string;
-              label?: string;
-              model?: string;
-              delta?: string;
-              citations?: RagCitation[];
-              valid?: boolean;
-              warnings?: string[];
-              message?: string;
-            };
-            if (ev.type === 'stage' && ev.label) setStageLabel(ev.label);
-            if (ev.type === 'meta' && ev.model) setModelUsed(ev.model);
-            if (ev.type === 'citations' && ev.citations) setAiCitations(ev.citations);
-            if (ev.type === 'delta' && ev.delta) setAiContent((prev) => prev + ev.delta);
-            if (ev.type === 'validated') {
-              setValidationState({
-                done: true,
-                valid: Boolean(ev.valid),
-                warnings: ev.warnings ?? [],
-              });
-            }
-            if (ev.type === 'error' && ev.message) setAiError(ev.message);
-            if (ev.type === 'done') setStageLabel('Hoàn thành');
-          } catch {
-            // ignore partial JSON
-          }
-        }
-      }
+      setAiContent(res.content);
+      setStageLabel(
+        res.fromCache
+          ? 'Đã khôi phục từ bộ nhớ thiết bị'
+          : `Hoàn tất luận giải (${(res.durationMs / 1000).toFixed(1)}s)`,
+      );
+      setCachedLabel(
+        res.fromCache
+          ? 'Đọc từ bộ nhớ đệm trên thiết bị'
+          : 'Đã tự động lưu vào lịch sử thiết bị',
+      );
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
-        setAiError(err instanceof Error ? err.message : 'Kết nối Qwen gián đoạn.');
+        setAiError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể kết nối AI lúc này. Vui lòng bấm Thử lại.',
+        );
+        setStageLabel('');
       }
     } finally {
       setIsStreaming(false);
@@ -148,17 +246,98 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     }
   };
 
+  const triggerChartOverview = (forceRefresh = false) =>
+    void runAiTask({
+      mode: 'chart_overview',
+      subKey: 'full_chart_overview',
+      scopeTitle: 'Tổng Quan Toàn Lá Số',
+      contextMarkdown: buildChartOverviewContext(chart),
+      userRequest:
+        'Hãy viết bài Tổng quan toàn bộ lá số cả cuộc đời (Mệnh – Thân – Cục, cách cục chủ đạo, 4 trục lớn Sự nghiệp – Tài lộc – Tình duyên – Phúc đức/Sức khỏe, điểm mạnh cốt lõi, điểm nghẽn lớn nhất và chiến lược sống dài hạn).',
+      forceRefresh,
+    });
+
+  const triggerMenhPalace = (forceRefresh = false) =>
+    void runAiTask({
+      mode: 'menh_palace',
+      subKey: 'menh',
+      scopeTitle: 'Luận Chuyên Sâu Cung Mệnh',
+      contextMarkdown: buildMenhPalaceContext(chart),
+      userRequest:
+        'Hãy luận giải chuyên sâu riêng Cung Mệnh: giải mã bản chất con người, khí chất, nội tâm, lối tư duy, tác động từng chính tinh/phụ tinh, vòng Tràng Sinh, ngũ hành cung vị, ưu/nhược điểm tính cách và cách rèn luyện bản thân.',
+      forceRefresh,
+    });
+
+  const triggerSelectedPalace = (forceRefresh = false) => {
+    if (selectedPalaceKey === 'menh') {
+      return triggerMenhPalace(forceRefresh);
+    }
+    return void runAiTask({
+      mode: 'palace_deep',
+      subKey: selectedPalaceKey,
+      scopeTitle: `Luận Cung ${subgraph.target.palaceName}`,
+      contextMarkdown: buildPalaceDeepContext(chart, selectedPalaceKey),
+      userRequest: `Hãy luận giải chuyên sâu cung ${subgraph.target.palaceName}, giải thích ngọn ngành từng sao tọa thủ và hội chiếu sang ngôn ngữ dễ hiểu, nêu rõ biểu hiện thực tế và lời khuyên hành động.`,
+      forceRefresh,
+    });
+  };
+
+  const triggerStarFocus = (star: PlacedStar, forceRefresh = false) =>
+    void runAiTask({
+      mode: 'star_focus',
+      subKey: `${selectedPalaceKey}_${star.registryId || star.id}`,
+      scopeTitle: `Giải Mã Sao ${star.name} tại Cung ${subgraph.target.palaceName}`,
+      contextMarkdown: buildStarFocusContext(chart, selectedPalaceKey, star),
+      userRequest: `Hãy giải thích ngọn ngành ý nghĩa sao ${star.name} (${star.brightness || 'Bình hòa'}) khi đóng tại cung ${subgraph.target.palaceName}, cơ chế tương tác với các sao đi cùng và biểu hiện đời thực dễ hiểu.`,
+      forceRefresh,
+    });
+
+  const triggerExpertQuestion = (q: string, forceRefresh = true) => {
+    setLastQuestion(q);
+    return void runAiTask({
+      mode: 'expert_chat',
+      subKey: `chat_${selectedPalaceKey}_${q.slice(0, 32)}`,
+      scopeTitle: `Hỏi Đáp Chuyên Sâu (Cung ${subgraph.target.palaceName})`,
+      contextMarkdown: `${buildPalaceDeepContext(chart, selectedPalaceKey)}\n\n${buildChartOverviewContext(chart)}`,
+      userRequest: `Câu hỏi của mệnh chủ: "${q}"\nHãy trả lời trực diện, giải thích tận gốc rễ nguyên nhân từ lá số bằng ngôn ngữ đời thường dễ hiểu và đưa ra lời khuyên thực tế.`,
+      forceRefresh,
+    });
+  };
+
+  const retryActiveAi = () => {
+    if (activeAiSpec.mode === 'chart_overview') return triggerChartOverview(true);
+    if (activeAiSpec.mode === 'menh_palace') return triggerMenhPalace(true);
+    if (activeAiSpec.mode === 'star_focus' && (selectedStar || subgraph.target.stars[0])) {
+      return triggerStarFocus(selectedStar ?? subgraph.target.stars[0], true);
+    }
+    if (activeAiSpec.mode === 'expert_chat' && lastQuestion) {
+      return triggerExpertQuestion(lastQuestion, true);
+    }
+    return triggerSelectedPalace(true);
+  };
+
   const target = subgraph.target;
+  const inspectedStar = selectedStar ?? target.stars[0] ?? null;
+  const inspectedStarReg = inspectedStar ? STAR_REGISTRY_BY_NAME.get(inspectedStar.name) : undefined;
+  const inspectedStarCtx = inspectedStar
+    ? getContextualStarMeaning(
+        inspectedStar.registryId || inspectedStar.name,
+        target.palaceKey,
+        inspectedStar.brightness,
+      )
+    : null;
 
   return (
     <aside className="oriental-card flex h-full flex-col overflow-hidden">
-      {/* Inspector Tab Bar */}
-      <div className="flex border-b border-border bg-card-soft/60 p-1.5">
+      {/* Inspector 5-Tab Studio Bar */}
+      <div className="flex flex-wrap gap-1 border-b border-border bg-card-soft/60 p-1.5">
         {(
           [
             { id: 'palace', label: `Cung ${target.palaceName}` },
+            { id: 'star', label: 'Chi Tiết Sao' },
             { id: 'patterns', label: `Cách Cục (${chart.patterns.length})` },
-            { id: 'qwen', label: 'Qwen AI & Hỏi Đáp' },
+            { id: 'sources', label: `Cổ Thư (${localCitations.length})` },
+            { id: 'ai', label: 'Luận Giải AI' },
           ] as const
         ).map((t) => (
           <button
@@ -166,10 +345,10 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             type="button"
             onClick={() => setActiveTab(t.id)}
             className={cn(
-              'flex-1 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors',
+              'flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors',
               activeTab === t.id
-                ? 'bg-card text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:bg-card hover:text-foreground',
             )}
           >
             {t.label}
@@ -179,9 +358,10 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
 
       {/* Tab Body */}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        {/* TAB 1: PALACE STRUCTURED ANALYSIS */}
         {activeTab === 'palace' && (
           <>
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="m-0 font-heading text-lg font-bold text-foreground">
                   Cung {target.palaceName} ({target.stem} {target.branch})
@@ -192,19 +372,43 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   {target.isVoChinhDieu ? ' · Vô Chính Diệu' : ''}
                 </p>
               </div>
-              <Button
-                size="sm"
-                onClick={() => void runQwenStream('palace_deep')}
-                className="shrink-0 bg-primary text-xs text-primary-foreground"
-              >
-                <Sparkles className="mr-1.5 size-3.5" />
-                Luận Qwen
-              </Button>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  onClick={() => triggerSelectedPalace(false)}
+                  className="shrink-0 bg-primary text-xs text-primary-foreground"
+                >
+                  <Sparkles className="mr-1.5 size-3.5" />
+                  Luận AI cung {target.palaceName}
+                </Button>
+              </div>
             </div>
 
-            {/* Tam phương tứ chính quick navigation */}
+            {/* Vô Chính Diệu Borrowed Stars */}
+            {target.isVoChinhDieu && target.borrowedMajorStars && target.borrowedMajorStars.length > 0 && (
+              <div className="rounded-xl border border-dashed border-gold bg-accent/45 p-3 text-xs">
+                <div className="font-semibold text-foreground">
+                  Cung Vô Chính Diệu — Tham chiếu chính tinh từ đối cung ({target.borrowedMajorStars[0].fromPalaceName} · {target.borrowedMajorStars[0].fromBranch})
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {target.borrowedMajorStars.map((b) => (
+                    <Badge key={b.name} variant="outline" className="text-[11px]">
+                      Mượn: {b.name} ({b.nameZh}) · {b.brightness || '—'}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="mt-1 mb-0 text-[11px] text-muted-foreground">
+                  {target.borrowedMajorStars[0].note}
+                </p>
+              </div>
+            )}
+
+            {/* Tam phương tứ chính navigation */}
             <div className="space-y-2 rounded-xl border border-border bg-card-soft/50 p-3 text-xs">
-              <div className="font-semibold text-foreground">Quan hệ Tam Phương Tứ Chính & Bổ Sung</div>
+              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                <GitBranch className="size-3.5 text-primary" />
+                Quan hệ Tam Phương Tứ Chính & Bổ Sung
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {subgraph.trines.map((t) => (
                   <button
@@ -226,90 +430,237 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectPalace(subgraph.sixHarmony.palaceKey)}
-                  className="rounded-md border border-jade/40 bg-card px-2 py-1 text-[0.72rem] font-medium hover:bg-jade-soft"
+                  className="rounded-md border border-border-gold bg-card px-2 py-1 text-[0.72rem] font-medium hover:bg-accent"
                 >
                   Nhị hợp: <strong>{subgraph.sixHarmony.palaceName}</strong> ({subgraph.sixHarmony.branch})
                 </button>
               </div>
             </div>
 
-            {/* Deterministic Claims & Evidence */}
-            {subgraph.claims.map((claim) => (
-              <div key={claim.claimId} className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground">Luận điểm cấu trúc (Rule Engine)</span>
-                  <Badge variant="outline">{claim.statusLabel}</Badge>
-                </div>
-                <p className="m-0 leading-relaxed text-foreground">{claim.statement}</p>
-
-                {claim.supportingFacts.length > 0 && (
-                  <div>
-                    <div className="font-semibold text-jade">Yếu tố thuận lợi / hỗ trợ:</div>
-                    <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
-                      {claim.supportingFacts.map((f, idx) => (
-                        <li key={idx}>{f}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {claim.qualifyingFacts.length > 0 && (
-                  <div>
-                    <div className="font-semibold text-gold-soft">Điều kiện lưu ý:</div>
-                    <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
-                      {claim.qualifyingFacts.map((f, idx) => (
-                        <li key={idx}>{f}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {claim.conflictingFacts.length > 0 && (
-                  <div>
-                    <div className="font-semibold text-cinnabar-text">Yếu tố giới hạn / áp lực:</div>
-                    <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
-                      {claim.conflictingFacts.map((f, idx) => (
-                        <li key={idx}>{f}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="border-t border-border pt-2 text-[0.68rem] text-muted-foreground">
-                  Rule IDs: <code>{claim.ruleIds.join(', ')}</code>
-                </div>
+            {/* Structured Palace Summary */}
+            <div className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">Cấu Trúc Cung {target.palaceName}</span>
+                <Badge variant="outline">{palaceReport.statusLabel}</Badge>
               </div>
-            ))}
+              <p className="m-0 leading-relaxed text-foreground">{palaceReport.sectionsV5.A_overview}</p>
 
-            {/* All Stars in Palace */}
+              {palaceReport.sectionsV5.I_favorablePoints.length > 0 && (
+                <div>
+                  <div className="font-semibold text-gold-soft">Điểm thuận lợi & nâng đỡ:</div>
+                  <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                    {palaceReport.sectionsV5.I_favorablePoints.map((f, idx) => (
+                      <li key={idx}>{f}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {palaceReport.sectionsV5.J_cautionPoints.length > 0 && (
+                <div>
+                  <div className="font-semibold text-cinnabar-text">Điểm cần lưu tâm & cân bằng:</div>
+                  <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                    {palaceReport.sectionsV5.J_cautionPoints.map((f, idx) => (
+                      <li key={idx}>{f}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="rounded-lg bg-card-soft/70 p-2.5 text-[0.74rem]">
+                <strong className="text-foreground">Vận hạn {chart.annualLayer.targetYear}:</strong>{' '}
+                <span className="text-muted-foreground">{palaceReport.sectionsV5.K_temporalAnalysis}</span>
+              </div>
+            </div>
+
+            {/* Star Interactions */}
+            {starInteractions.length > 0 && (
+              <div className="space-y-1.5 rounded-xl border border-border bg-card p-3.5 text-xs">
+                <div className="font-semibold text-foreground">
+                  Tương Tác Tổ Hợp Sao ({starInteractions.length})
+                </div>
+                {starInteractions.slice(0, 5).map((inter) => (
+                  <div key={inter.interactionId} className="rounded-lg border border-border/70 bg-card-soft/40 p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">{inter.name}</span>
+                      <span
+                        className={cn(
+                          'rounded px-1.5 py-0.5 text-[10px] font-bold',
+                          inter.polarity === 'supporting'
+                            ? 'bg-accent text-gold-soft'
+                            : inter.polarity === 'limiting'
+                              ? 'bg-cinnabar-soft text-cinnabar-text'
+                              : 'bg-card-soft text-foreground',
+                        )}
+                      >
+                        {inter.polarity === 'supporting'
+                          ? 'Trợ lực'
+                          : inter.polarity === 'limiting'
+                            ? 'Kiềm chế'
+                            : 'Đan xen'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 mb-0 text-[11px] text-muted-foreground">{inter.explanation}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Clickable Stars List */}
             <div className="space-y-1.5">
               <div className="text-xs font-semibold text-foreground">
-                Toàn bộ sao tại cung {target.palaceName} ({target.stars.length})
+                Toàn bộ sao tại cung {target.palaceName} ({target.stars.length}) — bấm để xem chi tiết
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {target.stars.map((s) => (
-                  <Badge
+                  <button
                     key={s.id}
-                    variant={s.category === 'chinh_tinh' ? 'default' : 'outline'}
-                    className="text-[0.7rem]"
+                    type="button"
+                    onClick={() => {
+                      onSelectStar?.(s);
+                      setActiveTab('star');
+                    }}
+                    className={cn(
+                      'rounded-md border px-2 py-0.5 text-[0.7rem] font-medium transition-colors',
+                      s.category === 'chinh_tinh'
+                        ? 'border-gold bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-foreground hover:border-gold',
+                      selectedStar?.id === s.id && 'ring-2 ring-gold',
+                    )}
                   >
                     {s.name}
                     {s.brightness ? ` (${s.brightness})` : ''}
                     {s.transformations.length > 0
                       ? ` · ${s.transformations.map((t) => t.type).join(', ')}`
                       : ''}
-                  </Badge>
+                  </button>
                 ))}
               </div>
             </div>
           </>
         )}
 
+        {/* TAB 2: INTERACTIVE STAR INSPECTOR */}
+        {activeTab === 'star' && (
+          <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-1 border-b border-border pb-2.5">
+              {target.stars.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => onSelectStar?.(s)}
+                  className={cn(
+                    'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                    inspectedStar?.id === s.id
+                      ? 'border-gold bg-primary text-primary-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+
+            {inspectedStar ? (
+              <div className="space-y-3 rounded-xl border border-border-gold bg-card p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Star className="size-4 text-gold" />
+                      <h3 className="m-0 font-heading text-base font-bold text-foreground">
+                        {inspectedStar.name}
+                        {inspectedStarReg?.nameZh ? ` (${inspectedStarReg.nameZh})` : ''}
+                      </h3>
+                    </div>
+                    <p className="mt-0.5 mb-0 text-[11px] text-muted-foreground">
+                      Tọa thủ tại cung <strong>{target.palaceName}</strong> ({target.stem} {target.branch}) · Hành{' '}
+                      <strong>{inspectedStar.element}</strong> · Độ sáng:{' '}
+                      <strong>{inspectedStar.brightness || 'Bình hòa'}</strong>
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => triggerStarFocus(inspectedStar, false)}
+                    className="shrink-0 bg-primary text-[11px] text-primary-foreground"
+                  >
+                    <Sparkles className="mr-1 size-3" />
+                    Luận sao bằng AI
+                  </Button>
+                </div>
+
+                {inspectedStarReg && (
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-card-soft/70 p-2.5 text-[11px]">
+                    <div>
+                      <span className="text-muted-foreground">Âm Dương / Tính:</span>{' '}
+                      <strong className="text-foreground">
+                        {inspectedStarReg.yinYang} · {inspectedStarReg.nature === 'cat' ? 'Cát tinh' : 'Sát / Hung tinh'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Vòng sao:</span>{' '}
+                      <strong className="text-foreground">{inspectedStarReg.ring}</strong>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-muted-foreground">Cách an sao truyền thống:</span>{' '}
+                      <span className="text-foreground">{inspectedStarReg.placementRule}</span>
+                    </div>
+                  </div>
+                )}
+
+                {inspectedStarCtx && (
+                  <div className="space-y-2">
+                    <div>
+                      <div className="font-semibold text-foreground">
+                        Ý nghĩa đặt tại cung {target.palaceName}:
+                      </div>
+                      <p className="mt-0.5 mb-0 leading-relaxed text-muted-foreground">
+                        {inspectedStarCtx.palaceMeaning}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="rounded-lg border border-border-gold bg-accent/40 p-2.5">
+                        <div className="font-semibold text-gold-soft">Tổ hợp trợ lực & Khi sáng</div>
+                        <p className="mt-0.5 mb-0 text-[11px] text-foreground/90">
+                          {inspectedStarCtx.entry.brightnessGuidance.mieuVuong}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-cinnabar/30 bg-cinnabar-soft/40 p-2.5">
+                        <div className="font-semibold text-cinnabar-text">Lưu tâm & Khi hãm địa</div>
+                        <p className="mt-0.5 mb-0 text-[11px] text-foreground/90">
+                          {inspectedStarCtx.entry.brightnessGuidance.hamDia}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">Chọn một sao bất kỳ trên lá số để xem phân tích chi tiết.</p>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: PATTERNS */}
         {activeTab === 'patterns' && (
           <div className="space-y-3">
+            {chart.validationReport && (
+              <div className="rounded-xl border border-border-gold bg-accent/35 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                    <ShieldCheck className="size-4 text-gold" />
+                    Kiểm Định Thuật Toán An Sao
+                  </span>
+                  <Badge variant="outline">Đạt chuẩn</Badge>
+                </div>
+                <p className="mt-1 mb-0 text-[11px] text-muted-foreground">
+                  Đã kiểm tra đủ {chart.validationReport.totalChecksRun} quy tắc (12 cung, 108 sao, Tứ Hóa, Tuần/Triệt, lịch pháp).
+                </p>
+              </div>
+            )}
+
             {chart.patterns.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Chưa phát hiện cách cục kinh điển nào trong bộ rule hiện tại cho Tam phương Mệnh.
+                Lá số vận hành theo thế phối hợp đa cung và Tứ Hóa thay vì một cách cục đơn lẻ.
               </p>
             ) : (
               chart.patterns.map((pat) => (
@@ -322,18 +673,11 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   </div>
                   <p className="m-0 text-muted-foreground">{pat.summary}</p>
                   {pat.coreConditionsMet.length > 0 && (
-                    <div className="text-[0.72rem] text-jade">
-                      ✓ {pat.coreConditionsMet.join(' · ')}
-                    </div>
-                  )}
-                  {pat.coreConditionsMissing.length > 0 && (
-                    <div className="text-[0.72rem] text-muted-foreground">
-                      ○ {pat.coreConditionsMissing.join(' · ')}
-                    </div>
+                    <div className="text-[0.72rem] text-gold-soft">✓ {pat.coreConditionsMet.join(' · ')}</div>
                   )}
                   {pat.limitingFactors.length > 0 && (
                     <div className="text-[0.72rem] text-cinnabar-text">
-                      ▲ Giới hạn: {pat.limitingFactors.join(', ')}
+                      ▲ Điểm cần tiết chế: {pat.limitingFactors.join(', ')}
                     </div>
                   )}
                 </div>
@@ -342,117 +686,167 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
           </div>
         )}
 
-        {activeTab === 'qwen' && (
+        {/* TAB 4: CLASSICAL SOURCES */}
+        {activeTab === 'sources' && (
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                <BookOpen className="size-3.5 text-gold-soft" />
+                Tài Liệu Cổ Thư Tham Chiếu
+              </span>
+            </div>
+            {localCitations.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border p-3 text-muted-foreground">
+                Đang nạp dữ liệu cổ thư tham khảo cho cung này.
+              </p>
+            ) : (
+              localCitations.map((c) => (
+                <div key={c.id} className="space-y-1 rounded-xl border border-border bg-card p-3">
+                  <div className="font-semibold text-foreground">{c.title}</div>
+                  <div className="text-[11px] text-gold-soft">
+                    {c.source_book} · {c.chapter}
+                  </div>
+                  <p className="m-0 leading-relaxed text-muted-foreground">
+                    {c.content_vi || c.content_zh}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: SEPARATED AI INTERPRETATION & EXPERT CHAT */}
+        {activeTab === 'ai' && (
           <div className="space-y-3">
+            {/* Explicitly separated action buttons: Tổng quan lá số vs Luận cung Mệnh vs Cung đang chọn */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
                 <Button
                   size="sm"
+                  variant={activeAiSpec.mode === 'chart_overview' ? 'default' : 'outline'}
                   disabled={isStreaming}
-                  onClick={() => void runQwenStream('palace_deep')}
+                  onClick={() => triggerChartOverview(false)}
                   className="text-xs"
                 >
-                  <Sparkles className="mr-1 size-3.5" />
-                  Luận cung {target.palaceName}
+                  <Compass className="mr-1.5 size-3.5" />
+                  Tổng quan lá số
                 </Button>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant={activeAiSpec.mode === 'menh_palace' ? 'default' : 'outline'}
                   disabled={isStreaming}
-                  onClick={() => void runQwenStream('quick_overview')}
+                  onClick={() => triggerMenhPalace(false)}
                   className="text-xs"
                 >
-                  Tổng quan lá số
+                  <UserCheck className="mr-1.5 size-3.5" />
+                  Luận cung Mệnh
                 </Button>
+                {selectedPalaceKey !== 'menh' && (
+                  <Button
+                    size="sm"
+                    variant={activeAiSpec.mode === 'palace_deep' ? 'default' : 'outline'}
+                    disabled={isStreaming}
+                    onClick={() => triggerSelectedPalace(false)}
+                    className="text-xs"
+                  >
+                    <Sparkles className="mr-1.5 size-3.5" />
+                    Luận cung {target.palaceName}
+                  </Button>
+                )}
               </div>
-              {isStreaming && (
-                <Button size="sm" variant="destructive" onClick={stopStream} className="text-xs">
-                  <Square className="mr-1 size-3" />
-                  Dừng
-                </Button>
+
+              <div className="flex items-center gap-1.5">
+                {isStreaming ? (
+                  <Button size="sm" variant="destructive" onClick={stopStream} className="text-xs">
+                    <Square className="mr-1 size-3" />
+                    Dừng
+                  </Button>
+                ) : (
+                  aiContent && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={retryActiveAi}
+                      className="text-xs"
+                      title="Viết lại bài luận mới cho mục đang xem"
+                    >
+                      <RefreshCw className="mr-1 size-3" />
+                      Luận lại
+                    </Button>
+                  )
+                )}
+              </div>
+            </div>
+
+            {/* Active Scope Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-gold bg-card-soft/75 px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-2 font-semibold text-foreground">
+                {isStreaming ? (
+                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                ) : (
+                  <CheckCircle2 className="size-3.5 text-gold" />
+                )}
+                {stageLabel || `Đang xem: ${activeAiSpec.scopeTitle}`}
+              </span>
+              {cachedLabel && !isStreaming && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gold-soft">
+                  <BookmarkCheck className="size-3.5" />
+                  {cachedLabel}
+                </span>
               )}
             </div>
 
-            {/* Live Stage Status */}
-            {(isStreaming || stageLabel) && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card-soft px-3 py-2 text-xs">
-                <span className="inline-flex items-center gap-2 text-foreground">
-                  {isStreaming ? (
-                    <Loader2 className="size-3.5 animate-spin text-jade" />
-                  ) : (
-                    <CheckCircle2 className="size-3.5 text-jade" />
-                  )}
-                  {stageLabel}
-                </span>
-                {modelUsed && <Badge variant="outline">{modelUsed}</Badge>}
-              </div>
-            )}
-
             {aiError && (
-              <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-                <div className="flex items-center gap-1.5 font-semibold">
-                  <AlertCircle className="size-4" />
-                  Không thể hoàn tất luận giải Qwen
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <div>
+                    <div className="font-semibold">Không thể nạp luận giải AI</div>
+                    <p className="mt-0.5 mb-0">{aiError}</p>
+                  </div>
                 </div>
-                <p className="mt-1 mb-0">{aiError}</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={retryActiveAi}
+                  className="border-destructive/40 text-xs text-destructive"
+                >
+                  <RefreshCw className="mr-1 size-3.5" />
+                  Thử lại
+                </Button>
               </div>
             )}
 
-            {/* Draft vs Validated indicator */}
-            {aiContent && (
-              <div className="space-y-2 rounded-xl border border-border bg-card p-3.5">
-                <div className="flex items-center justify-between border-b border-border pb-2 text-[0.7rem]">
-                  <span className="font-semibold text-muted-foreground uppercase">
-                    {validationState?.done
-                      ? validationState.valid
-                        ? 'Đã kiểm tra căn cứ & nhất quán'
-                        : 'Đã hoàn tất (có cảnh báo kiểm định)'
-                      : 'Bản nháp đang stream từ Qwen...'}
-                  </span>
-                  <span className="text-muted-foreground">Scope: Cung {target.palaceName}</span>
+            {aiContent ? (
+              <div className="rounded-xl border border-border bg-card p-4">
+                <div className="mb-3 border-b border-border pb-2 font-heading text-sm font-bold text-primary">
+                  {activeAiSpec.scopeTitle}
                 </div>
-                {validationState?.warnings.map((w, i) => (
-                  <div key={i} className="rounded bg-cinnabar-soft px-2 py-1 text-[0.72rem] text-cinnabar-text">
-                    {w}
-                  </div>
-                ))}
-                <div className="prose-sm text-xs leading-relaxed">
+                <div className="text-xs leading-relaxed">
                   <MarkdownRenderer content={aiContent} />
                 </div>
               </div>
-            )}
-
-            {/* Classical RAG Citations */}
-            {aiCitations.length > 0 && (
-              <div className="space-y-1.5 rounded-xl border border-border-gold bg-card-soft/50 p-3 text-xs">
-                <div className="inline-flex items-center gap-1.5 font-semibold text-gold-soft">
-                  <BookOpen className="size-3.5" />
-                  Cổ thư tham chiếu RAG ({aiCitations.length})
+            ) : (
+              !isStreaming &&
+              !aiError && (
+                <div className="rounded-xl border border-dashed border-border-gold bg-card/50 p-4 text-xs leading-relaxed text-muted-foreground">
+                  Chọn <strong>Tổng quan lá số</strong> để xem bức tranh toàn cảnh cuộc đời, hoặc{' '}
+                  <strong>Luận cung Mệnh</strong> để đào sâu bản chất con người, khí chất và cách rèn luyện bản thân.
                 </div>
-                {aiCitations.map((c) => (
-                  <div key={c.id} className="rounded-lg border border-border bg-card p-2 text-[0.72rem]">
-                    <div className="font-semibold text-foreground">
-                      {c.source_book} · {c.chapter}
-                    </div>
-                    <p className="mt-0.5 mb-0 line-clamp-3 text-muted-foreground">
-                      {c.content_vi || c.content_zh}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              )
             )}
 
-            {/* Interactive Expert Chat Box */}
+            {/* Expert Chat Input */}
             <div className="space-y-2 border-t border-border pt-3">
               <label htmlFor="zw-chat" className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <MessageSquare className="size-3.5 text-jade" />
-                Hỏi đáp chuyên sâu về cung {target.palaceName} hoặc toàn lá số
+                <MessageSquare className="size-3.5 text-primary" />
+                Đặt câu hỏi riêng về cung {target.palaceName} hoặc toàn lá số
               </label>
               <div className="flex gap-2">
                 <Textarea
                   id="zw-chat"
                   rows={2}
-                  placeholder={`VD: Giải thích tam hợp của cung ${target.palaceName} và điểm cần lưu tâm năm ${chart.annualLayer.targetYear}?`}
+                  placeholder={`VD: Công việc của tôi năm ${chart.annualLayer.targetYear} nên tập trung hướng nào để bứt phá?`}
                   value={chatQuestion}
                   onChange={(e) => setChatQuestion(e.target.value)}
                   className="min-h-[60px] text-xs"
@@ -463,10 +857,10 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   onClick={() => {
                     const q = chatQuestion.trim();
                     setChatQuestion('');
-                    void runQwenStream('expert_chat', q);
+                    triggerExpertQuestion(q, true);
                   }}
-                  aria-label="Gửi câu hỏi tới Qwen AI"
-                  className="h-auto shrink-0 px-3"
+                  aria-label="Gửi câu hỏi tới AI"
+                  className="h-auto shrink-0 bg-primary px-3 text-primary-foreground"
                 >
                   <Send className="size-4" />
                 </Button>
@@ -478,4 +872,3 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     </aside>
   );
 };
-

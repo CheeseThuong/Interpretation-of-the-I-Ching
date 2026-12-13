@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "5.0.0",
+  "generatedAt": "2026-12-12T02:58:37.953Z",
+  "retrievalEngine": "Browser-Local IndexedDB + Okapi BM25 + CJK/Viet-Han Cross-Lingual Expansion",
+  "vectorMode": "lexical_only_local",
+  "sourceCommit": "b8594f81a89752241442f2ce267d6f66f96704ee",
+  "totalPacks": 4,
+  "totalChunks": 3097,
+  "packs": [
+    {
+      "packId": "pack-ziwei-metaphysics",
+      "version": "5.0.0",
+      "url": "/knowledge-packs/pack-ziwei-metaphysics.json",
+      "title": "Cẩm Nang Quy Tắc Tử Vi Nam Phái & Ngũ Thuật",
+      "subtitle": "14 Chính Tinh, Lục Cát/Sát, Tứ Hóa, Tuần/Triệt, 12 Cung, Cách Cục, Bát Tự, Mai Hoa, Kỳ Môn",
+      "tier": "core",
+      "autoInstall": true,
+      "domains": [
+        "ziwei",
+        "bazi",
+        "meihua",
+        "qimen"
+      ],
+      "evidenceRoleSummary": "DIRECT_RULE_SOURCE",
+      "license": "Chu Dịch Thư Viện V5 Curated Metaphysics Rules",
+      "chunkCount": 49,
+      "documentCount": 49,
+      "sizeBytes": 127891,
+      "sizeKB": 125,
+      "sha256": "7d16d7e95e8e3e669c142e1aa872d3c867f7947662a288cc828d78a1d7a2aa9e"
+    },
+    {
+      "packId": "pack-iching-core",
+      "version": "5.0.0",
+      "url": "/knowledge-packs/pack-iching-core.json",
+      "title": "Chu Dịch Kinh Văn & Tượng Truyện (64 Quẻ)",
+      "subtitle": "Quái từ, Thoán truyện, Đại tượng & 384 Hào từ song ngữ Hán – Việt",
+      "tier": "core",
+      "autoInstall": true,
+      "domains": [
+        "iching",
+        "liuyao",
+        "meihua"
+      ],
+      "evidenceRoleSummary": "DIRECT_RULE_SOURCE",
+      "license": "Public Domain Classical Text + Curated Vietnamese Commentary",
+      "chunkCount": 448,
+      "documentCount": 64,
+      "sizeBytes": 1044235,
+      "sizeKB": 1020,
+      "sha256": "3cb0f461da72fa6df3f31f6aece50f4a901762774256c1497bd86ac3e8cfe775"
+    },
+    {
+      "packId": "pack-confucian-classics",
+      "version": "5.0.0",
+      "url": "/knowledge-packs/pack-confucian-classics.json",
+      "title": "Tứ Thư, Luận Ngữ & Gia Huấn Đạo Lý",
+      "subtitle": "Đại Học, Trung Dung, Mạnh Tử, Luận Ngữ, Chu Tử Gia Huấn, Tăng Quảng Hiền Văn, Đệ Tử Quy, Tam Tự Kinh",
+      "tier": "recommended",
+      "autoInstall": true,
+      "domains": [
+        "confucian_classics",
+        "classical_philosophy",
+        "ethics",
+        "self_cultivation"
+      ],
+      "evidenceRoleSummary": "DOCTRINAL_SOURCE",
+      "license": "MIT / Public Domain (chinese-poetry b8594f81)",
+      "chunkCount": 401,
+      "documentCount": 50,
+      "sizeBytes": 1199388,
+      "sizeKB": 1171,
+      "sha256": "e603d9133b614dcd6f6e65754019bd05c75ddcca0788ee0ad899979633d79a81"
+    },
+    {
+      "packId": "pack-classical-prose-poetry",
+      "version": "5.0.0",
+      "url": "/knowledge-packs/pack-classical-prose-poetry.json",
+      "title": "Cổ Văn Quan Chỉ, Kinh Thi, Sở Từ & Thi Tuyển",
+      "subtitle": "Cổ Văn Quan Chỉ, U Mộng Ảnh, Ấu Học Quỳnh Lâm, Kinh Thi, Sở Từ, Đường Thi Tam Bách Thủ, Thiên Gia Thi",
+      "tier": "optional",
+      "autoInstall": false,
+      "domains": [
+        "classical_prose",
+        "shijing",
+        "chuci",
+        "tang_poetry",
+        "cultural_reference"
+      ],
+      "evidenceRoleSummary": "CULTURAL_CONTEXT / ILLUSTRATIVE_REFERENCE",
+      "license": "MIT / Public Domain (chinese-poetry b8594f81)",
+      "chunkCount": 2199,
+      "documentCount": 1409,
+      "sizeBytes": 5569019,
+      "sizeKB": 5438,
+      "sha256": "d5c3b093f5d9c3f3c635d1e176dc4879f2abfcf457f9cc92b7ce6a92571507be"
+    }
+  ]
+}

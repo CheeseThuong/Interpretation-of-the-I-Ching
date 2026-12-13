@@ -1,26 +1,61 @@
 import { describe, expect, it, afterEach } from 'vitest';
-import { filterTarotItems, getFeatureFlags, isTarotEnabled } from './features';
+import {
+  filterTarotItems,
+  getFeatureFlags,
+  isLocalAiEnabled,
+  isOfflineModeEnabled,
+  isOllamaHttpEnabled,
+  isRemoteAiEnabled,
+  isTarotEnabled,
+} from './features';
 import { getVisibleNavLinks } from './navigation';
 import { galleryProjects } from '../data/shared';
 
 type NodeGlobal = { process?: { env?: Record<string, string | undefined> } };
 const envRef = (globalThis as unknown as NodeGlobal).process?.env;
-const ORIGINAL_TAROT_FLAG = envRef?.FEATURE_TAROT_ENABLED;
+const SAVED_KEYS = [
+  'FEATURE_TAROT_ENABLED',
+  'FEATURE_LOCAL_AI_ENABLED',
+  'FEATURE_REMOTE_AI_ENABLED',
+  'FEATURE_OLLAMA_HTTP_ENABLED',
+  'FEATURE_OFFLINE_MODE_ENABLED',
+] as const;
+const ORIGINALS: Record<string, string | undefined> = {};
+for (const k of SAVED_KEYS) {
+  ORIGINALS[k] = envRef?.[k];
+}
 
 afterEach(() => {
   if (!envRef) return;
-  if (ORIGINAL_TAROT_FLAG === undefined) {
-    delete envRef.FEATURE_TAROT_ENABLED;
-  } else {
-    envRef.FEATURE_TAROT_ENABLED = ORIGINAL_TAROT_FLAG;
+  for (const k of SAVED_KEYS) {
+    if (ORIGINALS[k] === undefined) delete envRef[k];
+    else envRef[k] = ORIGINALS[k];
   }
 });
 
-describe('Feature Flag: FEATURE_TAROT_ENABLED (UI & Config ON/OFF)', () => {
-  it('defaults to false when env is unset', () => {
-    if (envRef) delete envRef.FEATURE_TAROT_ENABLED;
+describe('Feature Flags: Production AI Enabled & Tarot Isolation', () => {
+  it('enforces defaults: Tarot OFF, Local AI ON, Remote AI ON, Ollama HTTP ON, Offline Mode ON', () => {
+    if (envRef) {
+      for (const k of SAVED_KEYS) delete envRef[k];
+    }
+    const flags = getFeatureFlags();
     expect(isTarotEnabled()).toBe(false);
-    expect(getFeatureFlags().tarotEnabled).toBe(false);
+    expect(isLocalAiEnabled()).toBe(true);
+    expect(isRemoteAiEnabled()).toBe(true);
+    expect(isOllamaHttpEnabled()).toBe(true);
+    expect(isOfflineModeEnabled()).toBe(true);
+    expect(flags.tarotEnabled).toBe(false);
+    expect(flags.localAiEnabled).toBe(true);
+    expect(flags.remoteAiEnabled).toBe(true);
+    expect(flags.ollamaHttpEnabled).toBe(true);
+    expect(flags.offlineModeEnabled).toBe(true);
+
+    if (envRef) {
+      envRef.FEATURE_REMOTE_AI_ENABLED = 'false';
+      envRef.FEATURE_OLLAMA_HTTP_ENABLED = 'false';
+    }
+    expect(isRemoteAiEnabled()).toBe(false);
+    expect(isOllamaHttpEnabled()).toBe(false);
   });
 
   it('respects FEATURE_TAROT_ENABLED=true and explicit overrides', () => {

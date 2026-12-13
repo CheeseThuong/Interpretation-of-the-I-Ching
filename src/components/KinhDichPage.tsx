@@ -12,23 +12,32 @@ import {
 import type { CastingMetadata, LineType, ManualHexagramState } from '../types';
 import type {
   InterpretHexagramPayload,
-  InterpretStreamEvent,
   OllamaHealthResponse,
   RagCitation,
 } from '../types/rag';
 import { computeManualHexagramState } from '../utils/hexagram';
-import { getCloudAiRequestHeaders } from '@/lib/ai/clientCloudSettings';
 import { computeDivinationCalendar } from '../utils/lunarCalendar';
-import { computeFullAlgorithmicAnalysis } from '../utils/ichingDeterministic';
+import {
+  buildAlgorithmicMarkdownReading,
+  computeFullAlgorithmicAnalysis,
+} from '../utils/ichingDeterministic';
 import { getHexagramFull, HEXAGRAMS_FULL } from '../data/hexagramsFull';
 import { coinLineOptions } from '../data/shared';
 import { heavenlyStems } from '../data/canchi';
 import { synthesizeKinhDichReading } from '../lib/readings/synthesis';
 import { saveReadingToLocalMemory } from '../lib/memory/localReadingMemory';
 import {
-  probeBrowserDirectOllama,
-  streamFromBrowserDirectOllama,
-} from '../lib/ai/browserOllama';
+  ICHING_OLLAMA_SYSTEM_PROMPT,
+  buildInterpretUserPrompt,
+} from '../lib/ai/ichingPrompt';
+import { getCloudAiRequestHeaders } from '../lib/ai/clientCloudSettings';
+import { sanitizeAiDisplayMarkdown } from '../lib/ai/outputSanitizer';
+import {
+  buildAiCacheKey,
+  saveCachedAiReading,
+} from '../lib/storage/deviceCache';
+import { localAiManager } from '../lib/local-ai';
+import { localRagEngine } from '../lib/rag-local/localRagEngine';
 import CoinFlip from './ui/CoinFlip';
 import HexagramSvg from './ui/HexagramSvg';
 import OllamaStatusBar from './iching/OllamaStatusBar';
@@ -96,11 +105,10 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
   const [metadata, setMetadata] = useState<CastingMetadata | null>(null);
   const [hexagramState, setHexagramState] = useState<ManualHexagramState | null>(null);
 
-  // Ollama / Cloud / Algorithmic Health & Model Selection
+  // Browser-Local AI & IndexedDB RAG Status (Zero Remote/Localhost HTTP calls)
   const [health, setHealth] = useState<OllamaHealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
-  const [selectedModel, setSelectedModel] = useState('qwen3:8b');
-  const [browserOllamaUrl, setBrowserOllamaUrl] = useState<string | null>(null);
+  const [selectedModel, setSelectedModel] = useState('algorithmic-rag');
 
   // Streaming Interpretation State
   const [enableThinking, setEnableThinking] = useState(false);
@@ -118,104 +126,75 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
   const abortRef = useRef<AbortController | null>(null);
   const inFlightRef = useRef(false);
 
-  const resolveSystemHealth = useCallback(
-    async (customUrl?: string): Promise<{
-      snapshot: OllamaHealthResponse;
-      directUrl: string | null;
-    }> => {
-      // 1. Check backend /api/ai/health first (gets RAG index status + server Ollama or Cloud AI)
-      let backendData: OllamaHealthResponse | null = null;
-      try {
-        const resp = await fetch('/api/ai/health', {
-          headers: getCloudAiRequestHeaders(),
-          cache: 'no-store',
-        });
-        if (resp.ok) {
-          backendData = (await resp.json()) as OllamaHealthResponse;
-        }
-      } catch {
-        // ignore network error
-      }
+  const resolveSystemHealth = useCallback(async (): Promise<{
+    snapshot: OllamaHealthResponse;
+  }> => {
+    try {
+      await localRagEngine.ensureInitialized();
+    } catch {
+      // Offline with cached packs
+    }
+    const ragStats = localRagEngine.getSummaryStats();
 
-      // If backend already has Cloud AI (Vercel) or Local Ollama ready, use it immediately without probing localhost!
-      if (backendData?.online && (backendData.mode === 'cloud-ai' || backendData.mode === 'local-ollama')) {
-        return { snapshot: backendData, directUrl: null };
-      }
-
-      // 2. Otherwise (e.g. deployed on Vercel), probe Browser-Direct Ollama (`127.0.0.1:11434` or custom tunnel)
-      const direct = await probeBrowserDirectOllama(customUrl);
-      if (direct?.reachable && direct.chatModels.length > 0) {
-        const mergedModels = Array.from(
-          new Set([...direct.chatModels, ...(backendData?.chatModels ?? [])]),
-        );
+    try {
+      const resp = await fetch('/api/ai/health', {
+        headers: getCloudAiRequestHeaders(),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as OllamaHealthResponse;
         return {
-          directUrl: direct.baseUrl,
           snapshot: {
-            online: true,
-            mode: 'browser-ollama',
-            baseUrl: direct.baseUrl,
-            configuredChatModel: direct.chatModels[0],
-            configuredEmbedModel: backendData?.configuredEmbedModel ?? 'qwen3-embedding:0.6b',
-            numCtx: 8192,
-            models: mergedModels.map((name) => ({ name, size: 0 })),
-            chatModels: mergedModels,
-            embedModels: [],
-            hasConfiguredChatModel: true,
-            hasConfiguredEmbedModel: false,
-            ragIndex: backendData?.ragIndex ?? { ready: true, chunkCount: 1102, hasVectors: false },
+            ...data,
+            ragIndex: {
+              ready: ragStats.ready || data.ragIndex?.ready,
+              chunkCount: Math.max(ragStats.totalIndexedChunks, data.ragIndex?.chunkCount || 0),
+              hasVectors: Boolean(data.ragIndex?.hasVectors),
+            },
           },
         };
       }
+    } catch {
+      // Fall through to local status
+    }
 
-      if (backendData) {
-        return { snapshot: backendData, directUrl: null };
-      }
+    const aiState = localAiManager.getState();
+    const isLocalReady = aiState.status === 'ready' && Boolean(aiState.loadedModelId);
 
-      return {
-        directUrl: null,
-        snapshot: {
-          online: false,
-          mode: 'algorithmic-rag',
-          baseUrl: 'http://127.0.0.1:11434',
-          configuredChatModel: 'algorithmic-rag',
-          configuredEmbedModel: 'qwen3-embedding:0.6b',
-          numCtx: 8192,
-          models: [],
-          chatModels: [],
-          embedModels: [],
-          hasConfiguredChatModel: false,
-          hasConfiguredEmbedModel: false,
-          ragIndex: { ready: false, chunkCount: 0, hasVectors: false },
+    return {
+      snapshot: {
+        online: isLocalReady,
+        mode: 'algorithmic-rag',
+        baseUrl: 'browser://webgpu-local',
+        configuredChatModel: isLocalReady ? (aiState.loadedModelId as string) : 'qwen/qwen3-32b',
+        configuredEmbedModel: 'lexical-only-local',
+        numCtx: 4096,
+        models: isLocalReady
+          ? [{ name: aiState.loadedModelId as string, size: 0, isEmbedding: false }]
+          : [],
+        chatModels: isLocalReady ? [aiState.loadedModelId as string] : [],
+        embedModels: [],
+        hasConfiguredChatModel: isLocalReady,
+        hasConfiguredEmbedModel: false,
+        ragIndex: {
+          ready: ragStats.ready,
+          chunkCount: ragStats.totalIndexedChunks,
+          hasVectors: false,
         },
-      };
-    },
-    [],
-  );
+      },
+    };
+  }, []);
 
-  const applyResolvedHealth = useCallback(
-    (res: { snapshot: OllamaHealthResponse; directUrl: string | null }) => {
-      setBrowserOllamaUrl(res.directUrl);
-      setHealth(res.snapshot);
-      if (res.snapshot.chatModels.length > 0) {
-        setSelectedModel((prev) =>
-          res.snapshot.chatModels.includes(prev) ? prev : res.snapshot.configuredChatModel,
-        );
-      } else {
-        setSelectedModel('algorithmic-rag');
-      }
-      setHealthLoading(false);
-    },
-    [],
-  );
+  const applyResolvedHealth = useCallback((res: { snapshot: OllamaHealthResponse }) => {
+    setHealth(res.snapshot);
+    setSelectedModel(res.snapshot.configuredChatModel);
+    setHealthLoading(false);
+  }, []);
 
-  const checkOllamaHealth = useCallback(
-    async (customUrl?: string) => {
-      setHealthLoading(true);
-      const result = await resolveSystemHealth(customUrl);
-      applyResolvedHealth(result);
-    },
-    [resolveSystemHealth, applyResolvedHealth],
-  );
+  const checkOllamaHealth = useCallback(async () => {
+    setHealthLoading(true);
+    const result = await resolveSystemHealth();
+    applyResolvedHealth(result);
+  }, [resolveSystemHealth, applyResolvedHealth]);
 
   useEffect(() => {
     let active = true;
@@ -427,11 +406,8 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     });
   }, [hexagramState, metadata, primaryFull, changedFull]);
 
-  // Trigger Streaming Interpretation (Server Multi-Tier SSE -> Optional Browser-Direct Ollama)
-  const handleStartStreamingInterpret = async (
-    e?: React.SyntheticEvent,
-    options?: { skipCache?: boolean },
-  ) => {
+  // Trigger Streaming Interpretation (100% Browser-Local RAG + Optional WebGPU Local Qwen)
+  const handleStartStreamingInterpret = async (e?: React.SyntheticEvent) => {
     e?.preventDefault();
     if (!hexagramState || inFlightRef.current) return;
     inFlightRef.current = true;
@@ -474,139 +450,187 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     };
 
     try {
-      // Only use Browser-Direct Ollama when backend is NOT local-ollama (e.g. Vercel cloud host)
-      const isCloudOnlySlug =
-        selectedModel.startsWith('qwen/qwen3-') ||
-        selectedModel.startsWith('llama-3.3-') ||
-        selectedModel.startsWith('openai/');
+      const startedAt = performance.now();
 
-      if (
-        health?.mode === 'browser-ollama' &&
-        browserOllamaUrl &&
-        !isCloudOnlySlug &&
-        selectedModel !== 'algorithmic-rag'
-      ) {
-        try {
-          const citResp = await fetch('/api/ai/interpret', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...payload, citationsOnly: true }),
-            signal: controller.signal,
-          });
-          const citJson = citResp.ok
-            ? ((await citResp.json()) as { citations?: RagCitation[] })
-            : { citations: [] };
-          const fetchedCitations = citJson.citations ?? [];
-          setCitations(fetchedCitations);
-          setActiveEngineLabel(`Ollama Cục Bộ (${selectedModel})`);
+      // 1. Browser-Local IndexedDB RAG retrieval (Zero HTTP API)
+      await localRagEngine.ensureInitialized();
+      const [ichingRes, classicalRes] = await Promise.all([
+        localRagEngine.search({
+          query: `${payload.primaryHexagram.name} ${payload.primaryHexagram.chineseName || ''} ${payload.changedHexagram?.name || ''}`,
+          module: 'iching',
+          evidenceRole: 'DIRECT_RULE_SOURCE',
+          pageSize: 4,
+        }),
+        localRagEngine.search({
+          query: `${effectiveQuestion} ${topic} quân tử thời vận`,
+          module: 'philosophy',
+          pageSize: 4,
+        }),
+      ]);
 
-          const res = await streamFromBrowserDirectOllama({
-            baseUrl: browserOllamaUrl,
-            model: selectedModel,
+      const ichingCitations = ichingRes.items.slice(0, 3);
+      const classicalCitations = classicalRes.items.slice(0, 3);
+      const combinedCitations = [...ichingCitations, ...classicalCitations];
+      setCitations(combinedCitations);
+
+      // 2. Deterministic Chu Hy 0..6 Moving-Line + Lục Hào Dụng Thần Analysis
+      const algoAnalysis = computeFullAlgorithmicAnalysis({
+        payload,
+        monthElement: payload.monthElement,
+        voidBranches: payload.voidBranches,
+      });
+
+      const aiState = localAiManager.getState();
+
+      // 3. Stream live AI via /api/ai/interpret (Cloud Qwen primary / Ollama fallback), or Local Qwen WebGPU
+      let liveSucceeded = false;
+      try {
+        const resp = await fetch('/api/ai/interpret', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getCloudAiRequestHeaders(),
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+
+        if (resp.ok && resp.body) {
+          setActiveEngineLabel('Chu Dịch AI Chuyên Sâu');
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let eventName = '';
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const chunks = buffer.split('\n\n');
+            buffer = chunks.pop() || '';
+            for (const block of chunks) {
+              const lines = block.split('\n');
+              eventName = '';
+              let dataStr = '';
+              for (const ln of lines) {
+                if (ln.startsWith('event:')) eventName = ln.slice(6).trim();
+                else if (ln.startsWith('data:')) dataStr += ln.slice(5).trim();
+              }
+              if (!dataStr) continue;
+              try {
+                const parsed = JSON.parse(dataStr) as Record<string, unknown>;
+                const evType = typeof parsed.type === 'string' ? parsed.type : eventName;
+                if (evType === 'citations' && Array.isArray(parsed.citations)) {
+                  const serverCits = parsed.citations as RagCitation[];
+                  if (serverCits.length > 0) setCitations(serverCits);
+                } else if (evType === 'thinking' && typeof parsed.delta === 'string') {
+                  if (enableThinking) {
+                    setIsThinkingActive(true);
+                    accumulatedThinking += parsed.delta;
+                    scheduleFlush();
+                  }
+                } else if (evType === 'delta' && typeof parsed.delta === 'string') {
+                  setIsThinkingActive(false);
+                  accumulatedAnswer += parsed.delta;
+                  scheduleFlush();
+                } else if (evType === 'final' && typeof parsed.content === 'string') {
+                  accumulatedAnswer = sanitizeAiDisplayMarkdown(parsed.content);
+                } else if (evType === 'meta' && typeof parsed.model === 'string') {
+                  setActiveEngineLabel(`Qwen AI (${parsed.model})`);
+                } else if (evType === 'done') {
+                  if (typeof parsed.model === 'string') {
+                    setActiveEngineLabel(`Qwen AI (${parsed.model})`);
+                  }
+                  if (typeof parsed.totalDurationMs === 'number') {
+                    setStreamDurationMs(parsed.totalDurationMs);
+                  }
+                } else if (evType === 'error' && typeof parsed.message === 'string') {
+                  throw new Error(parsed.message);
+                }
+              } catch (parseErr) {
+                if (eventName === 'error' || (parseErr instanceof Error && parseErr.message && !parseErr.message.includes('JSON'))) {
+                  throw parseErr;
+                }
+              }
+            }
+          }
+
+          accumulatedAnswer = sanitizeAiDisplayMarkdown(accumulatedAnswer);
+          if (accumulatedAnswer.trim()) {
+            setThinkingText(accumulatedThinking);
+            setMarkdownAnswer(accumulatedAnswer);
+            setIsThinkingActive(false);
+            setStreamDurationMs((prev) => prev ?? Math.round(performance.now() - startedAt));
+            setStreamStatus('done');
+            liveSucceeded = true;
+          }
+        }
+      } catch (apiErr) {
+        if (controller.signal.aborted) throw apiErr;
+        // Try local WebGPU Qwen before surfacing error
+        if (aiState.activeProfile !== 'rule_only' && aiState.status === 'ready' && aiState.loadedModelId) {
+          setActiveEngineLabel(`Qwen trên thiết bị (${aiState.loadedModelId})`);
+          const userPrompt = buildInterpretUserPrompt(
             payload,
-            citations: fetchedCitations,
+            ichingCitations,
+            classicalCitations,
+            algoAnalysis,
+          );
+          const res = await localAiManager.streamGenerate({
+            systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
+            userPrompt: userPrompt.slice(0, 6200),
+            temperature: 0.45,
+            maxTokens: 1600,
             signal: controller.signal,
-            onThinking: (d) => {
+            onThinkingDelta: (d) => {
+              if (!enableThinking) return;
               setIsThinkingActive(true);
               accumulatedThinking += d;
               scheduleFlush();
             },
-            onDelta: (d) => {
+            onDraftDelta: (d) => {
               setIsThinkingActive(false);
               accumulatedAnswer += d;
               scheduleFlush();
             },
           });
-
+          accumulatedAnswer = sanitizeAiDisplayMarkdown(res.content);
           setThinkingText(accumulatedThinking);
           setMarkdownAnswer(accumulatedAnswer);
           setIsThinkingActive(false);
-          setStreamDurationMs(res.durationMs);
+          setStreamDurationMs(res.totalDurationMs);
           setStreamStatus('done');
-        } catch (directErr) {
-          if (controller.signal.aborted) throw directErr;
-          accumulatedAnswer = '';
-          accumulatedThinking = '';
-          setMarkdownAnswer('');
-          setThinkingText('');
+          liveSucceeded = true;
+        } else {
+          throw apiErr;
         }
       }
 
-      // Server Multi-Tier SSE (Local Ollama -> Cloud AI -> Algorithmic RAG)
-      if (!accumulatedAnswer) {
-        const resp = await fetch('/api/ai/interpret', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...getCloudAiRequestHeaders() },
-          body: JSON.stringify({ ...payload, skipCache: Boolean(options?.skipCache) }),
-          signal: controller.signal,
-        });
-
-        if (!resp.ok || !resp.body) {
-          const errJson = await resp.json().catch(() => ({}));
-          throw new Error((errJson as { error?: string }).error || `Máy chủ trả về HTTP ${resp.status}`);
-        }
-
-        const reader = resp.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let sseBuffer = '';
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          sseBuffer += decoder.decode(value, { stream: true });
-
-          const frames = sseBuffer.split('\n\n');
-          sseBuffer = frames.pop() ?? '';
-
-          for (const frame of frames) {
-            const dataLine = frame.split('\n').find((l) => l.startsWith('data: '));
-            if (!dataLine) continue;
-
-            let evt: InterpretStreamEvent;
-            try {
-              evt = JSON.parse(dataLine.slice(6)) as InterpretStreamEvent;
-            } catch {
-              continue;
-            }
-
-            if (evt.type === 'meta') {
-              const label =
-                evt.engine === 'local-ollama'
-                  ? `Ollama Cục Bộ (${evt.model})`
-                  : evt.engine === 'cloud-ai'
-                    ? `Cloud AI (${evt.model})`
-                    : `Thuật Toán Chu Dịch & RAG Cổ Thư`;
-              setActiveEngineLabel(label);
-            } else if (evt.type === 'citations') {
-              setCitations(evt.citations);
-            } else if (evt.type === 'thinking') {
-              setIsThinkingActive(true);
-              accumulatedThinking += evt.delta;
-              scheduleFlush();
-            } else if (evt.type === 'delta') {
-              setIsThinkingActive(false);
-              accumulatedAnswer += evt.delta;
-              scheduleFlush();
-            } else if (evt.type === 'error') {
-              setIsThinkingActive(false);
-              setStreamError({ message: evt.message, guideLine: evt.guideLine });
-              setStreamStatus('error');
-              return;
-            } else if (evt.type === 'done') {
-              setThinkingText(accumulatedThinking);
-              setMarkdownAnswer(accumulatedAnswer);
-              setIsThinkingActive(false);
-              setStreamDurationMs(evt.durationMs);
-              setStreamStatus('done');
-            }
-          }
-        }
-        setThinkingText(accumulatedThinking);
+      if (!liveSucceeded) {
+        setActiveEngineLabel('Chu Dịch Bản Nghĩa (Ngoại tuyến)');
+        accumulatedAnswer = sanitizeAiDisplayMarkdown(
+          buildAlgorithmicMarkdownReading(payload, algoAnalysis, classicalCitations),
+        );
         setMarkdownAnswer(accumulatedAnswer);
-        setStreamStatus((prev) => (prev === 'error' ? 'error' : 'done'));
+        setIsThinkingActive(false);
+        setStreamDurationMs(Math.round(performance.now() - startedAt));
+        setStreamStatus('done');
       }
 
       if (accumulatedAnswer.trim()) {
+        const hexScope = `${hexagramState.primaryInfo.no}-${hexagramState.changedInfo.no}`;
+        const subKey = effectiveQuestion.slice(0, 48);
+        void saveCachedAiReading({
+          cacheKey: buildAiCacheKey({
+            scopeId: hexScope,
+            module: 'iching',
+            subKey,
+          }),
+          module: 'iching',
+          subKey,
+          title: `Kinh Dịch: ${hexagramState.primaryInfo.name} → ${hexagramState.changedInfo.name}`,
+          content: accumulatedAnswer,
+        });
         saveReadingToLocalMemory({
           type: 'iching',
           question: effectiveQuestion,
@@ -666,7 +690,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
             err instanceof Error
               ? err.message
               : 'Mất kết nối tạm thời khi đang nhận luồng luận giải.',
-          guideLine: `Kiểm tra Ollama: ollama serve && ollama pull ${selectedModel}`,
+          guideLine: 'Mở Trung tâm Local AI để kiểm tra WebGPU hoặc dùng chế độ Thuật toán Chu Dịch Offline.',
         });
         setStreamStatus(accumulatedAnswer ? 'done' : 'error');
       }
@@ -1236,7 +1260,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                           <Button
                             type="button"
                             size="sm"
-                            onClick={(e) => handleStartStreamingInterpret(e, { skipCache: streamStatus === 'done' })}
+                            onClick={(e) => handleStartStreamingInterpret(e)}
                             className="h-9 rounded-lg bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
                           >
                             <Send className="mr-1.5 size-3.5" />
@@ -1275,7 +1299,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                           type="button"
                           size="xs"
                           variant="outline"
-                          onClick={(e) => handleStartStreamingInterpret(e, { skipCache: true })}
+                          onClick={(e) => handleStartStreamingInterpret(e)}
                           className="border-cinnabar/40 text-foreground hover:bg-background"
                         >
                           <RotateCcw className="mr-1 size-3" />

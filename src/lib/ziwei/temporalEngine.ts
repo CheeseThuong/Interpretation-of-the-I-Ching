@@ -19,7 +19,8 @@ import {
   type BranchName,
   type SexagenaryPillar,
 } from '../calendar';
-import { TRANSFORMATION_TYPES, TU_HOA_BY_STEM } from './constants';
+import { TRANSFORMATION_TYPES } from './constants';
+import { TU_HOA_TABLES } from './config';
 import { calculateZiWeiChart } from './engine';
 import type {
   MajorPeriodInfo,
@@ -125,7 +126,8 @@ export function computeTemporalSnapshot(chart: ZiWeiChart, year: number): Annual
   );
   const tieuHanPalace = byBranch.get(tieuHanBranchIdx)!;
 
-  const luuTuHoaStars = TU_HOA_BY_STEM[yearPillar.stemIdx];
+  const tuHoaTable = TU_HOA_TABLES[chart.ruleConfig?.tuHoaTable ?? 'nam_phai_ttl'];
+  const luuTuHoaStars = tuHoaTable[yearPillar.stemIdx];
   const luuTuHoa = luuTuHoaStars.map((starName, idx) => {
     const palace = chart.palaces.find((p) =>
       p.stars.some((s) => s.name === starName && s.temporalLayer === 'natal'),
@@ -137,10 +139,14 @@ export function computeTemporalSnapshot(chart: ZiWeiChart, year: number): Annual
     };
   });
 
-  // Lưu Nguyệt Tháng 1 (Đấu Quân Nam Phái): từ Lưu Thái Tuế nghịch tháng sinh âm, thuận giờ sinh
-  const birthMonth = chart.lunarDate.month;
+  // Nguyệt Hạn Tháng 1: tôn trọng `chart.ruleConfig.nguyetHanMode` & `effectiveMonth`
+  const birthMonth = chart.canonicalJson?.calendar.lunar.effectiveMonth ?? chart.lunarDate.month;
   const birthHourBranchIdx = chart.pillars.hour.branchIdx;
-  const month1BranchIdx = mod12(luuThaiTueBranchIdx - (birthMonth - 1) + birthHourBranchIdx);
+  const anchorBranchIdx =
+    (chart.ruleConfig?.nguyetHanMode ?? 'from_tieu_han') === 'from_tieu_han'
+      ? tieuHanBranchIdx
+      : luuThaiTueBranchIdx;
+  const month1BranchIdx = mod12(anchorBranchIdx - (birthMonth - 1) + birthHourBranchIdx);
   const leapLunarMonth = getLeapMonthOfLunarYear(year);
 
   const months: MonthlyTemporalInfo[] = [];
@@ -157,7 +163,7 @@ export function computeTemporalSnapshot(chart: ZiWeiChart, year: number): Annual
         ? `${sStart.day}/${sStart.month} – ${sEnd.day}/${sEnd.month}/${sEnd.year}`
         : `Tháng ${m} ÂL/${year}`;
 
-    const monthTuHoa = TU_HOA_BY_STEM[monthPillar.stemIdx].map((starName, idx) => ({
+    const monthTuHoa = tuHoaTable[monthPillar.stemIdx].map((starName, idx) => ({
       type: TRANSFORMATION_TYPES[idx],
       starName,
     }));

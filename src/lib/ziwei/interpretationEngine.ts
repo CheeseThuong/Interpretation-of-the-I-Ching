@@ -14,6 +14,8 @@
  */
 
 import { extractPalaceSubgraph } from './relationships';
+import { getContextualStarMeaning } from './starKnowledge';
+import { evaluatePalaceStarInteractions, type StarInteractionFinding } from './starInteractions';
 import type { PalaceData, PalaceKey, PatternEvaluation, ZiWeiChart } from './types';
 
 export interface PalaceDomainMeta {
@@ -121,7 +123,7 @@ export interface PalaceFullReport {
   branch: string;
   stem: string;
   statusLabel: 'Có căn cứ hỗ trợ' | 'Có yếu tố giới hạn' | 'Đan xen' | 'Phụ thuộc điều kiện' | 'Chưa đủ căn cứ';
-  /** A–M Mandatory Sections (Section 13) */
+  /** A–M Mandatory Sections (V2–V4 Backwards-Compatible) */
   sections: {
     A_overview: string;
     B_residentStars: string[];
@@ -142,6 +144,29 @@ export interface PalaceFullReport {
       limitations: string[];
     };
   };
+  /** V5 Section 11 Full A–N 14-Section Palace Specification + Section 10 8-Layer Reasoning */
+  sectionsV5: {
+    A_overview: string;
+    B_majorStars: string[];
+    C_auxiliaryStars: string[];
+    D_starInteractions: StarInteractionFinding[];
+    E_trinePalaces: Array<{ palaceName: string; branch: string; summary: string }>;
+    F_oppositePalace: string;
+    G_supplementaryRelations: string;
+    H_patterns: Array<{ name: string; statusLabel: string; summary: string; ruleIds: string[] }>;
+    I_favorablePoints: string[];
+    J_cautionPoints: string[];
+    K_temporalAnalysis: string;
+    L_logicalSynthesis: string;
+    M_realLifeInterpretation: string;
+    N_classicalCitations: Array<{
+      ruleId: string;
+      source: string;
+      originalFormula: string;
+      meaningVi: string;
+    }>;
+  };
+  eightLayerTrace: string[];
 }
 
 export interface ThanPalaceReport {
@@ -281,45 +306,77 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
   const majors = p.stars.filter((s) => s.category === 'chinh_tinh');
   const cats = p.stars.filter((s) => s.category === 'luc_cat' || s.category === 'loc_ma');
   const sats = p.stars.filter((s) => s.category === 'luc_sat');
+  const keyPhuCat = p.stars.filter(
+    (s) => s.category === 'phu_tinh' && s.nature === 'cat' && ['Đào Hoa', 'Hồng Loan', 'Thiên Hỷ', 'Long Trì', 'Phượng Các', 'Giải Thần', 'Ân Quang', 'Thiên Quý', 'Tam Thai', 'Bát Tọa', 'Quốc Ấn', 'Đường Phù', 'Thiên Quan', 'Thiên Phúc', 'Thiên Trù', 'Thiên Y', 'Thiên Giải', 'Địa Giải'].includes(s.name),
+  );
+  const keyPhuHung = p.stars.filter(
+    (s) => s.category === 'phu_tinh' && s.nature === 'hung' && ['Thiên Hình', 'Thiên Riêu', 'Thiên Không', 'Cô Thần', 'Quả Tú', 'Thiên Khốc', 'Thiên Hư', 'Kiếp Sát', 'Lưu Hà', 'Thiên La', 'Địa Võng'].includes(s.name),
+  );
+  const trangSinhStar = p.stars.find((s) => s.category === 'trang_sinh');
+  const thaiTueStar = p.stars.find((s) => s.category === 'thai_tue');
   const natalTrs = p.stars.flatMap((s) =>
     s.transformations.filter((t) => t.layer === 'natal').map((t) => ({ star: s.name, ...t })),
+  );
+  const decadeTrs = p.stars.flatMap((s) =>
+    s.transformations.filter((t) => t.layer === 'major_period').map((t) => ({ star: s.name, ...t })),
   );
   const annualTrs = p.stars.flatMap((s) =>
     s.transformations.filter((t) => t.layer === 'annual').map((t) => ({ star: s.name, ...t })),
   );
 
+  const interactions = evaluatePalaceStarInteractions(chart, palaceKey);
+
+  const B_majorStars: string[] = [];
+  const C_auxiliaryStars: string[] = [];
   const B_residentStars: string[] = [];
+
   if (majors.length > 0) {
     for (const s of majors) {
-      const m = STAR_MEANING_BRIEF[s.name];
-      const brightNote = s.brightness ? ` ở trạng thái ${s.brightness}` : '';
-      B_residentStars.push(
-        `${s.name} (hành ${s.element}${brightNote}): Trong bối cảnh cung ${p.palaceName}, sao này gợi mở ${m?.positive ?? 'đặc tính chủ đạo riêng'}; đồng thời cần lưu ý ${m?.caution ?? 'điều kiện hội chiếu'}.`,
-      );
+      const ctxKn = getContextualStarMeaning(s.name, palaceKey, s.brightness);
+      const brightNote = s.brightness ? ` (${s.brightness})` : '';
+      const line = ctxKn
+        ? `${s.name} (${ctxKn.entry.nameZh} · hành ${s.element}${brightNote}): ${ctxKn.palaceMeaning} ${ctxKn.brightnessNote}`
+        : `${s.name} (hành ${s.element}${brightNote}): ${STAR_MEANING_BRIEF[s.name]?.positive ?? ''}`;
+      B_majorStars.push(line);
+      B_residentStars.push(line);
     }
   } else {
-    const oppMajors = sub.opposite.stars.filter((s) => s.category === 'chinh_tinh');
-    B_residentStars.push(
-      `Cung ${p.palaceName} ở thế Vô Chính Diệu (không có chính tinh tọa thủ). Theo quy ước ${chart.ruleProfile.name}, cần tham chiếu chính tinh tại đối cung ${sub.opposite.palaceName}: ${oppMajors.map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}`).join(', ') || 'đối cung cũng trống'}, đồng thời xét lực của cát/sát tinh tọa thủ và Tuần/Triệt.`,
-    );
+    const borrowed = p.borrowedMajorStars ?? [];
+    const vcdLine =
+      `Cung ${p.palaceName} ở thế Vô Chính Diệu (0 chính tinh tọa thủ trực tiếp). ` +
+      (borrowed.length > 0
+        ? `Xét lực xung chiếu tham khảo từ đối cung ${sub.opposite.palaceName} (${sub.opposite.branch}): ${borrowed.map((b) => `${b.name} (${b.nameZh}${b.brightness ? `, ${b.brightness}` : ''})`).join(', ')} — lưu ý đây là sao chiếu mượn tham chiếu, không đồng nhất với chính tinh tọa thủ.`
+        : `Đối cung ${sub.opposite.palaceName} cũng Vô Chính Diệu, cần dựa vào hệ sao Tam hợp và Tuần/Triệt.`);
+    B_majorStars.push(vcdLine);
+    B_residentStars.push(vcdLine);
   }
-  if (cats.length > 0) {
-    B_residentStars.push(
-      `Phụ tinh trợ lực (${cats.map((s) => s.name).join(', ')}): tăng tính hỗ trợ, quý nhân hoặc khả năng xoay xở trong lĩnh vực ${p.palaceName}.`,
-    );
+
+  if (cats.length > 0 || keyPhuCat.length > 0) {
+    const names = [...cats, ...keyPhuCat].map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}`).join(', ');
+    const auxGood = `Nhóm Cát tinh & Quý tinh tọa thủ (${names}): bổ trợ quý nhân, học thuật, uy tín và khả năng điều hòa trong lĩnh vực ${p.palaceName}.`;
+    C_auxiliaryStars.push(auxGood);
+    B_residentStars.push(auxGood);
   }
-  if (sats.length > 0) {
-    B_residentStars.push(
-      `Sát tinh tọa thủ (${sats.map((s) => s.name).join(', ')}): mang tính va đập, áp lực hoặc đòi hỏi chủ động kiểm soát rủi ro trong lĩnh vực ${p.palaceName}.`,
+  if (sats.length > 0 || keyPhuHung.length > 0) {
+    const names = [...sats, ...keyPhuHung].map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}`).join(', ');
+    const auxBad = `Nhóm Sát / Hình / Hao tinh tọa thủ (${names}): tạo áp lực thử thách, đòi hỏi kỷ luật kiểm soát rủi ro và tránh nóng vội trong lĩnh vực ${p.palaceName}.`;
+    C_auxiliaryStars.push(auxBad);
+    B_residentStars.push(auxBad);
+  }
+  if (trangSinhStar || thaiTueStar) {
+    C_auxiliaryStars.push(
+      `Vòng vận hành nền tại cung: ${[thaiTueStar ? `Vòng Thái Tuế có ${thaiTueStar.name}` : '', trangSinhStar ? `Vòng Tràng Sinh ở trạng thái ${trangSinhStar.name}` : ''].filter(Boolean).join('; ')}.`,
     );
   }
 
   const C_starCombinations =
-    majors.length >= 2
-      ? `Tổ hợp đồng cung ${majors.map((s) => s.name).join(' – ')} tạo tương tác song hành: khi có ${cats.length > 0 ? cats.map((s) => s.name).join(', ') : 'cát tinh từ tam hợp'} hỗ trợ sẽ phát huy mặt tích cực, còn khi gặp ${sats.length > 0 ? sats.map((s) => s.name).join(', ') : 'sát tinh/Hóa Kỵ hội chiếu'} cần giảm tốc và tăng kiểm chứng.`
-      : majors.length === 1
-        ? `${majors[0].name} độc tọa tại ${p.branch} (${majors[0].brightness ?? 'B'}): tính chất sao hiện rõ nét, phụ thuộc mạnh vào tương tác với đối cung ${sub.opposite.palaceName} và hai cung tam hợp.`
-        : `Cấu trúc Vô Chính Diệu kết hợp với ${p.hasTuan || p.hasTriet ? 'Tuần/Triệt án ngữ' : 'không có Tuần/Triệt'} khiến cung ${p.palaceName} linh hoạt theo hoàn cảnh nhưng nhạy cảm với sao hội chiếu từ ${sub.opposite.palaceName}.`;
+    interactions.length > 0
+      ? interactions.map((it) => `[${it.name}] ${it.explanation}`).join(' ')
+      : majors.length >= 2
+        ? `Tổ hợp đồng cung ${majors.map((s) => s.name).join(' – ')} tạo tương tác song hành tại ${p.branch}.`
+        : majors.length === 1
+          ? `${majors[0].name} độc tọa tại ${p.branch} (${majors[0].brightness ?? 'B'}), chịu ảnh hưởng trực tiếp từ Tam phương tứ chính.`
+          : `Cấu trúc Vô Chính Diệu ${p.hasTuan || p.hasTriet ? 'có Tuần/Triệt điều tiết' : 'nhạy cảm cao với sao hội chiếu'}.`;
 
   const D_trineAnalysis = sub.trines.map((tr) => ({
     palaceName: tr.palaceName,
@@ -383,9 +440,13 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
     isLuuThaiTue
       ? `Lưu Thái Tuế năm ${chart.annualLayer.targetYear} (${chart.annualLayer.yearPillar.label}) nhập trực tiếp cung ${p.palaceName}.`
       : `Lưu Thái Tuế năm ${chart.annualLayer.targetYear} nằm tại cung ${chart.annualLayer.luuThaiTuePalaceName}.`,
-    annualTrs.length > 0
-      ? `Lưu Tứ Hóa năm ${chart.annualLayer.targetYear} kích hoạt tại cung: ${annualTrs.map((t) => `${t.type} (${t.star})`).join(', ')}.`
+    decadeTrs.length > 0
+      ? `Tứ Hóa Đại Hạn hiện hành kích hoạt tại cung: ${decadeTrs.map((t) => `ĐH.${t.type} (${t.star})`).join(', ')}.`
       : '',
+    annualTrs.length > 0
+      ? `Lưu Tứ Hóa năm ${chart.annualLayer.targetYear} kích hoạt tại cung: ${annualTrs.map((t) => `LN.${t.type} (${t.star})`).join(', ')}.`
+      : '',
+    p.tieuHan ? `Tiểu Hạn gốc tại cung ứng với các năm Chi ${p.tieuHan}; Nguyệt Hạn năm ${chart.annualLayer.targetYear}: ${(p.nguyetHan ?? []).join(', ') || '—'}.` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -405,8 +466,56 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
     new Set([
       ...p.stars.map((s) => s.ruleId),
       ...sub.relevantEdges.map((e) => e.ruleId),
+      ...interactions.map((it) => it.ruleId),
     ]),
   );
+
+  const relatedPatterns = chart.patterns
+    .filter((pat) => pat.relatedPalaces.includes(p.palaceName))
+    .map((pat) => ({
+      name: pat.name,
+      statusLabel: pat.statusLabel,
+      summary: pat.summary,
+      ruleIds: pat.ruleIds,
+    }));
+
+  const A_overviewText = `Cung ${p.palaceName} đóng tại ${p.stem} ${p.branch} (hành ${p.element}${p.isThan ? ', có cung Thân đồng cư' : ''}${p.isVoChinhDieu ? ', Vô Chính Diệu' : ''}). Vai trò truyền thống: ${domain.role}`;
+
+  const classicalCitations = [
+    {
+      ruleId: 'ZW_TAM_PHUONG_TU_CHINH',
+      source: 'Tử Vi Đẩu Số Tân Biên — Vân Đằng Thái Thứ Lang',
+      originalFormula: '論命必先觀本宮，次察三方四正吉凶星曜交會',
+      meaningVi: 'Luận mỗi cung trước xét sao tọa thủ bản cung, sau xét Tam phương tứ chính cát hung hội hợp.',
+    },
+    ...(p.isVoChinhDieu
+      ? [
+          {
+            ruleId: 'ZW_VO_CHINH_DIEU',
+            source: 'Tử Vi Đẩu Số Tân Biên — Luận Cung Vô Chính Diệu',
+            originalFormula: '無正曜之宮，借對宮正曜參看，得旬截守照反為穩固',
+            meaningVi: 'Cung không có chính tinh thì tham khảo lực xung chiếu của chính tinh đối cung; gặp Tuần/Triệt điều tiết đúng chỗ giúp giữ thế ổn định hơn.',
+          },
+        ]
+      : []),
+    ...interactions.slice(0, 2).map((it) => ({
+      ruleId: it.ruleId,
+      source: it.source,
+      originalFormula: it.conditions,
+      meaningVi: it.explanation,
+    })),
+  ];
+
+  const eightLayerTrace = [
+    `Tầng 1 (Sao tọa thủ): ${B_majorStars[0]}`,
+    `Tầng 2 (Tổ hợp sao tại cung): ${C_starCombinations}`,
+    `Tầng 3 (Tam phương tứ chính): Tam hợp ${D_trineAnalysis.map((d) => `${d.palaceName}@${d.branch}`).join(' & ')}; Xung chiếu ${sub.opposite.palaceName}@${sub.opposite.branch}.`,
+    `Tầng 4 (Quan hệ bổ sung): ${F_additionalRelations}`,
+    `Tầng 5 (Tứ Hóa, Tuần/Triệt & Cách cục): ${relatedPatterns.map((rp) => `${rp.name} [${rp.statusLabel}]`).join('; ') || 'Không có cách cục riêng biệt đóng trực tiếp; xét lực Tứ Hóa/Tuần Triệt nội tại.'}`,
+    `Tầng 6 (Bản mệnh × Vận hạn): ${J_temporalContext}`,
+    `Tầng 7 (Đối chiếu Bát Tự): Xét độc lập với Tứ Trụ Tiết Khí (không đồng nhất Ngũ Hành cung ${p.element} với Nhật Chủ Bát Tự).`,
+    `Tầng 8 (Tổng hợp luận điểm & giới hạn): ${I_logicalSynthesis} Giới hạn: ${domain.guardrailNote}`,
+  ];
 
   return {
     palaceKey,
@@ -415,7 +524,7 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
     stem: p.stem,
     statusLabel: claim.statusLabel,
     sections: {
-      A_overview: `Cung ${p.palaceName} đóng tại ${p.stem} ${p.branch} (hành ${p.element}${p.isThan ? ', có cung Thân đồng cư' : ''}${p.isVoChinhDieu ? ', Vô Chính Diệu' : ''}). Vai trò truyền thống: ${domain.role}`,
+      A_overview: A_overviewText,
       B_residentStars,
       C_starCombinations,
       D_trineAnalysis,
@@ -432,11 +541,28 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
         factIds,
         sourceNotes: [
           `Rule Profile: ${chart.ruleProfile.name} (${chart.ruleProfile.schoolId} v${chart.ruleProfile.version})`,
-          'Phân tích cấu trúc dựa trên vị trí sao, độ sáng và đồ thị Tam phương tứ chính đã kiểm định.',
+          'Phân tích cấu trúc dựa trên vị trí 108 sao, độ sáng, ma trận tương tác sao và đồ thị Tam phương tứ chính đã kiểm định.',
         ],
         limitations: [domain.guardrailNote, ...claim.limitations],
       },
     },
+    sectionsV5: {
+      A_overview: A_overviewText,
+      B_majorStars,
+      C_auxiliaryStars,
+      D_starInteractions: interactions,
+      E_trinePalaces: D_trineAnalysis,
+      F_oppositePalace: E_oppositeAnalysis,
+      G_supplementaryRelations: F_additionalRelations,
+      H_patterns: relatedPatterns,
+      I_favorablePoints: G_favorablePoints,
+      J_cautionPoints: H_cautionPoints,
+      K_temporalAnalysis: J_temporalContext,
+      L_logicalSynthesis: I_logicalSynthesis,
+      M_realLifeInterpretation: `${K_realLifeInterpretation} ${L_practicalAdvice.join(' ')}`,
+      N_classicalCitations: classicalCitations,
+    },
+    eightLayerTrace,
   };
 }
 

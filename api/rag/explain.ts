@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
 import { getRagDocumentById } from '../../src/lib/rag/retriever.ts';
 import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
 import {
@@ -6,6 +7,7 @@ import {
   resolveCloudAiConfig,
   streamCloudQwen,
 } from '../../src/lib/ai/cloudProvider.ts';
+import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.ts';
 
 interface CachedExplanation {
   documentId: string;
@@ -143,6 +145,18 @@ export default async function handler(
     return;
   }
 
+  if (!isRemoteAiEnabled() && !isOllamaHttpEnabled()) {
+    res.statusCode = 403;
+    res.end(
+      JSON.stringify({
+        code: 'REMOTE_AI_DISABLED',
+        error:
+          'Tuyến HTTP dịch/giải cổ thư qua API ngoài đã tắt mặc định theo chuẩn V5 Zero Remote API. Vui lòng dùng Local Qwen chạy trực tiếp trên trình duyệt.',
+      }),
+    );
+    return;
+  }
+
   try {
     const body = await readJsonBody(req);
     const documentId = typeof body.documentId === 'string' ? body.documentId.trim() : '';
@@ -176,16 +190,14 @@ export default async function handler(
     }
 
     const { document: doc } = detail;
-    const excerpt = doc.original_text.slice(0, 1400);
+    const excerpt = doc.original_text.slice(0, 1800);
     const systemPrompt =
-      'Bạn là học giả Hán Nôm và triết học phương Đông tại Chu Dịch Thư Viện. Trả lời trực tiếp, súc tích bằng tiếng Việt học thuật, trung thực với nguyên văn Hán tự. Luôn trích rõ mã nguồn [ID:' +
-      doc.document_id +
-      ']. Không bịa đặt chi tiết ngoài văn bản. Không khẳng định bản dịch là bản dịch chính thức đã kiểm duyệt. Nếu nguồn không phải quy tắc chuyên ngành Tử Vi/Bát Tự/Kỳ Môn, không được suy diễn thành quy tắc an sao.';
+      'Bạn là học giả Hán Nôm và triết học phương Đông tại Chu Dịch Thư Viện. Trả lời bằng tiếng Việt trong sáng, giải thích ngọn ngành và dễ hiểu cho người đọc phổ thông. Tuyệt đối KHÔNG in các mã hệ thống, nhãn [ID:...], (DIRECT_RULE_SOURCE), [Dữ kiện...] hay tên model AI. Không bịa đặt chi tiết ngoài văn bản gốc và kết thúc trọn vẹn câu chữ.';
 
     const userPrompt =
       mode === 'translate'
-        ? `Hãy phiên âm Hán Việt ngắn gọn và dịch nghĩa tiếng Việt đoạn cổ văn sau (giữ nguyên tinh thần nguyên tác, trả lời gọn dưới 260 từ):\n\nMã nguồn: [ID:${doc.document_id}]\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nVai trò nguồn: ${doc.evidence_role}\nNguyên văn:\n${excerpt}`
-        : `Hãy giải thích ngắn gọn ý nghĩa triết lý, bối cảnh văn hóa và giá trị tham khảo của đoạn cổ văn sau (dưới 320 từ)${question ? ` — tập trung trả lời: ${question}` : ''}:\n\nMã nguồn: [ID:${doc.document_id}]\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nVai trò nguồn: ${doc.evidence_role}\nNguyên văn:\n${excerpt}`;
+        ? `Hãy phiên âm Hán Việt, dịch nghĩa tiếng Việt sáng rõ và giải thích ngắn gọn các điển cố/khái niệm khó hiểu trong đoạn cổ văn sau:\n\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nNguyên văn:\n${excerpt}`
+        : `Hãy giải thích ngọn ngành ý nghĩa triết lý, bối cảnh văn hóa và giá trị ứng dụng đời sống của đoạn cổ văn sau${question ? ` — tập trung trả lời: ${question}` : ''}:\n\nBộ sách: ${doc.collection_vi}\nTiêu đề: ${doc.work_title_original}${doc.author_original ? `\nTác giả: ${doc.author_original}` : ''}\nNguyên văn:\n${excerpt}`;
 
     const startedAt = Date.now();
     const controller = new AbortController();
@@ -194,7 +206,7 @@ export default async function handler(
       if (!res.writableEnded) controller.abort();
     });
 
-    const preferCloudFirst = Boolean(cloudConfig && (onVercel || cloudConfig.source === 'user-byok'));
+    const preferCloudFirst = Boolean(cloudConfig);
     let finalRes: { ok: boolean; model: string; engine: 'cloud-ai' | 'local-ollama'; content: string; ttftMs: number; error?: string } = {
       ok: false,
       model: localModel,
@@ -211,12 +223,18 @@ export default async function handler(
           systemPrompt,
           userPrompt,
           enableThinking: false,
-          temperature: 0.35,
-          maxTokens: 1600,
+          temperature: 0.45,
+          maxTokens: 3200,
           signal: controller.signal,
         });
         if (c.ok) {
-          finalRes = { ok: true, model: `${c.model} (${cloudConfig.label})`, engine: 'cloud-ai', content: c.content, ttftMs: c.ttftMs };
+          finalRes = {
+            ok: true,
+            model: `${c.model} (${cloudConfig.label})`,
+            engine: 'cloud-ai',
+            content: sanitizeAiDisplayMarkdown(c.content),
+            ttftMs: c.ttftMs,
+          };
         } else {
           finalRes = { ok: false, model: c.model, engine: 'cloud-ai', content: '', ttftMs: 0, error: c.error };
         }

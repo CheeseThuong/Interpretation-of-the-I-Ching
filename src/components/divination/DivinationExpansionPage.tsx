@@ -4,6 +4,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { castMeiHua, type MeiHuaCastMethod } from '@/lib/meihua/meihuaEngine';
 import { castQiMenBoard } from '@/lib/qimen/qimenEngine';
+import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
+import { buildMeiHuaContext, buildQiMenContext } from '@/lib/ai/ziweiContextBuilder';
 import { cn } from '@/lib/utils';
 
 /** Luo Shu 3×3 visual layout: Top (4, 9, 2), Mid (3, 5, 7), Bottom (8, 1, 6). */
@@ -153,7 +155,7 @@ const DivinationExpansionPage: React.FC = () => {
                     className={cn(
                       'rounded-lg border px-3 py-1.5 font-semibold',
                       mhMethod === m.id
-                        ? 'border-jade bg-jade-soft text-foreground'
+                        ? 'border-primary bg-primary/10 text-foreground'
                         : 'border-border bg-card text-muted-foreground',
                     )}
                   >
@@ -207,7 +209,7 @@ const DivinationExpansionPage: React.FC = () => {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {(
                   [
-                    { label: 'Quẻ Chủ (Bản Quái)', hex: mhResult.data.primary, accent: 'border-jade' },
+                    { label: 'Quẻ Chủ (Bản Quái)', hex: mhResult.data.primary, accent: 'border-primary' },
                     { label: 'Quẻ Hỗ (Diễn Tiến Giữa)', hex: mhResult.data.nuclear, accent: 'border-gold' },
                     { label: 'Quẻ Biến (Kết Cục)', hex: mhResult.data.changed, accent: 'border-cinnabar/50' },
                   ] as const
@@ -263,6 +265,18 @@ const DivinationExpansionPage: React.FC = () => {
                   </div>
                 )}
               </div>
+
+              <ModuleAiAdvisor
+                mode="meihua"
+                scopeId={`meihua_${mhResult.data.primary.no}_${mhResult.data.movingLine}_${year}-${month}-${day}-${hour}`}
+                subKey={`mh_${mhMethod}`}
+                title={`Luận Giải AI Mai Hoa Dịch Số — Quẻ ${mhResult.data.primary.name}`}
+                subtitle="Giải thích rõ Quẻ Bản – Quẻ Hỗ – Quẻ Biến, cơ chế sinh khắc Thể – Dụng theo khí tiết bốn mùa và lời khuyên hành động thực tế."
+                buttonLabel="Luận Quẻ Mai Hoa bằng AI"
+                targetYear={year}
+                buildContext={() => buildMeiHuaContext(mhResult.data!, mhQuestion)}
+                userRequest={`Hãy luận giải ngọn ngành quẻ Mai Hoa ${mhResult.data.primary.name} (động hào ${mhResult.data.movingLine}, biến ${mhResult.data.changed.name}) cho câu hỏi: "${mhQuestion.trim() || 'Chiêm nghiệm diễn biến sự việc hiện tại'}".`}
+              />
             </>
           )}
         </div>
@@ -274,7 +288,7 @@ const DivinationExpansionPage: React.FC = () => {
           <div className="oriental-card-gold flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 font-heading text-lg font-bold text-foreground">
-                <Compass className="size-4 text-jade" />
+                <Compass className="size-4 text-primary" />
                 {qmResult.data.dunType} Cục {qmResult.data.juNumber} · {qmResult.data.yuanName} ({qmResult.data.solarTerm})
               </div>
               <div className="text-muted-foreground">
@@ -304,7 +318,7 @@ const DivinationExpansionPage: React.FC = () => {
                   className={cn(
                     'oriental-card flex min-h-[155px] flex-col justify-between p-4 text-xs',
                     isCenter && 'border-dashed bg-card-soft/60',
-                    cell.isZhiFuPalace && 'border-2 border-jade bg-jade-soft/25',
+                    cell.isZhiFuPalace && 'border-2 border-primary bg-primary/10',
                     cell.isZhiShiPalace && !cell.isZhiFuPalace && 'border-border-gold bg-accent/35',
                   )}
                 >
@@ -327,7 +341,7 @@ const DivinationExpansionPage: React.FC = () => {
                     </div>
                     <div>
                       <div className="text-[0.68rem] text-muted-foreground">Bát Môn</div>
-                      <div className="font-bold text-jade">{cell.door}</div>
+                      <div className="font-bold text-primary">{cell.door}</div>
                     </div>
                   </div>
 
@@ -361,6 +375,18 @@ const DivinationExpansionPage: React.FC = () => {
               </ul>
             </div>
           )}
+
+          <ModuleAiAdvisor
+            mode="qimen"
+            scopeId={`qimen_${year}-${month}-${day}-${hour}_${qmResult.data.dunType}_${qmResult.data.juNumber}`}
+            subKey="qimen_board"
+            title={`Luận Giải AI Kỳ Môn Độn Giáp — ${qmResult.data.dunType} Cục ${qmResult.data.juNumber}`}
+            subtitle="Giải mã dễ hiểu Trực Phù, Trực Sử, Tam Cát Môn (Khai – Hưu – Sinh), Cửu Tinh, Bát Thần và phương vị thuận lợi theo thời điểm."
+            buttonLabel="Luận Bàn Kỳ Môn bằng AI"
+            targetYear={year}
+            buildContext={() => buildQiMenContext(qmResult.data!, mhQuestion)}
+            userRequest={`Hãy luận giải cục diện Thời gia Kỳ Môn Độn Giáp (${qmResult.data.dunType} Cục ${qmResult.data.juNumber}, Trực Phù ${qmResult.data.zhiFuStar}, Trực Sử ${qmResult.data.zhiShiDoor}) sang ngôn ngữ dễ hiểu, nêu rõ thời cơ, phương vị tốt và điều cần tránh.`}
+          />
         </div>
       )}
     </div>

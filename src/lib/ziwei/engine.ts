@@ -1,8 +1,11 @@
 /**
- * Tử Vi Đẩu Số Deterministic Calculation Engine (`nam_phai_vn_v1`).
+ * Tử Vi Đẩu Số Deterministic Calculation Engine (`nam_phai_vn_v1` / `1.1.0-namphai-ttl`).
  *
- * Pure TypeScript, zero LLM calls, 100% reproducible:
- * Same input + ruleProfile + engineVersion => identical chart & calculationTrace.
+ * Principle 1 (Single Source of Truth):
+ * - `compileNatalChartJson(input)` executes the 11 dependency-ordered steps, places all 108 canonical
+ *   Nam Phái stars from `STARS_REGISTRY`, and validates the output against `NatalChartSchemaV1` (Zod).
+ * - `calculateZiWeiChart(input)` derives the rich workspace `ZiWeiChart` directly from `canonicalJson`
+ *   without recomputing or mutating any natal star placement.
  */
 
 import {
@@ -10,33 +13,25 @@ import {
   BRANCH_ELEMENTS,
   STEMS,
   buildPillar,
-  computeSolarTime,
-  computeZiWeiPillars,
   getYearPillar,
   hourToBranchIndex,
-  lunarToSolar,
-  solarToLunar,
+  resolveZiWeiCalendar,
   type LunarDate,
-  type SolarDate,
-  type SolarTimeBreakdown,
 } from '../calendar';
 import {
-  BAC_SI_RING,
+  TUVI_RULES_VERSION,
+  TU_HOA_TABLES,
+  resolveTuViRuleConfig,
+  type TuViRuleConfig,
+} from './config';
+import {
   CUC_BY_ELEMENT,
-  KHOI_VIET_BY_STEM,
-  LOC_TON_BY_STEM,
-  MAJOR_STAR_BRIGHTNESS,
-  MAJOR_STAR_ELEMENTS,
   MENH_CHU_BY_BRANCH,
   NAM_PHAI_VN_PROFILE,
   PALACE_SEQUENCE,
-  THAI_TUE_RING,
   THAN_CHU_BY_YEAR_BRANCH,
-  TRANG_SINH_RING,
-  TRANG_SINH_START_BY_CUC,
   TRANSFORMATION_TYPES,
   TRIET_BY_STEM,
-  TU_HOA_BY_STEM,
   ZIWEI_ENGINE_VERSION,
   describeElementRelation,
 } from './constants';
@@ -48,17 +43,33 @@ import {
   getSixHarmonyBranch,
   getTrineBranches,
 } from './relationships';
+import {
+  NatalChartSchemaV1,
+  type NatalChartJsonV1,
+  type PalaceJsonV1,
+  type PalaceStarJsonV1,
+} from './schema';
+import {
+  LOC_TON_BRANCH_BY_STEM,
+  STARS_REGISTRY,
+  STAR_REGISTRY_BY_NAME,
+  type StarGroupId,
+  type StarPlacementContext,
+  type StarRingId,
+} from './stars.registry';
+import { validateZiWeiChart } from './chartValidator';
 import type {
   AnnualLayerInfo,
   CalculationTraceStep,
   MajorPeriodInfo,
   PalaceData,
+  PalaceKey,
   PlacedStar,
   StarCategory,
+  TransformationType,
   ZiWeiChart,
   ZiWeiChartInput,
 } from './types';
-import type { FiveElement } from '../../types';
 
 function mod12(n: number): number {
   return ((n % 12) + 12) % 12;
@@ -83,116 +94,116 @@ export function computeZiWeiBranchIndex(lunarDay: number, cucNumber: 2 | 3 | 4 |
  * Tuần Trung Không Vong pair of Earthly Branches from Year Stem & Year Branch.
  */
 export function computeTuanBranches(yearStemIdx: number, yearBranchIdx: number): [number, number] {
-  // Start of the 10-day/year Giáp tuần: branch = (yearBranchIdx - yearStemIdx) mod 12
   const tuanStartBranch = mod12(yearBranchIdx - yearStemIdx);
   return [mod12(tuanStartBranch + 10), mod12(tuanStartBranch + 11)];
 }
 
 /**
- * Hỏa Tinh & Linh Tinh start branch (at hour Tý) by Year Branch Tam Hợp group.
+ * Tiểu Hạn khởi cung theo Tam Hợp Chi năm sinh (Nam Phái Việt Nam):
+ * Dần-Ngọ-Tuất -> Thìn(4); Thân-Tý-Thìn -> Tuất(10); Tỵ-Dậu-Sửu -> Mùi(7); Hợi-Mão-Mùi -> Sửu(1).
  */
-function getHoaLinhStart(yearBranchIdx: number): { hoaStart: number; linhStart: number } {
-  // Dần(2)-Ngọ(6)-Tuất(10) -> Sửu(1), Mão(3)
-  if (yearBranchIdx === 2 || yearBranchIdx === 6 || yearBranchIdx === 10) {
-    return { hoaStart: 1, linhStart: 3 };
-  }
-  // Thân(8)-Tý(0)-Thìn(4) -> Dần(2), Tuất(10)
-  if (yearBranchIdx === 8 || yearBranchIdx === 0 || yearBranchIdx === 4) {
-    return { hoaStart: 2, linhStart: 10 };
-  }
-  // Tỵ(5)-Dậu(9)-Sửu(1) -> Mão(3), Tuất(10)
-  if (yearBranchIdx === 5 || yearBranchIdx === 9 || yearBranchIdx === 1) {
-    return { hoaStart: 3, linhStart: 10 };
-  }
-  // Hợi(11)-Mão(3)-Mùi(7) -> Dậu(9), Tuất(10)
-  return { hoaStart: 9, linhStart: 10 };
+export function computeTieuHanStartBranch(yearBranchIdx: number): number {
+  if (yearBranchIdx === 2 || yearBranchIdx === 6 || yearBranchIdx === 10) return 4; // Thìn
+  if (yearBranchIdx === 8 || yearBranchIdx === 0 || yearBranchIdx === 4) return 10; // Tuất
+  if (yearBranchIdx === 5 || yearBranchIdx === 9 || yearBranchIdx === 1) return 7; // Mùi
+  return 1; // Sửu
 }
 
-/** Thiên Mã by Year Branch Tam Hợp group. */
-function getThienMaBranch(yearBranchIdx: number): number {
-  if (yearBranchIdx === 2 || yearBranchIdx === 6 || yearBranchIdx === 10) return 8; // Thân
-  if (yearBranchIdx === 8 || yearBranchIdx === 0 || yearBranchIdx === 4) return 2; // Dần
-  if (yearBranchIdx === 5 || yearBranchIdx === 9 || yearBranchIdx === 1) return 11; // Hợi
-  return 5; // Tỵ
+function resolveEffectiveRuleConfig(input: ZiWeiChartInput): TuViRuleConfig {
+  return resolveTuViRuleConfig({
+    ...input.ruleConfig,
+    tyHourMode: input.ruleConfig?.tyHourMode ?? input.ziHourRule,
+  });
 }
 
-function makeFingerprint(input: ZiWeiChartInput, lunar: LunarDate, effHour: number): string {
+function makeFingerprint(
+  input: ZiWeiChartInput,
+  lunar: LunarDate,
+  effMonth: number,
+  effHour: number,
+  cfg: TuViRuleConfig,
+): string {
   return [
     NAM_PHAI_VN_PROFILE.schoolId,
-    ZIWEI_ENGINE_VERSION,
+    TUVI_RULES_VERSION,
     input.gender,
-    `${lunar.year}-${lunar.month}-${lunar.day}${lunar.isLeap ? 'L' : ''}`,
+    `${lunar.year}-${lunar.month}(eff${effMonth})-${lunar.day}${lunar.isLeap ? 'L' : ''}`,
     `H${hourToBranchIndex(effHour)}`,
     input.timeStandard,
-    input.ziHourRule ?? 'early_zi_next_day',
+    cfg.tyHourMode,
+    cfg.leapMonthRule,
+    cfg.yearBoundary,
+    cfg.hoaLinhMode,
+    cfg.tuHoaTable,
+    cfg.khoiVietTable,
   ].join('|');
 }
 
-export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
+function mapGroupAndRingToCategory(group: StarGroupId, ring: StarRingId): StarCategory {
+  if (group === 'chinh_tinh') return 'chinh_tinh';
+  if (group === 'luc_cat') return 'luc_cat';
+  if (group === 'luc_sat') return 'luc_sat';
+  if (group === 'loc_ma') return 'loc_ma';
+  if (group === 'tu_hoa') return 'tu_hoa';
+  if (ring === 'vong_thai_tue') return 'thai_tue';
+  if (ring === 'vong_bac_si') return 'bac_si';
+  if (ring === 'vong_trang_sinh') return 'trang_sinh';
+  return 'phu_tinh';
+}
+
+interface InternalCompiledBundle {
+  canonicalJson: NatalChartJsonV1;
+  ruleConfig: TuViRuleConfig;
+  cal: ReturnType<typeof resolveZiWeiCalendar>;
+  yinYangGender: ZiWeiChart['yinYangGender'];
+  isClockwiseMajorPeriod: boolean;
+  menhBranchIdx: number;
+  thanBranchIdx: number;
+  cuc: ZiWeiChart['cuc'];
+  tuanBranches: [number, number];
+  trietBranches: [number, number];
+  trace: CalculationTraceStep[];
+}
+
+function compileNatalChartInternal(input: ZiWeiChartInput): InternalCompiledBundle {
   const trace: CalculationTraceStep[] = [];
-  const profile = NAM_PHAI_VN_PROFILE;
+  const ruleConfig = resolveEffectiveRuleConfig(input);
 
-  // 1. Resolve Solar & Lunar dates + optional True Solar Time
-  let solarDate: SolarDate;
-  let lunarDate: LunarDate;
-  let solarTime: SolarTimeBreakdown | null = null;
-  let effectiveHour = input.hour;
-
-  if (input.calendarType === 'solar') {
-    if (
-      input.timeStandard !== 'local_clock' &&
-      typeof input.longitude === 'number' &&
-      input.timeZone
-    ) {
-      solarTime = computeSolarTime({
-        year: input.year,
-        month: input.month,
-        day: input.day,
-        hour: input.hour,
-        minute: input.minute,
-        latitude: input.latitude,
-        longitude: input.longitude,
-        timeZone: input.timeZone,
-        standard: input.timeStandard,
-      });
-      const eff = solarTime.effectiveTime;
-      effectiveHour = eff.hour;
-      lunarDate = solarToLunar(eff.day, eff.month, eff.year);
-      solarDate = { day: eff.day, month: eff.month, year: eff.year, jdn: lunarDate.jdn };
-      trace.push({
-        stepId: 'step_solar_time',
-        ruleId: 'CAL_TRUE_SOLAR_TIME',
-        label: 'Hiệu chỉnh giờ Mặt Trời',
-        result: `${String(eff.hour).padStart(2, '0')}:${String(eff.minute).padStart(2, '0')} (Giờ ${solarTime.effectiveBranch})`,
-        detail: `Tổng hiệu chỉnh ${solarTime.totalCorrectionMinutes} phút (kinh độ ${solarTime.longitudeCorrectionMinutes}p, EoT ${solarTime.equationOfTimeMinutes}p).`,
-      });
-    } else {
-      lunarDate = solarToLunar(input.day, input.month, input.year);
-      solarDate = { day: input.day, month: input.month, year: input.year, jdn: lunarDate.jdn };
-    }
-  } else {
-    const converted = lunarToSolar(input.day, input.month, input.year, Boolean(input.isLeapMonth));
-    if (!converted) {
-      throw new RangeError(
-        `Ngày âm lịch không hợp lệ: ${input.day}/${input.month}${input.isLeapMonth ? ' (nhuận)' : ''}/${input.year}`,
-      );
-    }
-    solarDate = converted;
-    lunarDate = solarToLunar(converted.day, converted.month, converted.year);
-  }
-
-  // 2. Sexagenary Pillars (Tử Vi convention: year from lunarYear, month from lunarMonth)
-  const pillars = computeZiWeiPillars({
-    lunarYear: lunarDate.year,
-    lunarMonth: lunarDate.month,
-    solarJdn: solarDate.jdn,
-    hour: effectiveHour,
-    ziHourRule: input.ziHourRule,
+  // Step 1: Pure Calendar & Four Sexagenary Pillars
+  const cal = resolveZiWeiCalendar({
+    calendarType: input.calendarType,
+    year: input.year,
+    month: input.month,
+    day: input.day,
+    isLeapMonth: input.isLeapMonth,
+    hour: input.hour,
+    minute: input.minute,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    timeZone: input.timeZone,
+    manualUtcOffsetMinutes: input.manualUtcOffsetMinutes,
+    timeStandard: input.timeStandard,
+    tyHourMode: ruleConfig.tyHourMode,
+    leapMonthRule: ruleConfig.leapMonthRule,
+    yearBoundary: ruleConfig.yearBoundary,
   });
 
+  if (cal.solarTime) {
+    trace.push({
+      stepId: 'step_solar_time',
+      ruleId: 'CAL_TRUE_SOLAR_TIME',
+      label: 'Hiệu chỉnh giờ Mặt Trời',
+      result: `${String(cal.effectiveHour).padStart(2, '0')}:${String(cal.effectiveMinute).padStart(2, '0')} (Giờ ${cal.solarTime.effectiveBranch})`,
+      detail: `Tổng hiệu chỉnh ${cal.solarTime.totalCorrectionMinutes} phút (kinh độ ${cal.solarTime.longitudeCorrectionMinutes}p, EoT ${cal.solarTime.equationOfTimeMinutes}p).`,
+    });
+  }
+
+  const { lunarDate, effectiveLunarMonth, pillars } = cal;
   const hourBranchIdx = pillars.hour.branchIdx;
   const yearStemIdx = pillars.year.stemIdx;
   const yearBranchIdx = pillars.year.branchIdx;
+
+  // Step 2: Âm Dương & Thuận/Nghịch
   const isYangYear = yearStemIdx % 2 === 0;
   const yinYangGender: ZiWeiChart['yinYangGender'] =
     isYangYear && input.gender === 'male'
@@ -210,22 +221,24 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     ruleId: 'CAL_ZIWEI_CAN_CHI',
     label: 'Can Chi năm sinh & Âm Dương',
     result: `${pillars.year.label} · ${yinYangGender} · ${pillars.year.napAm.name}`,
-    detail: `Âm lịch ${lunarDate.day}/${lunarDate.month}${lunarDate.isLeap ? ' (nhuận)' : ''}/${lunarDate.year}, giờ ${pillars.hour.branch}.`,
+    detail: `Âm lịch ${lunarDate.day}/${lunarDate.month}${lunarDate.isLeap ? ` (nhuận -> tính tháng ${effectiveLunarMonth})` : ''}/${lunarDate.year}, giờ ${pillars.hour.branch}${cal.dayAdvancedByEarlyZi ? ' (Giờ Tý sớm chuyển sang ngày mới)' : ''}.`,
   });
 
-  // 3. An Mệnh & An Thân
-  const menhBranchIdx = mod12(2 + (lunarDate.month - 1) - hourBranchIdx);
-  const thanBranchIdx = mod12(2 + (lunarDate.month - 1) + hourBranchIdx);
+  // Step 3: An Mệnh, An Thân & Thuận/Nghịch lý Âm Dương
+  const menhBranchIdx = mod12(2 + (effectiveLunarMonth - 1) - hourBranchIdx);
+  const thanBranchIdx = mod12(2 + (effectiveLunarMonth - 1) + hourBranchIdx);
+  const thuanNghich: 'Âm Dương thuận lý' | 'Âm Dương nghịch lý' =
+    yearBranchIdx % 2 === menhBranchIdx % 2 ? 'Âm Dương thuận lý' : 'Âm Dương nghịch lý';
 
   trace.push({
     stepId: 'step_menh_than',
     ruleId: 'ZW_AN_MENH_THAN',
     label: 'An Mệnh & An Thân',
-    result: `Mệnh tại ${BRANCHES[menhBranchIdx]}, Thân tại ${BRANCHES[thanBranchIdx]}`,
-    detail: `Từ cung Dần thuận đến tháng ${lunarDate.month}, nghịch đến giờ ${BRANCHES[hourBranchIdx]} được Mệnh; thuận đến giờ ${BRANCHES[hourBranchIdx]} được Thân.`,
+    result: `Mệnh tại ${BRANCHES[menhBranchIdx]}, Thân tại ${BRANCHES[thanBranchIdx]} (${thuanNghich})`,
+    detail: `Từ cung Dần thuận đến tháng ${effectiveLunarMonth}, nghịch đến giờ ${BRANCHES[hourBranchIdx]} được Mệnh; thuận đến giờ ${BRANCHES[hourBranchIdx]} được Thân.`,
   });
 
-  // 4. Palace stems via Ngũ Hổ Độn & Ngũ Hành Cục
+  // Step 4: 12 Cung & Ngũ Hành Cục (Ngũ Hổ Độn)
   const danStemIdx = ((yearStemIdx % 5) * 2 + 2) % 10;
   const getPalaceStemIdx = (branchIdx: number) => (danStemIdx + mod12(branchIdx - 2)) % 10;
   const menhStemIdx = getPalaceStemIdx(menhBranchIdx);
@@ -246,200 +259,390 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     detail: describeElementRelation(pillars.year.napAm.element, cuc.element),
   });
 
-  // 5. Tuần & Triệt
-  const tuanBranches = computeTuanBranches(yearStemIdx, yearBranchIdx);
-  const trietBranches = TRIET_BY_STEM[yearStemIdx % 5];
-
-  // 6. Prepare star buckets per Earthly Branch (0..11)
-  const starsByBranch: PlacedStar[][] = Array.from({ length: 12 }, () => []);
-  const addStar = (
-    branchIdx: number,
-    name: string,
-    category: StarCategory,
-    element: FiveElement,
-    ruleId: string,
-    brightness: PlacedStar['brightness'] = null,
-    temporalLayer: PlacedStar['temporalLayer'] = 'natal',
-  ) => {
-    const b = mod12(branchIdx);
-    starsByBranch[b].push({
-      id: `${temporalLayer}:${name}:${b}`,
-      name,
-      category,
-      element,
-      brightness,
-      temporalLayer,
-      transformations: [],
-      ruleId,
-    });
-  };
-
-  // 6a. 14 Chính Tinh
-  const ziweiIdx = computeZiWeiBranchIndex(lunarDate.day, cuc.number);
-  const tianfuIdx = mod12(4 - ziweiIdx);
-
-  const ziweiGroup: Array<[string, number]> = [
-    ['Tử Vi', ziweiIdx],
-    ['Thiên Cơ', mod12(ziweiIdx - 1)],
-    ['Thái Dương', mod12(ziweiIdx - 3)],
-    ['Vũ Khúc', mod12(ziweiIdx - 4)],
-    ['Thiên Đồng', mod12(ziweiIdx - 5)],
-    ['Liêm Trinh', mod12(ziweiIdx - 8)],
-  ];
-  const tianfuGroup: Array<[string, number]> = [
-    ['Thiên Phủ', tianfuIdx],
-    ['Thái Âm', mod12(tianfuIdx + 1)],
-    ['Tham Lang', mod12(tianfuIdx + 2)],
-    ['Cự Môn', mod12(tianfuIdx + 3)],
-    ['Thiên Tướng', mod12(tianfuIdx + 4)],
-    ['Thiên Lương', mod12(tianfuIdx + 5)],
-    ['Thất Sát', mod12(tianfuIdx + 6)],
-    ['Phá Quân', mod12(tianfuIdx + 10)],
-  ];
-
-  for (const [name, bIdx] of [...ziweiGroup, ...tianfuGroup]) {
-    addStar(
-      bIdx,
-      name,
-      'chinh_tinh',
-      MAJOR_STAR_ELEMENTS[name],
-      'ZW_14_CHINH_TINH',
-      MAJOR_STAR_BRIGHTNESS[name]?.[bIdx] ?? null,
-    );
-  }
+  // Step 5–6: Tử Vi, Thiên Phủ & Key Auxiliary Anchors
+  const ziweiBranchIdx = computeZiWeiBranchIndex(lunarDate.day, cuc.number);
+  const thienPhuBranchIdx = mod12(4 - ziweiBranchIdx);
+  const locTonBranchIdx = LOC_TON_BRANCH_BY_STEM[yearStemIdx];
+  const taPhuBranchIdx = mod12(4 + (effectiveLunarMonth - 1));
+  const huuBatBranchIdx = mod12(10 - (effectiveLunarMonth - 1));
+  const vanXuongBranchIdx = mod12(10 - hourBranchIdx);
+  const vanKhucBranchIdx = mod12(4 + hourBranchIdx);
 
   trace.push({
     stepId: 'step_14_stars',
     ruleId: 'ZW_14_CHINH_TINH',
     label: 'An 14 Chính Tinh',
-    result: `Tử Vi tại ${BRANCHES[ziweiIdx]}, Thiên Phủ tại ${BRANCHES[tianfuIdx]}`,
-    detail: `Ngày âm ${lunarDate.day}, ${cuc.name} -> Tử Vi (${BRANCHES[ziweiIdx]}) đi nghịch; Thiên Phủ (${BRANCHES[tianfuIdx]}) đối xứng trục Dần–Thân đi thuận.`,
+    result: `Tử Vi tại ${BRANCHES[ziweiBranchIdx]}, Thiên Phủ tại ${BRANCHES[thienPhuBranchIdx]}`,
+    detail: `Ngày âm ${lunarDate.day}, ${cuc.name} -> Tử Vi (${BRANCHES[ziweiBranchIdx]}) đi nghịch; Thiên Phủ (${BRANCHES[thienPhuBranchIdx]}) đối xứng trục Dần–Thân đi thuận.`,
   });
 
-  // 6b. Lục Cát (Tả Phụ, Hữu Bật, Văn Xương, Văn Khúc, Thiên Khôi, Thiên Việt)
-  addStar(mod12(4 + (lunarDate.month - 1)), 'Tả Phụ', 'luc_cat', 'Thổ', 'ZW_TA_HUU');
-  addStar(mod12(10 - (lunarDate.month - 1)), 'Hữu Bật', 'luc_cat', 'Thủy', 'ZW_TA_HUU');
-  addStar(mod12(10 - hourBranchIdx), 'Văn Xương', 'luc_cat', 'Kim', 'ZW_XUONG_KHUC');
-  addStar(mod12(4 + hourBranchIdx), 'Văn Khúc', 'luc_cat', 'Thủy', 'ZW_XUONG_KHUC');
-  const [khoiIdx, vietIdx] = KHOI_VIET_BY_STEM[yearStemIdx];
-  addStar(khoiIdx, 'Thiên Khôi', 'luc_cat', 'Hỏa', 'ZW_KHOI_VIET');
-  addStar(vietIdx, 'Thiên Việt', 'luc_cat', 'Hỏa', 'ZW_KHOI_VIET');
+  // Step 7–10: Place all 108 stars via STARS_REGISTRY in strict dependency order
+  const placedBranchByName = new Map<string, number>();
+  const tuHoaBranchById: Record<'hoa_loc' | 'hoa_quyen' | 'hoa_khoa' | 'hoa_ky', number> = {
+    hoa_loc: 0,
+    hoa_quyen: 0,
+    hoa_khoa: 0,
+    hoa_ky: 0,
+  };
 
-  // 6c. Lộc Tồn, Thiên Mã, Kình Dương, Đà La
-  const locTonIdx = LOC_TON_BY_STEM[yearStemIdx];
-  addStar(locTonIdx, 'Lộc Tồn', 'loc_ma', 'Thổ', 'ZW_LOC_TON');
-  addStar(getThienMaBranch(yearBranchIdx), 'Thiên Mã', 'loc_ma', 'Hỏa', 'ZW_THIEN_MA');
-  addStar(mod12(locTonIdx + 1), 'Kình Dương', 'luc_sat', 'Kim', 'ZW_KINH_DA');
-  addStar(mod12(locTonIdx - 1), 'Đà La', 'luc_sat', 'Kim', 'ZW_KINH_DA');
+  const ctx: StarPlacementContext = {
+    config: ruleConfig,
+    yearStemIdx,
+    yearBranchIdx,
+    effectiveLunarMonth,
+    lunarDay: lunarDate.day,
+    hourBranchIdx,
+    isClockwise: isClockwiseMajorPeriod,
+    cucNumber: cuc.number,
+    cucElement: cuc.element,
+    menhBranchIdx,
+    thanBranchIdx,
+    ziweiBranchIdx,
+    thienPhuBranchIdx,
+    locTonBranchIdx,
+    taPhuBranchIdx,
+    huuBatBranchIdx,
+    vanXuongBranchIdx,
+    vanKhucBranchIdx,
+    placedBranchByName,
+    tuHoaBranchById,
+  };
 
-  // 6d. Hỏa Tinh, Linh Tinh, Địa Không, Địa Kiếp
-  const { hoaStart, linhStart } = getHoaLinhStart(yearBranchIdx);
-  const hoaIdx = isClockwiseMajorPeriod
-    ? mod12(hoaStart + hourBranchIdx)
-    : mod12(hoaStart - hourBranchIdx);
-  const linhIdx = isClockwiseMajorPeriod
-    ? mod12(linhStart - hourBranchIdx)
-    : mod12(linhStart + hourBranchIdx);
-  addStar(hoaIdx, 'Hỏa Tinh', 'luc_sat', 'Hỏa', 'ZW_HOA_LINH');
-  addStar(linhIdx, 'Linh Tinh', 'luc_sat', 'Hỏa', 'ZW_HOA_LINH');
-  addStar(mod12(11 - hourBranchIdx), 'Địa Không', 'luc_sat', 'Hỏa', 'ZW_KHONG_KIEP');
-  addStar(mod12(11 + hourBranchIdx), 'Địa Kiếp', 'luc_sat', 'Hỏa', 'ZW_KHONG_KIEP');
+  const starsJsonByBranch: PalaceStarJsonV1[][] = Array.from({ length: 12 }, () => []);
+  const baseStarEntries = STARS_REGISTRY.filter((s) => s.group !== 'tu_hoa');
+  const tuHoaEntries = STARS_REGISTRY.filter((s) => s.group === 'tu_hoa');
 
-  // 6e. Vòng Thái Tuế (từ Chi năm sinh, đi thuận)
-  THAI_TUE_RING.forEach((s, offset) => {
-    addStar(mod12(yearBranchIdx + offset), s.name, 'thai_tue', s.element, 'ZW_VONG_THAI_TUE');
-  });
+  // Place 104 base stars first
+  for (const entry of baseStarEntries) {
+    const bIdx = mod12(entry.place(ctx));
+    placedBranchByName.set(entry.name, bIdx);
+    const resolvedElement = entry.element === 'cuc_element' ? cuc.element : entry.element;
+    const status = entry.getBrightness ? (entry.getBrightness(bIdx) ?? '') : '';
+    starsJsonByBranch[bIdx].push({
+      id: entry.id,
+      name: entry.name,
+      group: entry.group,
+      ring: entry.ring,
+      element: resolvedElement,
+      yinYang: entry.yinYang,
+      nature: entry.nature,
+      status,
+      tuHoa: null,
+    });
+  }
 
-  // 6f. Vòng Bác Sĩ (từ Lộc Tồn, Dương Nam/Âm Nữ thuận, Âm Nam/Dương Nữ nghịch)
-  BAC_SI_RING.forEach((s, offset) => {
-    const bIdx = isClockwiseMajorPeriod ? mod12(locTonIdx + offset) : mod12(locTonIdx - offset);
-    addStar(bIdx, s.name, 'bac_si', s.element, 'ZW_VONG_BAC_SI');
-  });
+  // Resolve 4 Tứ Hóa base stars by Year Stem, attach `tuHoa` onto the 4 distinct base stars,
+  // and place the 4 Tứ Hóa auxiliary stars into the corresponding palaces.
+  const tuHoaTargetNames = TU_HOA_TABLES[ruleConfig.tuHoaTable][yearStemIdx];
+  const tuHoaIds = ['hoa_loc', 'hoa_quyen', 'hoa_khoa', 'hoa_ky'] as const;
 
-  // 6g. Vòng Tràng Sinh (từ cung khởi theo Cục, Dương Nam/Âm Nữ thuận, Âm Nam/Dương Nữ nghịch)
-  const tsStart = TRANG_SINH_START_BY_CUC[cuc.number];
-  TRANG_SINH_RING.forEach((name, offset) => {
-    const bIdx = isClockwiseMajorPeriod ? mod12(tsStart + offset) : mod12(tsStart - offset);
-    addStar(bIdx, name, 'trang_sinh', cuc.element, 'ZW_VONG_TRANG_SINH');
-  });
+  tuHoaTargetNames.forEach((baseStarName, idx) => {
+    const tuHoaType: TransformationType = TRANSFORMATION_TYPES[idx];
+    const targetBranch = placedBranchByName.get(baseStarName) ?? 0;
+    tuHoaBranchById[tuHoaIds[idx]] = targetBranch;
 
-  // 6h. Tứ Hóa Bản Mệnh (attach directly to matching natal stars)
-  const natalTuHoaNames = TU_HOA_BY_STEM[yearStemIdx];
-  natalTuHoaNames.forEach((starName, idx) => {
-    const type = TRANSFORMATION_TYPES[idx];
-    for (let b = 0; b < 12; b++) {
-      const match = starsByBranch[b].find((s) => s.name === starName && s.temporalLayer === 'natal');
-      if (match) {
-        match.transformations.push({
-          type,
-          layer: 'natal',
-          sourceStem: STEMS[yearStemIdx],
-          ruleId: 'ZW_TU_HOA_BAN_MENH',
-        });
-      }
+    const baseStar = starsJsonByBranch[targetBranch].find((s) => s.name === baseStarName);
+    if (baseStar) {
+      baseStar.tuHoa = tuHoaType;
     }
   });
 
-  // 7. Build 12 Palaces & Major Periods (Đại Hạn)
+  for (const entry of tuHoaEntries) {
+    const bIdx = mod12(entry.place(ctx));
+    const resolvedElement = entry.element === 'cuc_element' ? cuc.element : entry.element;
+    const status = entry.getBrightness ? (entry.getBrightness(bIdx) ?? '') : '';
+    starsJsonByBranch[bIdx].push({
+      id: entry.id,
+      name: entry.name,
+      group: entry.group,
+      ring: entry.ring,
+      element: resolvedElement,
+      yinYang: entry.yinYang,
+      nature: entry.nature,
+      status,
+      tuHoa: null,
+    });
+  }
+
+  // Tuần & Triệt
+  const tuanBranches = computeTuanBranches(yearStemIdx, yearBranchIdx);
+  const trietBranches: [number, number] = [
+    TRIET_BY_STEM[yearStemIdx % 5][0],
+    TRIET_BY_STEM[yearStemIdx % 5][1],
+  ];
+
+  // Step 11: Đại Hạn, Tiểu Hạn & Nguyệt Hạn
+  const tieuHanStart = computeTieuHanStartBranch(yearBranchIdx);
+  const targetYear = input.targetYear ?? new Date().getFullYear();
+  const targetYearPillar = getYearPillar(targetYear);
+  const lunarAge = Math.max(1, targetYear - lunarDate.year + 1);
+  const activeTieuHanBranch =
+    input.gender === 'male'
+      ? mod12(tieuHanStart + lunarAge - 1)
+      : mod12(tieuHanStart - (lunarAge - 1));
+  const nguyetAnchorBranch =
+    ruleConfig.nguyetHanMode === 'from_tieu_han'
+      ? activeTieuHanBranch
+      : targetYearPillar.branchIdx;
+  const month1BranchIdx = mod12(nguyetAnchorBranch - (effectiveLunarMonth - 1) + hourBranchIdx);
+
+  const nguyetHanByBranch: string[][] = Array.from({ length: 12 }, () => []);
+  for (let m = 1; m <= 12; m++) {
+    nguyetHanByBranch[mod12(month1BranchIdx + m - 1)].push(`Th${m}`);
+  }
+
+  // Map branchIdx (0..11) -> Palace sequence entry (Mệnh counter-clockwise)
+  const palaceSeqByBranch = new Map<number, { key: PalaceKey; name: string }>();
+  for (let i = 0; i < 12; i++) {
+    palaceSeqByBranch.set(mod12(menhBranchIdx - i), PALACE_SEQUENCE[i]);
+  }
+
+  const palacesJson: PalaceJsonV1[] = [];
+  for (let branchIdx = 0; branchIdx < 12; branchIdx++) {
+    const seq = palaceSeqByBranch.get(branchIdx)!;
+    const stemIdx = getPalaceStemIdx(branchIdx);
+    const branch = BRANCHES[branchIdx];
+    const stars = starsJsonByBranch[branchIdx];
+    const hasMajor = stars.some((s) => s.group === 'chinh_tinh');
+
+    const stepFromMenh = isClockwiseMajorPeriod
+      ? mod12(branchIdx - menhBranchIdx)
+      : mod12(menhBranchIdx - branchIdx);
+    const fromAge = cuc.number + stepFromMenh * 10;
+    const toAge = fromAge + 9;
+
+    const tieuHanStep =
+      input.gender === 'male'
+        ? mod12(branchIdx - tieuHanStart)
+        : mod12(tieuHanStart - branchIdx);
+    const tieuHanLabel = BRANCHES[mod12(yearBranchIdx + tieuHanStep)];
+
+    const trines = getTrineBranches(branchIdx);
+    const opp = getOppositeBranch(branchIdx);
+    const flank = getFlankingBranches(branchIdx);
+    const nhiHop = getSixHarmonyBranch(branchIdx);
+
+    palacesJson.push({
+      index: branchIdx,
+      chi: branch,
+      can: STEMS[stemIdx],
+      element: BRANCH_ELEMENTS[branch],
+      key: seq.key,
+      name: seq.name,
+      isMenh: branchIdx === menhBranchIdx,
+      isThan: branchIdx === thanBranchIdx,
+      isVoChinhDieu: !hasMajor,
+      stars,
+      tuan: tuanBranches.includes(branchIdx),
+      triet: trietBranches.includes(branchIdx),
+      daiHan: { from: fromAge, to: toAge },
+      tieuHan: tieuHanLabel,
+      nguyetHan: nguyetHanByBranch[branchIdx],
+      relations: {
+        tamPhuongTuChinh: [trines[0], trines[1], opp],
+        xungChieu: opp,
+        giapCung: [flank[0], flank[1]],
+        nhiHop,
+      },
+    });
+  }
+
+  const totalStarCount = palacesJson.reduce((acc, p) => acc + p.stars.length, 0);
+  const thanPalaceJson = palacesJson[thanBranchIdx];
+
+  const rawCanonical: NatalChartJsonV1 = {
+    schemaVersion: '1.0',
+    input: {
+      solar: `${cal.inputSolarDate.year}-${String(cal.inputSolarDate.month).padStart(2, '0')}-${String(cal.inputSolarDate.day).padStart(2, '0')}`,
+      gender: input.gender === 'male' ? 'Nam' : 'Nữ',
+      birthHour: `${String(input.hour).padStart(2, '0')}:${String(input.minute).padStart(2, '0')} (${pillars.hour.branch})`,
+      config: ruleConfig,
+    },
+    calendar: {
+      lunar: {
+        day: lunarDate.day,
+        month: lunarDate.month,
+        year: lunarDate.year,
+        isLeap: lunarDate.isLeap,
+        effectiveMonth: effectiveLunarMonth,
+      },
+      canChi: {
+        year: pillars.year.label,
+        month: pillars.month.label,
+        day: pillars.day.label,
+        hour: pillars.hour.label,
+      },
+    },
+    thienBan: {
+      amDuong: yinYangGender,
+      thuanNghich,
+      banMenh: pillars.year.napAm.name,
+      cuc: cuc.name,
+      chuMenh: MENH_CHU_BY_BRANCH[menhBranchIdx],
+      chuThan: THAN_CHU_BY_YEAR_BRANCH[yearBranchIdx],
+      cungMenh: BRANCHES[menhBranchIdx],
+      cungThan: `${BRANCHES[thanBranchIdx]} (${thanPalaceJson.name})`,
+    },
+    palaces: palacesJson,
+    audit: {
+      starCount: totalStarCount,
+      rulesVersion: TUVI_RULES_VERSION,
+    },
+  };
+
+  // Validate against Zod Canonical Schema v1.0 (Single Source of Truth enforcement)
+  const canonicalJson = NatalChartSchemaV1.parse(rawCanonical);
+
+  trace.push({
+    stepId: 'step_audit_108',
+    ruleId: 'ZW_REGISTRY_108',
+    label: 'Hoàn tất an sao & kiểm định Schema v1.0',
+    result: `${canonicalJson.audit.starCount} sao chuẩn (${canonicalJson.audit.rulesVersion})`,
+    detail: `Tuần tại ${tuanBranches.map((b) => BRANCHES[b]).join('–')}, Triệt tại ${trietBranches.map((b) => BRANCHES[b]).join('–')}.`,
+  });
+
+  return {
+    canonicalJson,
+    ruleConfig,
+    cal,
+    yinYangGender,
+    isClockwiseMajorPeriod,
+    menhBranchIdx,
+    thanBranchIdx,
+    cuc,
+    tuanBranches,
+    trietBranches,
+    trace,
+  };
+}
+
+/**
+ * Pure Single Source of Truth compiler: returns Zod-validated `NatalChartJsonV1`.
+ */
+export function compileNatalChartJson(input: ZiWeiChartInput): NatalChartJsonV1 {
+  return compileNatalChartInternal(input).canonicalJson;
+}
+
+/**
+ * Full workspace `ZiWeiChart` builder — strictly projects from `compileNatalChartInternal(input)`
+ * so UI, reasoning graph, pattern evaluator, and temporal analysis read 100% identical stars.
+ */
+export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
+  const profile = NAM_PHAI_VN_PROFILE;
+  const bundle = compileNatalChartInternal(input);
+  const {
+    canonicalJson,
+    ruleConfig,
+    cal,
+    yinYangGender,
+    isClockwiseMajorPeriod,
+    menhBranchIdx,
+    thanBranchIdx,
+    cuc,
+    tuanBranches,
+    trietBranches,
+    trace,
+  } = bundle;
+  const { lunarDate, effectiveSolarDate: solarDate, solarTime, pillars } = cal;
+
+  // Build PalaceData[] ordered by PALACE_SEQUENCE (Mệnh -> Phụ Mẫu) directly from canonicalJson.palaces
   const palaces: PalaceData[] = [];
   const majorPeriods: MajorPeriodInfo[] = [];
 
   for (let i = 0; i < 12; i++) {
-    const seq = PALACE_SEQUENCE[i];
-    const branchIdx = mod12(menhBranchIdx - i); // Counter-clockwise from Mệnh
-    const stemIdx = getPalaceStemIdx(branchIdx);
-    const branch = BRANCHES[branchIdx];
-    const stars = starsByBranch[branchIdx];
-    const hasMajor = stars.some((s) => s.category === 'chinh_tinh');
+    const branchIdx = mod12(menhBranchIdx - i);
+    const pj = canonicalJson.palaces[branchIdx];
+    const stemIdx = STEMS.indexOf(pj.can as (typeof STEMS)[number]);
 
-    // Major period order: step 0 = Mệnh, step k = menhBranchIdx ± k
+    const stars: PlacedStar[] = pj.stars.map((sj) => ({
+      id: `natal:${sj.id}:${branchIdx}`,
+      registryId: sj.id,
+      name: sj.name,
+      category: mapGroupAndRingToCategory(sj.group, sj.ring),
+      group: sj.group,
+      ring: sj.ring,
+      yinYang: sj.yinYang,
+      nature: sj.nature,
+      element: sj.element,
+      brightness: sj.status === '' ? null : sj.status,
+      tuHoa: sj.tuHoa,
+      temporalLayer: 'natal',
+      transformations: sj.tuHoa
+        ? [
+            {
+              type: sj.tuHoa,
+              layer: 'natal',
+              sourceStem: pillars.year.stem,
+              ruleId: 'ZW_TU_HOA_BAN_MENH',
+            },
+          ]
+        : [],
+      ruleId: sj.group === 'chinh_tinh' ? 'ZW_14_CHINH_TINH' : 'ZW_REGISTRY_108',
+    }));
+
     const stepFromMenh = isClockwiseMajorPeriod
       ? mod12(branchIdx - menhBranchIdx)
       : mod12(menhBranchIdx - branchIdx);
-    const startAge = cuc.number + stepFromMenh * 10;
-    const endAge = startAge + 9;
 
     palaces.push({
-      palaceKey: seq.key,
-      palaceName: seq.name,
+      palaceKey: pj.key,
+      palaceName: pj.name,
       branchIdx,
-      branch,
+      branch: BRANCHES[branchIdx],
       stemIdx,
       stem: STEMS[stemIdx],
-      element: BRANCH_ELEMENTS[branch],
-      isMenh: branchIdx === menhBranchIdx,
-      isThan: branchIdx === thanBranchIdx,
-      isVoChinhDieu: !hasMajor,
-      hasTuan: tuanBranches.includes(branchIdx),
-      hasTriet: trietBranches.includes(branchIdx),
-      majorPeriodStartAge: startAge,
-      majorPeriodEndAge: endAge,
+      element: pj.element,
+      isMenh: pj.isMenh,
+      isThan: pj.isThan,
+      isVoChinhDieu: pj.isVoChinhDieu,
+      hasTuan: pj.tuan,
+      hasTriet: pj.triet,
+      majorPeriodStartAge: pj.daiHan.from,
+      majorPeriodEndAge: pj.daiHan.to,
+      tieuHan: pj.tieuHan,
+      nguyetHan: pj.nguyetHan,
       stars,
-      trineBranchIndices: getTrineBranches(branchIdx),
-      oppositeBranchIndex: getOppositeBranch(branchIdx),
-      sixHarmonyBranchIndex: getSixHarmonyBranch(branchIdx),
-      flankingBranchIndices: getFlankingBranches(branchIdx),
+      borrowedMajorStars: pj.isVoChinhDieu
+        ? canonicalJson.palaces[pj.relations.xungChieu].stars
+            .filter((os) => os.group === 'chinh_tinh')
+            .map((os) => ({
+              name: os.name,
+              nameZh: STAR_REGISTRY_BY_NAME.get(os.name)?.nameZh ?? '',
+              brightness: os.status === '' ? null : os.status,
+              element: os.element,
+              fromPalaceKey: canonicalJson.palaces[pj.relations.xungChieu].key,
+              fromPalaceName: canonicalJson.palaces[pj.relations.xungChieu].name,
+              fromBranch: BRANCHES[pj.relations.xungChieu],
+              note: `Sao xung chiếu từ đối cung ${canonicalJson.palaces[pj.relations.xungChieu].name} (${BRANCHES[pj.relations.xungChieu]}) — chỉ tham khảo lực chiếu, không phải chính tinh tọa thủ.`,
+            }))
+        : [],
+      trineBranchIndices: [
+        pj.relations.tamPhuongTuChinh[0],
+        pj.relations.tamPhuongTuChinh[1],
+      ],
+      oppositeBranchIndex: pj.relations.xungChieu,
+      sixHarmonyBranchIndex: pj.relations.nhiHop,
+      flankingBranchIndices: pj.relations.giapCung,
     });
 
     majorPeriods.push({
       index: stepFromMenh,
       branchIdx,
-      branch,
-      palaceKey: seq.key,
-      palaceName: seq.name,
-      startAge,
-      endAge,
-      startYear: lunarDate.year + startAge - 1,
-      endYear: lunarDate.year + endAge - 1,
+      branch: BRANCHES[branchIdx],
+      palaceKey: pj.key,
+      palaceName: pj.name,
+      startAge: pj.daiHan.from,
+      endAge: pj.daiHan.to,
+      startYear: lunarDate.year + pj.daiHan.from - 1,
+      endYear: lunarDate.year + pj.daiHan.to - 1,
       stem: STEMS[stemIdx],
     });
   }
 
   majorPeriods.sort((a, b) => a.index - b.index);
-
   const thanPalace = palaces.find((p) => p.isThan)!;
 
-  // 8. Annual Layer (Lưu Niên) — strictly separated from natal stars
+  // Annual Layer (Lưu Niên) — canonicalJson remains 100% immutable
   const targetYear = input.targetYear ?? new Date().getFullYear();
   const targetYearPillar = getYearPillar(targetYear);
   const lunarAge = Math.max(1, targetYear - lunarDate.year + 1);
@@ -449,7 +652,31 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
   const activeMajorPeriod =
     majorPeriods.find((mp) => lunarAge >= mp.startAge && lunarAge <= mp.endAge) ?? null;
 
-  const luuTuHoaStars = TU_HOA_BY_STEM[targetYearPillar.stemIdx];
+  // Decade Tứ Hóa (from active Đại Hạn palace Heavenly Stem)
+  const decadeTuHoa = activeMajorPeriod
+    ? TU_HOA_TABLES[ruleConfig.tuHoaTable][STEMS.indexOf(activeMajorPeriod.stem)].map(
+        (starName, idx) => {
+          const type = TRANSFORMATION_TYPES[idx];
+          let foundBranch = 0;
+          for (const p of palaces) {
+            const m = p.stars.find((s) => s.name === starName && s.temporalLayer === 'natal');
+            if (m) {
+              foundBranch = p.branchIdx;
+              m.transformations.push({
+                type,
+                layer: 'major_period',
+                sourceStem: activeMajorPeriod.stem,
+                ruleId: 'ZW_DAI_HAN_TU_HOA',
+              });
+              break;
+            }
+          }
+          return { type, starName, branchIdx: foundBranch };
+        },
+      )
+    : undefined;
+
+  const luuTuHoaStars = TU_HOA_TABLES[ruleConfig.tuHoaTable][targetYearPillar.stemIdx];
   const luuTuHoa = luuTuHoaStars.map((starName, idx) => {
     const type = TRANSFORMATION_TYPES[idx];
     let foundBranch = 0;
@@ -477,11 +704,17 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     luuThaiTueBranchIdx,
     luuThaiTuePalaceName: luuThaiTuePalace.palaceName,
     activeMajorPeriod,
+    decadeTuHoa,
     luuTuHoa,
   };
 
-  // 9. Knowledge Graph & Pattern Recognition
-  const inputFingerprint = makeFingerprint(input, lunarDate, effectiveHour);
+  const inputFingerprint = makeFingerprint(
+    input,
+    lunarDate,
+    cal.effectiveLunarMonth,
+    cal.effectiveHour,
+    ruleConfig,
+  );
   const chartId = `zw_${inputFingerprint.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 48)}`;
   const graph = buildChartKnowledgeGraph({
     chartId,
@@ -490,9 +723,9 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
   });
   const patterns = evaluateZiWeiPatterns(palaces, profile.schoolId);
 
-  return {
+  const draftChart: ZiWeiChart = {
     chartId,
-    chartVersion: '1.0.0',
+    chartVersion: '1.2.0',
     engineVersion: ZIWEI_ENGINE_VERSION,
     inputFingerprint,
     ruleProfile: profile,
@@ -514,8 +747,8 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     thanBranchIdx,
     thanCuPalaceKey: thanPalace.palaceKey,
     thanCuPalaceName: thanPalace.palaceName,
-    menhChu: MENH_CHU_BY_BRANCH[menhBranchIdx],
-    thanChu: THAN_CHU_BY_YEAR_BRANCH[yearBranchIdx],
+    menhChu: canonicalJson.thienBan.chuMenh,
+    thanChu: canonicalJson.thienBan.chuThan,
     menhCucRelation: describeElementRelation(pillars.year.napAm.element, cuc.element),
     tuanBranches,
     trietBranches,
@@ -525,5 +758,19 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     patterns,
     graph,
     calculationTrace: trace,
+    ruleConfig,
+    canonicalJson,
+    validationReport: {
+      overallStatus: 'PASS',
+      canRunAiInterpretation: true,
+      checkedAt: '',
+      engineVersion: ZIWEI_ENGINE_VERSION,
+      rulesVersion: canonicalJson.audit.rulesVersion,
+      totalChecksRun: 0,
+      findings: [],
+    },
   };
+
+  draftChart.validationReport = validateZiWeiChart(draftChart);
+  return draftChart;
 }

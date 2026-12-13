@@ -41,3 +41,11 @@ Mọi quyết định kỹ thuật quan trọng được lưu tại đây để 
 ## ADR-010: Thiết kế Qualitative-First cho Hợp Bàn & Trạch Nhật
 - **Quyết định**: Module Hợp Bàn (3 chế độ: Hôn nhân, Hợp tác, Cha mẹ–Con cái) và module Trạch Nhật trình bày quy tắc, điều kiện, tương tác hai chiều (`A→B` vs `B→A`), điểm thuận lợi và điểm cần lưu tâm bằng nhãn định tính có căn cứ; không bịa tỷ lệ % tương hợp hay hệ thống điểm ngày tốt/xấu tùy tiện.
 - **Lý do**: Tuân thủ nghiêm ngặt chính sách học thuật và chống ngụy khoa học của Master Prompt V2 & V3.
+
+## ADR-012: Kiến trúc Zero Remote API — In-Browser WebGPU Qwen3 (`@mlc-ai/web-llm`) & Feature-Flagged Legacy Rollback
+- **Quyết định**: Chuyển mặc định runtime sang suy luận AI trực tiếp trong trình duyệt bằng `@mlc-ai/web-llm@0.2.89` (`Apache-2.0`, WASM `v0_2_87`) chạy trong Web Worker riêng (`webllm.worker.ts`) kết hợp 4 hồ sơ thích ứng (`Light`, `Balanced`, `Advanced`, `Rule-only`). Đặt mặc định `FEATURE_LOCAL_AI_ENABLED=true`, `FEATURE_REMOTE_AI_ENABLED=false`, `FEATURE_OLLAMA_HTTP_ENABLED=false`, `FEATURE_OFFLINE_MODE_ENABLED=true`. Không xóa các tuyến HTTP cũ (`api/ai/*`, `api/rag/explain.ts`, `api/read-hexagram.ts`) mà khóa sau feature flag (`403 REMOTE_AI_DISABLED`) để giữ khả năng rollback khi cần.
+- **Lý do**: Đáp ứng yêu cầu tối thượng Section 02 của Master Prompt V5 — bảo vệ tuyệt đối dữ liệu ngày giờ sinh của người dùng trên thiết bị, không yêu cầu API key hay cài Ollama server riêng, và hoạt động hoàn toàn ngoại tuyến sau khi tải tài nguyên tĩnh.
+
+## ADR-013: Browser-Local RAG bằng Gói Tri Thức Tĩnh Checksum SHA-256 & IndexedDB Okapi BM25
+- **Quyết định**: Xuất kho cổ thư thành 4 gói JSON tĩnh có chữ ký SHA-256 trong `public/knowledge-packs/` (`pack-ziwei-metaphysics`, `pack-iching-core`, `pack-confucian-classics`, `pack-classical-prose-poetry`) và lưu trữ trong IndexedDB (`chudich_knowledge_packs_v5`). Truy xuất chạy 100% client-side bằng Okapi BM25 + Exact Match + ánh xạ Phồn↔Giản & Việt–Hán, trung thực hiển thị `Lexical-only Local Mode` (`vectorSearchActive: false`) khi chưa nạp mô hình embedding cục bộ trong trình duyệt.
+- **Lý do**: Loại bỏ hoàn toàn phụ thuộc HTTP vào `/api/rag/*` hoặc `/api/embed` trong luồng mặc định/ngoại tuyến, đồng thời bảo toàn `data/rag/*` và đảm bảo rò rỉ Tarot = `0%`.

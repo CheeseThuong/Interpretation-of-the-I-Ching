@@ -10,6 +10,10 @@ import type {
   TimeStandard,
   ZiHourRule,
 } from '../calendar';
+import type { TuViRuleConfig } from './config';
+import type { NatalChartJsonV1 } from './schema';
+import type { ChartValidationReport } from './chartValidator';
+import type { StarGroupId, StarNature, StarRingId } from './stars.registry';
 
 export type ZiWeiSchoolId = 'nam_phai_vn_v1';
 
@@ -41,8 +45,10 @@ export interface ZiWeiChartInput {
   latitude?: number;
   longitude?: number;
   timeZone?: string;
+  manualUtcOffsetMinutes?: number;
   timeStandard: TimeStandard;
   ziHourRule?: ZiHourRule;
+  ruleConfig?: Partial<TuViRuleConfig>;
   schoolId?: ZiWeiSchoolId;
   targetYear?: number;
   targetMonth?: number;
@@ -84,10 +90,16 @@ export interface StarTransformationTag {
 
 export interface PlacedStar {
   id: string;
+  registryId?: string;
   name: string;
   category: StarCategory;
+  group?: StarGroupId;
+  ring?: StarRingId;
+  yinYang?: 'Dương' | 'Âm';
+  nature?: StarNature;
   element: FiveElement;
   brightness: StarBrightness;
+  tuHoa?: TransformationType | null;
   temporalLayer: StarTemporalLayer;
   transformations: StarTransformationTag[];
   ruleId: string;
@@ -107,6 +119,17 @@ export type PalaceKey =
   | 'phuc_duc'
   | 'phu_mau';
 
+export interface BorrowedStarRef {
+  name: string;
+  nameZh: string;
+  brightness: StarBrightness;
+  element: FiveElement;
+  fromPalaceKey: PalaceKey;
+  fromPalaceName: string;
+  fromBranch: BranchName;
+  note: string;
+}
+
 export interface PalaceData {
   palaceKey: PalaceKey;
   palaceName: string;
@@ -122,7 +145,11 @@ export interface PalaceData {
   hasTriet: boolean;
   majorPeriodStartAge: number;
   majorPeriodEndAge: number;
+  tieuHan?: string;
+  nguyetHan?: string[];
   stars: PlacedStar[];
+  /** Populated ONLY when `isVoChinhDieu === true`: opposite palace major stars marked explicitly as borrowed reference */
+  borrowedMajorStars?: BorrowedStarRef[];
   /** Structural relationships computed from actual Earthly Branch coordinates */
   trineBranchIndices: [number, number];
   oppositeBranchIndex: number;
@@ -151,6 +178,7 @@ export interface AnnualLayerInfo {
   luuThaiTueBranchIdx: number;
   luuThaiTuePalaceName: string;
   activeMajorPeriod: MajorPeriodInfo | null;
+  decadeTuHoa?: Array<{ type: TransformationType; starName: string; branchIdx: number }>;
   luuTuHoa: Array<{ type: TransformationType; starName: string; branchIdx: number }>;
 }
 
@@ -226,6 +254,10 @@ export interface PatternEvaluation {
   supportingFactors: string[];
   limitingFactors: string[];
   summary: string;
+  requiredPositions?: string;
+  requiredRelationships?: string;
+  disqualifyingFactors?: string[];
+  temporalScope?: StarTemporalLayer;
   ruleIds: string[];
   sourceRefs: string[];
 }
@@ -287,4 +319,7 @@ export interface ZiWeiChart {
   patterns: PatternEvaluation[];
   graph: ChartKnowledgeGraph;
   calculationTrace: CalculationTraceStep[];
+  ruleConfig: TuViRuleConfig;
+  canonicalJson: NatalChartJsonV1;
+  validationReport: ChartValidationReport;
 }

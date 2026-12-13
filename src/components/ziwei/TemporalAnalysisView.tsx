@@ -13,9 +13,12 @@ import {
   type ZiWeiChart,
 } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
+import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
+import { buildTemporalContext } from '@/lib/ai/ziweiContextBuilder';
 
 interface TemporalAnalysisViewProps {
   chart: ZiWeiChart;
+  profileId?: string;
   onChangeTargetYear: (year: number) => void;
   onSwitchCandidateHour: (repHour: number) => void;
 }
@@ -30,6 +33,7 @@ const FEEDBACK_OPTIONS: ReadonlyArray<{ id: HistoricalFeedbackRating; label: str
 
 export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
   chart,
+  profileId,
   onChangeTargetYear,
   onSwitchCandidateHour,
 }) => {
@@ -81,7 +85,7 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
               subTab === t.id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <t.icon className="size-3.5 text-jade" />
+            <t.icon className="size-3.5 text-primary" />
             {t.label}
           </button>
         ))}
@@ -114,14 +118,14 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
                     className={cn(
                       'rounded-xl border p-3 text-left text-xs transition-colors',
                       isCurrent
-                        ? 'border-2 border-jade bg-jade-soft/50 text-foreground'
+                        ? 'border-2 border-primary bg-primary/10 text-foreground'
                         : 'border-border bg-card-soft/40 hover:border-gold',
                     )}
                   >
                     <div className="font-bold text-foreground">
                       {mp.startAge}–{mp.endAge} tuổi
                     </div>
-                    <div className="font-heading text-sm font-bold text-jade">{mp.palaceName}</div>
+                    <div className="font-heading text-sm font-bold text-primary">{mp.palaceName}</div>
                     <div className="text-[0.7rem] text-muted-foreground">
                       {mp.stem} {mp.branch} · {mp.startYear}–{mp.endYear}
                     </div>
@@ -134,7 +138,7 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
           {/* Lưu Niên vs Tiểu Hạn (strictly separated) */}
           <div className="oriental-card-gold grid grid-cols-1 gap-4 p-5 text-xs md:grid-cols-3">
             <div className="rounded-xl border border-border bg-card p-3.5">
-              <div className="text-[0.7rem] font-bold text-jade uppercase">Đại Hạn Đang Xét</div>
+              <div className="text-[0.7rem] font-bold text-primary uppercase">Đại Hạn Đang Xét</div>
               <div className="mt-1 font-heading text-base font-bold text-foreground">
                 {snapshot.activeMajorPeriod?.palaceName ?? '—'} ({snapshot.activeMajorPeriod?.branch ?? '—'})
               </div>
@@ -235,7 +239,7 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
                         className={cn(
                           'rounded-lg border px-2.5 py-1 text-[0.72rem] font-medium transition-colors',
                           saved?.rating === opt.id
-                            ? 'border-jade bg-jade-soft text-foreground'
+                            ? 'border-primary bg-primary/10 text-foreground'
                             : 'border-border bg-card text-muted-foreground hover:border-gold',
                         )}
                       >
@@ -307,12 +311,12 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
                       key={c.branchIdx}
                       className={cn(
                         'border-b border-border/60',
-                        isCurrent && 'bg-jade-soft/40 font-semibold',
+                        isCurrent && 'bg-primary/10 font-semibold',
                       )}
                     >
                       <td className="p-2.5">
                         <div className="inline-flex items-center gap-1">
-                          <Clock className="size-3 text-jade" />
+                          <Clock className="size-3 text-primary" />
                           <span>Giờ {c.branchName}</span>
                         </div>
                         <div className="text-[0.68rem] text-muted-foreground">{c.rangeLabel}</div>
@@ -342,6 +346,28 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* AI Interpretation for Temporal & Birth-Hour Rectification */}
+      <ModuleAiAdvisor
+        mode="temporal_rectification"
+        scopeId={chart.chartId}
+        subKey={`temporal_${subTab}_${chart.annualLayer.targetYear}`}
+        title={`Luận Giải AI Vận Hạn Năm ${chart.annualLayer.targetYear} & Khảo Giờ Sinh`}
+        subtitle="Phân tích ngọn ngành Đại Hạn 10 năm, Lưu Niên, Tiểu Hạn, nhịp 12 tháng Lưu Nguyệt và gợi ý đối chiếu mốc quá khứ bằng ngôn ngữ dễ hiểu."
+        buttonLabel="Luận Vận Hạn & Khảo Giờ bằng AI"
+        profileId={profileId}
+        chartId={chart.chartId}
+        targetYear={chart.annualLayer.targetYear}
+        buildContext={() =>
+          buildTemporalContext({
+            chart,
+            snapshot,
+            historicalYears,
+            rectificationCandidates: birthTimeComparison.candidates,
+          })
+        }
+        userRequest={`Hãy luận giải chi tiết vận hạn năm ${chart.annualLayer.targetYear} (Đại Hạn 10 năm, Lưu Niên, Tiểu Hạn, Lưu Tứ Hóa, các tháng Lưu Nguyệt đáng chú ý) và đưa ra gợi ý thực tế để mệnh chủ chủ động nắm bắt cơ hội, giảm rủi ro.`}
+      />
     </div>
   );
 };

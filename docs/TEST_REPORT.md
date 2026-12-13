@@ -74,3 +74,17 @@
 | Batch A/B/D Sparse-Checkout & Ingestion | `git sparse-checkout add ...` + `rag-cli.mjs ingest --all; validate` | **PASS** — 61 JSON files, `34,493` canonical docs, `36,443` chunks (100% lexical), `3,041` vectors preserved, `33,402` pending, `0` failed |
 | V4.1 3-Mode Benchmark (36,443 chunks) | `node scripts/rag-eval-v41.mjs` (`artifacts/rag/benchmark_v41_hybrid_holdout.json`) | **PASS** — Holdout 50 Hybrid Hit@10 = **`97.22%`**, Domain Routing `100%`, Tarot `0%`, RSS `1,225.8 MB` |
 | Full Automated Regression & Build | `npm.cmd run test:run; typecheck; lint; build` | **PASS** — 13/13 files, **74/74 tests**, 0 TS errors, 0 lint errors |
+
+---
+
+## Master Prompt V5 — Zero Remote API Local AI, 108-Star ZiWei Engine & Offline PWA Verification (2026-12-13)
+
+| Hạng mục | Lệnh chạy / Kịch bản | Kết quả |
+|---|---|---|
+| Full Unit, Golden & Property Tests | `npm.cmd run test:run` | **PASS** — 18/18 files, **208/208 tests PASS** (`5` `it.todo` trong `FIXTURES_NEEDED.md`): gồm `golden100.test.ts` (**115/115**), `property.test.ts` (**5,110** lá số ngẫu nhiên & biên), `localAi.test.ts` (5/5), `localRag.test.ts` (3/3), `apiHandlers.test.ts` (8/8) |
+| ESLint & TypeScript Strict Build | `npm.cmd run lint` & `npm.cmd run build` | **PASS** — 0 errors, 0 warnings; `tsc -b && vite build` trong `2.46s` |
+| Static Knowledge Pack Integrity | `node scripts/build-knowledge-packs.mjs` + `localRag.test.ts` | **PASS** — 4 gói tĩnh (`3,097` phân đoạn), khớp 100% SHA-256 (`pack-ziwei-metaphysics` 49 đoạn `DIRECT_RULE_SOURCE`, `pack-iching-core` 448, `pack-confucian-classics` 401, `pack-classical-prose-poetry` 2,199) |
+| Chrome CDP Test A (Local AI Center & WebGPU) | `verify-v5-browser.mjs` (`1440×900`, Light/Dark) | **PASS** — WebGPU `nvidia · lovelace` (`FP16`) khả dụng, 4 hồ sơ thích ứng, 4 mô hình Qwen3 MLC, **0** trường nhập API key, Tarot ẩn hoàn toàn |
+| Chrome CDP Test B (Zero Remote API Network Audit) | Giám sát CDP `Network.requestWillBeSent` xuyên suốt Home, Tử Vi (click sao + Luận Local + Báo cáo 13 chương), Thư Viện, Kinh Dịch, `?tab=tarot` | **PASS** — **`0` / 314** request vi phạm (0 `/api/ai/*`, 0 `/api/rag/*`, 0 `11434`, 0 OpenAI/Groq/Qwen Cloud); `0` console error; `0` page exception |
+| Chrome CDP Test C (Full Offline Mode) | `Network.emulateNetworkConditions({ offline: true })` + reload Service Worker `/sw.js` | **PASS** — `navigator.onLine === false`, nạp lại Thư Viện & tìm kiếm IndexedDB thành công, nạp lại Tử Vi & lập lá số 108 sao hoàn toàn ngoại tuyến |
+| Chrome CDP Test F (Responsive Visual Inspection) | Chụp & kiểm tra 8 ảnh PNG (`1440px` Light/Dark, `768px`, `375px`) | **PASS** — 0 tràn ngang trên mọi kích thước; đã sửa triệt để lỗi mép nút theme trên thanh Header `1440px` và xác minh lại qua ảnh chụp |

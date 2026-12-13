@@ -510,7 +510,7 @@ const TarotSection: React.FC = () => {
                       <div className="glow-burst"></div>
                     </div>
                     <div className="drawn-card-position" style={{ opacity: isRevealed ? 1 : 0, transition: 'opacity 0.5s ease 0.4s' }}>{dc.positionName}</div>
-                    <div className={cn('mt-2 text-[0.85rem] font-bold tracking-wider transition-opacity duration-500 delay-[0.4s]', dc.isReversed ? 'text-red-400' : 'text-green-400')} style={{ opacity: isRevealed ? 1 : 0 }}>
+                    <div className={cn('mt-2 text-[0.85rem] font-bold tracking-wider transition-opacity duration-500 delay-[0.4s]', dc.isReversed ? 'text-cinnabar-text' : 'text-gold-soft')} style={{ opacity: isRevealed ? 1 : 0 }}>
                       {dc.isReversed ? 'NGƯỢC (REVERSED)' : 'XUÔI (UPRIGHT)'}
                     </div>
                   </div>

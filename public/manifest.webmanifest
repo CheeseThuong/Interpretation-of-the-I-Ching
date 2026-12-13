@@ -1,0 +1,20 @@
+{
+  "name": "Chu Dịch Thư Viện — Tử Vi, Bát Tự & Kinh Dịch Offline",
+  "short_name": "Chu Dịch",
+  "description": "Nền tảng nghiên cứu Tử Vi Đẩu Số 108 sao, Bát Tự, Kinh Dịch Lục Hào, Mai Hoa, Kỳ Môn cùng Local Qwen AI trên trình duyệt và kho cổ thư Offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF7F0",
+  "theme_color": "#9E1B1B",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

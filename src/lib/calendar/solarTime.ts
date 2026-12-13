@@ -104,11 +104,24 @@ export function resolveVietnamHistoricalRegime(params: {
 }): { utcOffsetMinutes: number; note: string } | null {
   if (params.timeZone !== 'Asia/Ho_Chi_Minh') return null;
   const ymd = params.year * 10000 + params.month * 100 + params.day;
-  // 1945-03-14 .. 1945-09-02: Indochina UTC+9
+  // 1945-03-14 .. 1945-09-02: Indochina UTC+9 (Tokyo standard during WWII)
   if (ymd >= 19450314 && ymd <= 19450902) {
     return {
       utcOffsetMinutes: 540,
       note: 'Áp dụng múi giờ lịch sử Đông Dương năm 1945 (UTC+09:00).',
+    };
+  }
+  // 1947-04-01 .. 1955-06-30: South/French-administered Vietnam UTC+8 vs DRV North UTC+7
+  if (ymd >= 19470401 && ymd <= 19550630 && typeof params.latitude === 'number') {
+    if (params.latitude < 17.0) {
+      return {
+        utcOffsetMinutes: 480,
+        note: 'Áp dụng múi giờ lịch sử miền Nam giai đoạn 1947–1955 (UTC+08:00).',
+      };
+    }
+    return {
+      utcOffsetMinutes: 420,
+      note: 'Áp dụng múi giờ lịch sử miền Bắc giai đoạn 1947–1955 (UTC+07:00).',
     };
   }
   // 1960-01-01 .. 1975-06-12: South of 17th parallel (RVN) used UTC+8, North (DRV) used UTC+7.
@@ -227,11 +240,28 @@ export function computeSolarTime(params: {
   latitude?: number;
   longitude: number;
   timeZone: string;
+  manualUtcOffsetMinutes?: number;
   standard: TimeStandard;
 }): SolarTimeBreakdown {
-  const wall = resolveLocalWallClock(params);
-  const vnHist = resolveVietnamHistoricalRegime(params);
-  const effectiveOffsetMinutes = vnHist ? vnHist.utcOffsetMinutes : wall.utcOffsetMinutes;
+  const hasManualOffset =
+    typeof params.manualUtcOffsetMinutes === 'number' &&
+    Number.isFinite(params.manualUtcOffsetMinutes);
+  const wall = hasManualOffset
+    ? {
+        utcMs:
+          Date.UTC(params.year, params.month - 1, params.day, params.hour, params.minute, 0) -
+          params.manualUtcOffsetMinutes! * 60000,
+        utcOffsetMinutes: params.manualUtcOffsetMinutes!,
+        isDst: false,
+        offsetLabel: 'UTC',
+      }
+    : resolveLocalWallClock(params);
+  const vnHist = hasManualOffset ? null : resolveVietnamHistoricalRegime(params);
+  const effectiveOffsetMinutes = hasManualOffset
+    ? params.manualUtcOffsetMinutes!
+    : vnHist
+      ? vnHist.utcOffsetMinutes
+      : wall.utcOffsetMinutes;
   const effectiveUtcMs = vnHist
     ? Date.UTC(params.year, params.month - 1, params.day, params.hour, params.minute, 0) -
       effectiveOffsetMinutes * 60000

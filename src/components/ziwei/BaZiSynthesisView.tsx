@@ -4,12 +4,15 @@ import { Badge } from '@/components/ui/badge';
 import { calculateBaZiChart, synthesizeZiWeiAndBaZi } from '@/lib/bazi';
 import type { ZiWeiChart } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
+import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
+import { buildBaziSynthesisContext } from '@/lib/ai/ziweiContextBuilder';
 
 interface BaZiSynthesisViewProps {
   chart: ZiWeiChart;
+  profileId?: string;
 }
 
-export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) => {
+export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart, profileId }) => {
   const bazi = useMemo(
     () =>
       calculateBaZiChart({
@@ -61,7 +64,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
                 key={p.position}
                 className={cn(
                   'rounded-xl border p-4 text-center',
-                  isDay ? 'border-2 border-jade bg-jade-soft/35' : 'border-border bg-card',
+                  isDay ? 'border-2 border-primary bg-primary/10' : 'border-border bg-card',
                 )}
               >
                 <div className="text-[0.7rem] font-bold text-muted-foreground uppercase">{p.labelVi}</div>
@@ -82,7 +85,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
                       <span>
                         <strong>{h.stem}</strong> ({h.role})
                       </span>
-                      <span className="text-jade">{h.tenGod}</span>
+                      <span className="text-primary">{h.tenGod}</span>
                     </div>
                   ))}
                 </div>
@@ -94,7 +97,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
         {/* Strength Assessment + Interactions + Luck Cycles */}
         <div className="grid grid-cols-1 gap-4 text-xs md:grid-cols-2">
           <div className="space-y-1.5 rounded-xl border border-border bg-card p-4">
-            <div className="font-bold text-jade uppercase">
+            <div className="font-bold text-primary uppercase">
               Vượng Suy & Điều Hậu (Nhận Định Phương Pháp Luận)
             </div>
             <p className="m-0 text-foreground">{bazi.strengthAssessment.rationale}</p>
@@ -131,7 +134,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
                     key={lc.index}
                     className={cn(
                       'rounded-lg border px-2 py-1 text-[0.68rem]',
-                      isActive ? 'border-jade bg-jade-soft font-bold text-foreground' : 'border-border bg-card-soft/50',
+                      isActive ? 'border-primary bg-primary/10 font-bold text-foreground' : 'border-border bg-card-soft/50',
                     )}
                   >
                     {lc.pillar.label} ({lc.startAge}–{lc.endAge}t)
@@ -146,7 +149,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
       {/* Cross-Method Synthesis: Tử Vi × Bát Tự */}
       <div className="space-y-4">
         <div className="oriental-card flex items-start gap-3 p-4 text-xs">
-          <Scale className="mt-0.5 size-5 shrink-0 text-jade" />
+          <Scale className="mt-0.5 size-5 shrink-0 text-primary" />
           <div>
             <h3 className="m-0 font-heading text-lg font-bold text-foreground">
               Hội Luận Song Song: Tử Vi Đẩu Số × Bát Tự Tứ Trụ
@@ -165,7 +168,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="rounded-xl border border-border bg-card-soft/40 p-3.5">
-                  <div className="font-bold text-jade">Nhận định Tử Vi</div>
+                  <div className="font-bold text-primary">Nhận định Tử Vi</div>
                   <p className="mt-1 mb-1 text-foreground">{ax.ziweiFinding}</p>
                   <div className="text-[0.7rem] text-muted-foreground">Căn cứ: {ax.ziweiEvidence}</div>
                 </div>
@@ -180,7 +183,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
                 <div><strong>Điểm tương đồng:</strong> {ax.similarities}</div>
                 <div><strong>Điểm khác biệt:</strong> {ax.differences}</div>
               </div>
-              <div className="rounded-lg border border-jade/30 bg-jade-soft/25 p-3 text-foreground">
+              <div className="rounded-lg border border-gold/40 bg-accent/45 p-3 text-foreground">
                 <strong>Tổng hợp:</strong> {ax.synthesis}{' '}
                 <span className="text-muted-foreground">({ax.conditions})</span>
               </div>
@@ -188,6 +191,21 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart }) =
           ))}
         </div>
       </div>
+
+      {/* Live AI Bát Tự & Hội Luận Tử Vi × Bát Tự */}
+      <ModuleAiAdvisor
+        mode="bazi_synthesis"
+        scopeId={chart.chartId}
+        subKey={`bazi_synthesis_${chart.annualLayer.targetYear}`}
+        title="Luận Giải AI Bát Tự & Hội Luận Tử Vi × Bát Tự"
+        subtitle="Giải nghĩa Nhật Chủ, Nguyệt Lệnh, Thập Thần, hành cân bằng Ngũ Hành và đối chiếu điểm giao thoa giữa Tử Vi với Bát Tự theo ngôn ngữ đời thường."
+        buttonLabel="Luận Bát Tự & Hội Luận bằng AI"
+        profileId={profileId}
+        chartId={chart.chartId}
+        targetYear={chart.annualLayer.targetYear}
+        buildContext={() => buildBaziSynthesisContext(chart, bazi, synthesis)}
+        userRequest="Hãy giải thích ngọn ngành Tứ Trụ Bát Tự (Nhật Chủ, Vượng/Nhược, Thập Thần, hành điều hậu) và hội luận đối chiếu sâu sắc với lá số Tử Vi bằng tiếng Việt dễ hiểu, có ví dụ đời thực và lời khuyên cân bằng Ngũ Hành."
+      />
     </div>
   );
 };

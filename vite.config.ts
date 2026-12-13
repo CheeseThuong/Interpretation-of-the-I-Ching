@@ -94,19 +94,29 @@ function createSafeRawMiddleware(loadHandler: () => Promise<RawNodeHandler>) {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  process.env.GROQ_API_KEY ||= env.GROQ_API_KEY
-  process.env.QWEN_API_KEY ||= env.QWEN_API_KEY
-  process.env.DASHSCOPE_API_KEY ||= env.DASHSCOPE_API_KEY
-  process.env.OPENROUTER_API_KEY ||= env.OPENROUTER_API_KEY
-  process.env.AI_API_KEY ||= env.AI_API_KEY
-  process.env.AI_API_BASE_URL ||= env.AI_API_BASE_URL
-  process.env.AI_MODEL ||= env.AI_MODEL
-  process.env.OLLAMA_BASE_URL ||= env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434'
-  process.env.OLLAMA_CHAT_MODEL ||= env.OLLAMA_CHAT_MODEL || 'qwen3:8b'
-  process.env.OLLAMA_EMBED_MODEL ||= env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:0.6b'
-  process.env.OLLAMA_NUM_CTX ||= env.OLLAMA_NUM_CTX || '8192'
-  process.env.OLLAMA_KEEP_ALIVE ||= env.OLLAMA_KEEP_ALIVE || '15m'
-  process.env.FEATURE_TAROT_ENABLED ||= env.FEATURE_TAROT_ENABLED || 'false'
+  const setEnvIfMissing = (key: string, fallback?: string) => {
+    const existing = process.env[key]
+    if (existing && existing !== 'undefined' && existing !== 'null') return
+    const val = env[key] || fallback
+    if (val && val !== 'undefined' && val !== 'null') {
+      process.env[key] = val
+    } else {
+      delete process.env[key]
+    }
+  }
+  setEnvIfMissing('GROQ_API_KEY')
+  setEnvIfMissing('QWEN_API_KEY')
+  setEnvIfMissing('DASHSCOPE_API_KEY')
+  setEnvIfMissing('OPENROUTER_API_KEY')
+  setEnvIfMissing('AI_API_KEY')
+  setEnvIfMissing('AI_API_BASE_URL')
+  setEnvIfMissing('AI_MODEL')
+  setEnvIfMissing('OLLAMA_BASE_URL', 'http://127.0.0.1:11434')
+  setEnvIfMissing('OLLAMA_CHAT_MODEL', 'qwen3:8b')
+  setEnvIfMissing('OLLAMA_EMBED_MODEL', 'qwen3-embedding:0.6b')
+  setEnvIfMissing('OLLAMA_NUM_CTX', '8192')
+  setEnvIfMissing('OLLAMA_KEEP_ALIVE', '15m')
+  setEnvIfMissing('FEATURE_TAROT_ENABLED', 'false')
 
   return {
     plugins: [
@@ -146,6 +156,13 @@ export default defineConfig(({ mode }) => {
             '/api/ai/ziwei',
             createSafeRawMiddleware(async () => {
               const mod = await server.ssrLoadModule('/api/ai/ziwei.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/ai/module',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/ai/module.ts')
               return mod.default as RawNodeHandler
             }),
           )

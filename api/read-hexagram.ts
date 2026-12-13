@@ -1,3 +1,4 @@
+import { isRemoteAiEnabled } from '../src/config/features.ts';
 import { buildKinhDichReadingPrompt, buildAIFinalizerPrompt } from '../src/lib/ai/prompts.js';
 import { buildKinhDichContextBundle, validateContextBundle, generateDeterministicFallback } from '../src/lib/ai/contextBundle.js';
 import type { UnifiedAIReadingResponse } from '../src/types/ai.js';
@@ -126,6 +127,14 @@ function isWeakKinhDichReading(result: UnifiedAIReadingResponse, bundle: KinhDic
 export default async function handler(req: HexagramApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  if (!isRemoteAiEnabled()) {
+    return res.status(403).json({
+      code: 'REMOTE_AI_DISABLED',
+      error:
+        'Tuyến Groq API cũ đã tắt mặc định theo chuẩn V5 Zero Remote API. Vui lòng sử dụng Local Qwen hoặc bộ phân tích Lục Hào cục bộ.',
+    });
   }
 
   try {

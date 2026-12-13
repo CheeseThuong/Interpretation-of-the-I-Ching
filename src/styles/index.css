@@ -1,8 +1,8 @@
 /* =========================
-   THỦY MẶC HIỆN ĐẠI (MODERN NEO-ORIENTAL / ZEN-TECH)
-   Light: Giấy Tuyên Chỉ (#F9F6F0) & Mực Tàu (#1C1917)
-   Dark : Huyền Mặc (#0F1115) & Chữ Ngà (#E7E5E4)
-   Accents: Đỏ Chu Sa (#B91C1C) & Vàng Đồng Cổ (#C5A059)
+   HOÀNG GIA ĐỎ SON – VÀNG KIM (IMPERIAL RED & ANTIQUE GOLD)
+   Light: Giấy Điệp Ngà (#FBF7F0) & Mực Trầm (#2B1814)
+   Dark : Huyền Mặc Trầm (#120B0A) & Chữ Ngà (#F7EFE4)
+   Accents: Đỏ Son Hoàng Gia (#9E1B1B / #D43B33) & Vàng Kim Cổ (#C2912E / #DFB04C)
 ========================= */
 
 @import "tailwindcss";
@@ -12,59 +12,59 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light Mode — Giấy Cổ (#F4F1E8) × Mực Đen (#202E29) × Ngọc Bích (#345B50) */
-  --bg-main: #F4F1E8;
-  --bg-section: #ECE7DA;
-  --bg-card: #FCFBF7;
-  --bg-card-soft: #EFECE2;
-  --surface-light: #F4F1E8;
+  /* Light Mode — Giấy Điệp Ngà (#FBF7F0) × Đỏ Son (#9E1B1B) × Vàng Kim (#C2912E) */
+  --bg-main: #FBF7F0;
+  --bg-section: #F3EAD9;
+  --bg-card: #FFFDF8;
+  --bg-card-soft: #F6EFE2;
+  --surface-light: #FBF7F0;
   --surface: var(--bg-card);
   --paper: var(--bg-main);
   --ink: var(--text-primary);
   --ink-muted: var(--text-muted);
 
-  --text-primary: #202E29;
-  --text-secondary: #34433D;
-  --text-muted: #52615B;
-  --text-subtle: #6E7B75;
-  --text-on-light: #202E29;
-  --text-on-light-muted: #52615B;
+  --text-primary: #2B1814;
+  --text-secondary: #432822;
+  --text-muted: #6C4D43;
+  --text-subtle: #8C6D62;
+  --text-on-light: #2B1814;
+  --text-on-light-muted: #6C4D43;
 
-  /* Ngọc Bích (#345B50), Vàng Đồng Cổ (#A1854D) & Đỏ Chu Sa (#9C382E) */
-  --jade: #345B50;
-  --jade-soft: rgba(52, 91, 80, 0.11);
-  --jade-border: rgba(52, 91, 80, 0.34);
-  --gold: #A1854D;
-  --gold-soft: #7E6533;
-  --gold-muted: #6B5529;
-  --cinnabar: #9C382E;
-  --cinnabar-text: #9C382E;
-  --cinnabar-soft: rgba(156, 56, 46, 0.1);
+  /* Đỏ Son Hoàng Gia (#9E1B1B) & Vàng Kim Cổ (#C2912E) */
+  --crimson: #9E1B1B;
+  --crimson-soft: rgba(158, 27, 27, 0.1);
+  --crimson-border: rgba(158, 27, 27, 0.34);
+  --gold: #C2912E;
+  --gold-soft: #8A6114;
+  --gold-muted: #704E0F;
+  --cinnabar: #A8201A;
+  --cinnabar-text: #9E1B1B;
+  --cinnabar-soft: rgba(158, 27, 27, 0.1);
 
-  --border-soft: rgba(32, 46, 41, 0.12);
-  --border-gold: rgba(161, 133, 77, 0.44);
+  --border-soft: rgba(74, 38, 28, 0.13);
+  --border-gold: rgba(194, 145, 46, 0.48);
 
   --bg: var(--bg-main);
   --white: #ffffff;
-  --black: #202E29;
+  --black: #2B1814;
   --text: var(--text-primary);
   --line: var(--border-soft);
   --amber: var(--gold);
-  --amber-light: rgba(161, 133, 77, 0.14);
+  --amber-light: rgba(194, 145, 46, 0.15);
   --stone: var(--bg-card);
   --dark: var(--bg-section);
   --dark-soft: var(--bg-card-soft);
 
   --panel-radius-xl: 20px;
   --panel-radius-lg: 16px;
-  --shadow-soft: 0 12px 32px rgba(32, 46, 41, 0.08);
-  --shadow-card: 0 4px 20px rgba(32, 46, 41, 0.05);
+  --shadow-soft: 0 12px 32px rgba(74, 24, 16, 0.09);
+  --shadow-card: 0 4px 20px rgba(74, 24, 16, 0.06);
   --container: 1320px;
 
-  --glass-bg: rgba(252, 251, 247, 0.88);
+  --glass-bg: rgba(255, 253, 248, 0.9);
   --glass-border: var(--border-soft);
-  --accent-purple: #7E6533;
-  --accent-blue: #345B50;
+  --accent-purple: #8A6114;
+  --accent-blue: #9E1B1B;
 
   --t-heading: var(--text-primary);
   --t-body: var(--text-secondary);
@@ -80,20 +80,20 @@
   --card-foreground: var(--text-primary);
   --popover: var(--bg-card);
   --popover-foreground: var(--text-primary);
-  --primary: #345B50;
-  --primary-foreground: #F4F1E8;
+  --primary: #9E1B1B;
+  --primary-foreground: #FFF9EE;
   --secondary: var(--bg-card-soft);
   --secondary-foreground: var(--text-primary);
   --muted: var(--bg-card-soft);
   --muted-foreground: var(--text-muted);
   --accent: var(--amber-light);
   --accent-foreground: var(--text-primary);
-  --destructive: #9C382E;
-  --destructive-foreground: #F4F1E8;
+  --destructive: #B91C1C;
+  --destructive-foreground: #FFF9EE;
   --border: var(--border-soft);
-  --input: rgba(32, 46, 41, 0.18);
-  --ring: var(--jade);
-  --chart-1: var(--jade);
+  --input: rgba(74, 38, 28, 0.2);
+  --ring: var(--gold);
+  --chart-1: var(--primary);
   --chart-2: var(--gold);
   --chart-3: var(--cinnabar);
   --chart-4: var(--gold-soft);
@@ -101,51 +101,51 @@
   --radius: 0.625rem;
   --sidebar: var(--bg-card);
   --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--jade);
-  --sidebar-primary-foreground: #F4F1E8;
-  --sidebar-accent: var(--jade-soft);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: #FFF9EE;
+  --sidebar-accent: var(--amber-light);
   --sidebar-accent-foreground: var(--text-primary);
   --sidebar-border: var(--border-soft);
-  --sidebar-ring: var(--jade);
+  --sidebar-ring: var(--gold);
 }
 
 .dark {
-  /* Dark Mode — Huyền Mặc (#0E1014) */
-  --bg-main: #0E1014;
-  --bg-section: #13161C;
-  --bg-card: #15181E;
-  --bg-card-soft: #1D2129;
-  --surface-light: #15181E;
+  /* Dark Mode — Huyền Mặc Kim Son (#120B0A) */
+  --bg-main: #120B0A;
+  --bg-section: #19100E;
+  --bg-card: #1E1412;
+  --bg-card-soft: #281B18;
+  --surface-light: #1E1412;
   --surface: var(--bg-card);
   --paper: var(--bg-main);
   --ink: var(--text-primary);
   --ink-muted: var(--text-muted);
 
-  --text-primary: #E7E5E4;
-  --text-secondary: #D6D3D1;
-  --text-muted: #A8A29E;
-  --text-subtle: #78716C;
-  --text-on-light: #202E29;
-  --text-on-light-muted: #52615B;
+  --text-primary: #F7EFE4;
+  --text-secondary: #E6D7C3;
+  --text-muted: #BCA894;
+  --text-subtle: #8F7A68;
+  --text-on-light: #2B1814;
+  --text-on-light-muted: #6C4D43;
 
-  --jade: #5FA390;
-  --jade-soft: rgba(95, 163, 144, 0.16);
-  --jade-border: rgba(95, 163, 144, 0.36);
-  --gold: #C4A564;
-  --gold-soft: #DFC68E;
-  --gold-muted: #9E7B38;
-  --cinnabar: #B84237;
-  --cinnabar-text: #F87171;
-  --cinnabar-soft: rgba(184, 66, 55, 0.2);
+  --crimson: #D43B33;
+  --crimson-soft: rgba(212, 59, 51, 0.2);
+  --crimson-border: rgba(212, 59, 51, 0.42);
+  --gold: #DFB04C;
+  --gold-soft: #F0CB78;
+  --gold-muted: #B6872C;
+  --cinnabar: #D43B33;
+  --cinnabar-text: #FCA5A5;
+  --cinnabar-soft: rgba(212, 59, 51, 0.22);
 
-  --border-soft: rgba(231, 229, 228, 0.11);
-  --border-gold: rgba(196, 165, 100, 0.36);
+  --border-soft: rgba(240, 203, 120, 0.14);
+  --border-gold: rgba(223, 176, 76, 0.42);
 
-  --amber-light: rgba(196, 165, 100, 0.14);
-  --shadow-soft: 0 18px 42px rgba(0, 0, 0, 0.45);
-  --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.38);
+  --amber-light: rgba(223, 176, 76, 0.16);
+  --shadow-soft: 0 18px 42px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.42);
 
-  --glass-bg: rgba(23, 26, 33, 0.84);
+  --glass-bg: rgba(30, 20, 18, 0.88);
   --glass-border: var(--border-soft);
 
   --background: var(--bg-main);
@@ -154,18 +154,18 @@
   --card-foreground: var(--text-primary);
   --popover: var(--bg-card-soft);
   --popover-foreground: var(--text-primary);
-  --primary: var(--jade);
-  --primary-foreground: #0E1014;
+  --primary: #D43B33;
+  --primary-foreground: #FFF9EE;
   --secondary: var(--bg-card-soft);
   --secondary-foreground: var(--text-primary);
   --muted: var(--bg-card-soft);
   --muted-foreground: var(--text-muted);
   --accent: var(--amber-light);
   --accent-foreground: var(--gold-soft);
-  --destructive: #DC2626;
-  --destructive-foreground: #E7E5E4;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFF9EE;
   --border: var(--border-soft);
-  --input: rgba(231, 229, 228, 0.15);
+  --input: rgba(240, 203, 120, 0.2);
   --ring: var(--gold);
 }
 
@@ -191,16 +191,16 @@ body {
   transition: background-color 260ms ease, color 260ms ease;
 }
 
-/* Luxury Editorial Ink-Wash Atmosphere */
+/* Luxury Editorial Red & Gold Wash */
 .editorial-hero-wash {
   background-image:
-    radial-gradient(ellipse 68% 55% at 14% 8%, rgba(52, 91, 80, 0.085), transparent 68%),
-    radial-gradient(ellipse 52% 48% at 88% 18%, rgba(161, 133, 77, 0.095), transparent 65%);
+    radial-gradient(ellipse 68% 55% at 14% 8%, rgba(158, 27, 27, 0.085), transparent 68%),
+    radial-gradient(ellipse 52% 48% at 88% 18%, rgba(194, 145, 46, 0.115), transparent 65%);
 }
 .dark .editorial-hero-wash {
   background-image:
-    radial-gradient(ellipse 65% 55% at 14% 8%, rgba(95, 163, 144, 0.11), transparent 68%),
-    radial-gradient(ellipse 50% 45% at 88% 18%, rgba(196, 165, 100, 0.08), transparent 65%);
+    radial-gradient(ellipse 65% 55% at 14% 8%, rgba(212, 59, 51, 0.14), transparent 68%),
+    radial-gradient(ellipse 50% 45% at 88% 18%, rgba(223, 176, 76, 0.10), transparent 65%);
 }
 
 /* WCAG 2.2 AA Skip-to-Content Link */
@@ -597,8 +597,8 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --color-jade: var(--jade);
-  --color-jade-soft: var(--jade-soft);
+  --color-crimson: var(--crimson);
+  --color-crimson-soft: var(--crimson-soft);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
   --color-gold-muted: var(--gold-muted);
@@ -649,7 +649,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
     transition: border-color 180ms ease, background-color 180ms ease;
   }
   textarea:focus, select:focus, input:focus {
-    border-color: var(--jade);
+    border-color: var(--primary);
   }
   textarea::placeholder, input::placeholder {
     color: var(--text-subtle);
