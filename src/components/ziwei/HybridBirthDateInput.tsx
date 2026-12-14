@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Calendar, Clock } from 'lucide-react';
+import { AlertTriangle, Calendar, ChevronDown, Clock } from 'lucide-react';
 import {
   CANH_GIO_LIST,
   SUPPORTED_YEAR_MAX,
@@ -240,8 +240,17 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
   const inputBaseClass =
     'h-11 w-full rounded-xl border border-input bg-background px-3 text-center font-mono text-base font-semibold tracking-wider text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20';
 
-  const selectBaseClass =
-    'h-9 w-full rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-gold focus:border-primary focus:text-foreground';
+  const comboBoxClass =
+    'flex h-11 w-full items-stretch overflow-hidden rounded-xl border border-input bg-background transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20';
+
+  const comboInputClass =
+    'h-full min-w-0 flex-1 border-0 bg-transparent px-2 text-center font-mono text-base font-semibold tracking-wider text-foreground outline-none';
+
+  const comboTriggerClass =
+    'relative flex w-8 shrink-0 items-center justify-center border-l border-border/70 bg-card-soft/60 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:w-9';
+
+  const hiddenSelectClass =
+    'absolute inset-0 h-full w-full cursor-pointer opacity-0';
 
   return (
     <div className={cn('space-y-3 rounded-xl border border-border bg-card-soft/50', compact ? 'p-3.5' : 'p-4')}>
@@ -281,143 +290,158 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
         </div>
       </div>
 
-      {/* Direct Numeric Typing (DD / MM / YYYY) + Paired Quick Select Dropdowns */}
+      {/* Unified Single-Row Combo Input: Direct Numeric Typing + Integrated Dropdown Chevron */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         {/* DAY */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label htmlFor={`${idPrefix}-day`} className="block text-xs font-medium text-muted-foreground">
             Ngày (DD)
           </label>
-          <input
-            ref={dayRef}
-            id={`${idPrefix}-day`}
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="bday-day"
-            maxLength={2}
-            placeholder="15"
-            value={dayText}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleDayType(e.target.value)}
-            onBlur={() => {
-              if (dayText.length === 1 && Number(dayText) >= 1) {
-                setDayText(dayText.padStart(2, '0'));
-              }
-            }}
-            className={inputBaseClass}
-          />
-          <select
-            aria-label="Chọn nhanh ngày sinh"
-            value={Math.min(day, maxDaysInMonth)}
-            onChange={(e) => {
-              const d = Number(e.target.value);
-              setDayText(String(d).padStart(2, '0'));
-              onDateChange({ day: d, month: effectiveMonth, year: effectiveYear, isLeapMonth });
-            }}
-            className={selectBaseClass}
-          >
-            {daysOptions.map((d) => (
-              <option key={d} value={d}>
-                Ngày {String(d).padStart(2, '0')}
-              </option>
-            ))}
-          </select>
+          <div className={comboBoxClass}>
+            <input
+              ref={dayRef}
+              id={`${idPrefix}-day`}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="bday-day"
+              maxLength={2}
+              placeholder="15"
+              value={dayText}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => handleDayType(e.target.value)}
+              onBlur={() => {
+                if (dayText.length === 1 && Number(dayText) >= 1) {
+                  setDayText(dayText.padStart(2, '0'));
+                }
+              }}
+              className={comboInputClass}
+            />
+            <div className={comboTriggerClass} title="Chọn nhanh ngày sinh">
+              <ChevronDown className="pointer-events-none size-4" aria-hidden="true" />
+              <select
+                aria-label="Chọn nhanh ngày sinh"
+                value={Math.min(day, maxDaysInMonth)}
+                onChange={(e) => {
+                  const d = Number(e.target.value);
+                  setDayText(String(d).padStart(2, '0'));
+                  onDateChange({ day: d, month: effectiveMonth, year: effectiveYear, isLeapMonth });
+                }}
+                className={hiddenSelectClass}
+              >
+                {daysOptions.map((d) => (
+                  <option key={d} value={d}>
+                    Ngày {String(d).padStart(2, '0')}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
         {/* MONTH */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label htmlFor={`${idPrefix}-month`} className="block text-xs font-medium text-muted-foreground">
             Tháng (MM)
           </label>
-          <input
-            ref={monthRef}
-            id={`${idPrefix}-month`}
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="bday-month"
-            maxLength={2}
-            placeholder="08"
-            value={monthText}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleMonthType(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Backspace' && monthText === '') {
-                dayRef.current?.focus();
-              }
-            }}
-            onBlur={() => {
-              if (monthText.length === 1 && Number(monthText) >= 1) {
-                setMonthText(monthText.padStart(2, '0'));
-              }
-            }}
-            className={inputBaseClass}
-          />
-          <select
-            aria-label="Chọn nhanh tháng sinh"
-            value={effectiveMonth}
-            onChange={(e) => {
-              const m = Number(e.target.value);
-              const nextMax = calendarType === 'lunar' ? 30 : getDaysInSolarMonth(effectiveYear, m);
-              const clampedDay = Math.min(day, nextMax);
-              setMonthText(String(m).padStart(2, '0'));
-              if (clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
-              onDateChange({ day: clampedDay, month: m, year: effectiveYear, isLeapMonth });
-            }}
-            className={selectBaseClass}
-          >
-            {MONTHS_LIST.map((m) => (
-              <option key={m} value={m}>
-                Tháng {String(m).padStart(2, '0')}
-              </option>
-            ))}
-          </select>
+          <div className={comboBoxClass}>
+            <input
+              ref={monthRef}
+              id={`${idPrefix}-month`}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="bday-month"
+              maxLength={2}
+              placeholder="08"
+              value={monthText}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => handleMonthType(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Backspace' && monthText === '') {
+                  dayRef.current?.focus();
+                }
+              }}
+              onBlur={() => {
+                if (monthText.length === 1 && Number(monthText) >= 1) {
+                  setMonthText(monthText.padStart(2, '0'));
+                }
+              }}
+              className={comboInputClass}
+            />
+            <div className={comboTriggerClass} title="Chọn nhanh tháng sinh">
+              <ChevronDown className="pointer-events-none size-4" aria-hidden="true" />
+              <select
+                aria-label="Chọn nhanh tháng sinh"
+                value={effectiveMonth}
+                onChange={(e) => {
+                  const m = Number(e.target.value);
+                  const nextMax = calendarType === 'lunar' ? 30 : getDaysInSolarMonth(effectiveYear, m);
+                  const clampedDay = Math.min(day, nextMax);
+                  setMonthText(String(m).padStart(2, '0'));
+                  if (clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
+                  onDateChange({ day: clampedDay, month: m, year: effectiveYear, isLeapMonth });
+                }}
+                className={hiddenSelectClass}
+              >
+                {MONTHS_LIST.map((m) => (
+                  <option key={m} value={m}>
+                    Tháng {String(m).padStart(2, '0')}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
         {/* YEAR */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label htmlFor={`${idPrefix}-year`} className="block text-xs font-medium text-muted-foreground">
             Năm (YYYY)
           </label>
-          <input
-            ref={yearRef}
-            id={`${idPrefix}-year`}
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="bday-year"
-            maxLength={4}
-            placeholder="1995"
-            value={yearText}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleYearType(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Backspace' && yearText === '') {
-                monthRef.current?.focus();
-              }
-            }}
-            className={inputBaseClass}
-          />
-          <select
-            aria-label="Chọn nhanh năm sinh"
-            value={effectiveYear}
-            onChange={(e) => {
-              const y = Number(e.target.value);
-              const nextMax = calendarType === 'lunar' ? 30 : getDaysInSolarMonth(y, effectiveMonth);
-              const clampedDay = Math.min(day, nextMax);
-              setYearText(String(y));
-              if (clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
-              onDateChange({ day: clampedDay, month: effectiveMonth, year: y, isLeapMonth: false });
-            }}
-            className={selectBaseClass}
-          >
-            {YEARS_LIST.map((y) => (
-              <option key={y} value={y}>
-                Năm {y}
-              </option>
-            ))}
-          </select>
+          <div className={comboBoxClass}>
+            <input
+              ref={yearRef}
+              id={`${idPrefix}-year`}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="bday-year"
+              maxLength={4}
+              placeholder="1995"
+              value={yearText}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => handleYearType(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Backspace' && yearText === '') {
+                  monthRef.current?.focus();
+                }
+              }}
+              className={comboInputClass}
+            />
+            <div className={comboTriggerClass} title="Chọn nhanh năm sinh">
+              <ChevronDown className="pointer-events-none size-4" aria-hidden="true" />
+              <select
+                aria-label="Chọn nhanh năm sinh"
+                value={effectiveYear}
+                onChange={(e) => {
+                  const y = Number(e.target.value);
+                  const nextMax = calendarType === 'lunar' ? 30 : getDaysInSolarMonth(y, effectiveMonth);
+                  const clampedDay = Math.min(day, nextMax);
+                  setYearText(String(y));
+                  if (clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
+                  onDateChange({ day: clampedDay, month: effectiveMonth, year: y, isLeapMonth: false });
+                }}
+                className={hiddenSelectClass}
+              >
+                {YEARS_LIST.map((y) => (
+                  <option key={y} value={y}>
+                    Năm {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 

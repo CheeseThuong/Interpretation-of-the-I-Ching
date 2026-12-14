@@ -58,7 +58,6 @@ export const SoundControlBar: React.FC<SoundControlBarProps> = ({
         ) : (
           <VolumeX className="size-4 text-muted-foreground" aria-hidden="true" />
         )}
-        <span className="hidden 2xl:inline">{audio.bgmEnabled ? 'Thiền Âm' : 'Âm thanh'}</span>
       </button>
 
       {open && (

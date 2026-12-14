@@ -178,18 +178,12 @@ const Header: React.FC<HeaderProps> = ({
                   ? 'Chuyển sang Giấy Cổ (Light Mode)'
                   : 'Chuyển sang Huyền Mặc (Dark Mode)'
               }
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-gold sm:px-3"
+              className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold"
             >
               {theme === 'dark' ? (
-                <>
-                  <Sun className="size-4 text-gold" aria-hidden="true" />
-                  <span className="hidden 2xl:inline">Giấy Cổ</span>
-                </>
+                <Sun className="size-4 text-gold" aria-hidden="true" />
               ) : (
-                <>
-                  <Moon className="size-4 text-gold-soft" aria-hidden="true" />
-                  <span className="hidden 2xl:inline">Huyền Mặc</span>
-                </>
+                <Moon className="size-4 text-gold-soft" aria-hidden="true" />
               )}
             </button>
 
