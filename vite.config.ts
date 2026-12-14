@@ -125,7 +125,11 @@ export default defineConfig(({ mode }) => {
   setEnvIfMissing('VERCEL_TEAM_ID')
   setEnvIfMissing('ADMIN_USERNAME')
   setEnvIfMissing('ADMIN_PASSWORD')
+  setEnvIfMissing('ADMIN_SESSION_SECRET')
   setEnvIfMissing('ADMIN_SECRET')
+  setEnvIfMissing('TURNSTILE_SECRET_KEY')
+  setEnvIfMissing('CLOUDFLARE_PROXY_SECRET')
+  setEnvIfMissing('ALLOWED_ORIGINS')
   setEnvIfMissing('UPSTASH_REDIS_REST_URL')
   setEnvIfMissing('UPSTASH_REDIS_REST_TOKEN')
   setEnvIfMissing('KV_REST_API_URL')
@@ -243,6 +247,12 @@ export default defineConfig(({ mode }) => {
       },
     ],
     server: {
+      headers: {
+        'X-Frame-Options': 'DENY',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+      },
       watch: {
         // Prevent chokidar EBUSY errors & unintended browser reloads when datasets/references change
         ignored: [

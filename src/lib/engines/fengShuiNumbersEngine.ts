@@ -668,7 +668,7 @@ export function parseVietnamPlate(raw: string): ParsedVietnamPlate {
   const cleaned = raw.trim().toUpperCase().replace(/\s+/g, ' ');
   const compact = cleaned.replace(/[\s.\-_]/g, '');
 
-  // 1) First honor explicit separator between series & main digits (handles 59X1-9999, 79-AA 573.03, 51K-888.68, 29E1-567.89 unambiguously!)
+  // 1) First honor explicit separator between series & main digits (handles 59X1-9999, 51A-123.45, 29E1-567.89 unambiguously)
   const sepMatch = cleaned.match(/^(\d{2})[-\s]?([A-Z]{1,2}\d?)[-\s]+(\d{3}\.?\d{2}|\d{4,5})$/);
   // 2) Fallback when user typed with no separator at all (e.g. 29A12345 or 59X19999)
   const m = sepMatch
@@ -678,7 +678,7 @@ export function parseVietnamPlate(raw: string): ParsedVietnamPlate {
       compact.match(/^(\d{2})([A-Z]\d)(\d{4})$/) ||
       compact.match(/^(\d{2})([A-Z]{1,2})(\d{4})$/);
   if (!m) {
-    // Fallback: extract trailing 4 or 5 digits if user typed only numbers like 573.03
+    // Fallback: extract trailing 4 or 5 digits if user typed only numbers
     const digitsOnly = compact.replace(/\D/g, '');
     if (digitsOnly.length === 4 || digitsOnly.length === 5) {
       const fmt =
@@ -699,7 +699,7 @@ export function parseVietnamPlate(raw: string): ParsedVietnamPlate {
       series: '',
       mainDigits: '',
       formattedPlate: cleaned,
-      error: 'Định dạng biển số chưa chuẩn. Hãy nhập dạng như 79-AA 573.03, 51K-888.68, 30G-123.45 hoặc 59X1-9999.',
+      error: 'Định dạng biển số chưa chuẩn. Hãy nhập dạng biển 4 hoặc 5 số chuẩn Việt Nam (VD: 51A-123.45 hoặc 29B1-678.90).',
     };
   }
 

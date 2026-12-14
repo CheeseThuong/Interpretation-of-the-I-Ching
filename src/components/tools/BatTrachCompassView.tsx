@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Compass, RotateCw, Smartphone, UserCheck } from 'lucide-react';
+import { AlertTriangle, Compass, RotateCcw, RotateCw, Smartphone, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { computeBatTrachProfile } from '@/lib/engines/batTrachEngine';
@@ -12,23 +12,42 @@ interface BatTrachCompassViewProps {
 
 export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart }) => {
   const [useManual, setUseManual] = useState(!chart);
-  const [yearText, setYearText] = useState(String(chart?.lunarDate.year ?? 1995));
+  const [yearText, setYearText] = useState(chart ? String(chart.lunarDate.year) : '');
   const [gender, setGender] = useState<'male' | 'female'>(chart?.input.gender ?? 'male');
+  const [manualSubmitted, setManualSubmitted] = useState<{
+    year: number;
+    gender: 'male' | 'female';
+  } | null>(null);
+  const [yearError, setYearError] = useState<string | null>(null);
   const [headingDeg, setHeadingDeg] = useState(0);
   const [sensorActive, setSensorActive] = useState(false);
   const [sensorNote, setSensorNote] = useState('');
 
-  const effectiveYear = useMemo(() => {
-    if (chart && !useManual) return chart.lunarDate.year;
-    const y = Number(yearText);
-    return Number.isInteger(y) && y >= 1900 && y <= 2100 ? y : 1995;
-  }, [chart, useManual, yearText]);
+  const profile = useMemo(() => {
+    if (chart && !useManual) {
+      return computeBatTrachProfile(chart.lunarDate.year, chart.input.gender);
+    }
+    if (!manualSubmitted) return null;
+    return computeBatTrachProfile(manualSubmitted.year, manualSubmitted.gender);
+  }, [chart, useManual, manualSubmitted]);
 
-  const effectiveGender = chart && !useManual ? chart.input.gender : gender;
-  const profile = useMemo(
-    () => computeBatTrachProfile(effectiveYear, effectiveGender),
-    [effectiveYear, effectiveGender],
-  );
+  const handleSubmitManual = (e: React.FormEvent) => {
+    e.preventDefault();
+    const y = Number(yearText);
+    if (!yearText.trim() || !Number.isInteger(y) || y < 1900 || y > 2100) {
+      setYearError('Vui lòng nhập năm sinh hợp lệ từ 1900 đến 2100.');
+      return;
+    }
+    setYearError(null);
+    setManualSubmitted({ year: y, gender });
+  };
+
+  const handleReset = () => {
+    setYearText('');
+    setManualSubmitted(null);
+    setYearError(null);
+    setHeadingDeg(0);
+  };
 
   useEffect(() => {
     if (!sensorActive || typeof window === 'undefined') return;
@@ -79,7 +98,7 @@ export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart 
               La Bàn Bát Trạch Cá Nhân Hóa
             </div>
             <h2 className="m-0 font-heading text-xl font-bold text-foreground">
-              {profile.cungPhiName} · Nhóm {profile.group}
+              {profile ? `${profile.cungPhiName} · Nhóm ${profile.group}` : 'Tra Cứu Cung Phi & 8 Hướng Bát Trạch'}
             </h2>
           </div>
 
@@ -92,7 +111,10 @@ export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart 
             {chart && (
               <button
                 type="button"
-                onClick={() => setUseManual((v) => !v)}
+                onClick={() => {
+                  setUseManual((v) => !v);
+                  setYearError(null);
+                }}
                 className="text-[11px] font-semibold text-primary underline underline-offset-2"
               >
                 {useManual ? 'Dùng lại lá số đang mở' : 'Tra cho tuổi khác'}
@@ -102,46 +124,77 @@ export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart 
         </div>
 
         {(!chart || useManual) && (
-          <div className="grid grid-cols-2 gap-3 border-t border-border/70 pt-3 sm:max-w-md">
-            <div>
-              <label htmlFor="bt-year" className="mb-1 block text-[11px] text-muted-foreground">
-                Năm sinh (1900–2100)
-              </label>
-              <input
-                id="bt-year"
-                type="text"
-                inputMode="numeric"
-                maxLength={4}
-                value={yearText}
-                onChange={(e) => setYearText(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                className="h-9 w-full rounded-xl border border-input bg-background px-3 font-mono text-xs font-semibold"
-              />
-            </div>
-            <div>
-              <span className="mb-1 block text-[11px] text-muted-foreground">Giới tính</span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(['male', 'female'] as const).map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setGender(g)}
-                    className={cn(
-                      'h-9 rounded-lg border text-xs font-semibold',
-                      gender === g
-                        ? 'border-primary bg-primary/10 text-foreground'
-                        : 'border-border bg-background text-muted-foreground',
-                    )}
-                  >
-                    {g === 'male' ? 'Nam' : 'Nữ'}
-                  </button>
-                ))}
+          <form onSubmit={handleSubmitManual} className="space-y-2.5 border-t border-border/70 pt-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[0.8fr_0.9fr_auto] sm:max-w-xl">
+              <div>
+                <label htmlFor="bt-year" className="mb-1 block text-[11px] text-muted-foreground">
+                  Năm sinh (1900–2100)
+                </label>
+                <input
+                  id="bt-year"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="YYYY"
+                  value={yearText}
+                  onChange={(e) => {
+                    setYearText(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setYearError(null);
+                  }}
+                  className="h-9 w-full rounded-xl border border-input bg-background px-3 font-mono text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <span className="mb-1 block text-[11px] text-muted-foreground">Giới tính</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(['male', 'female'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGender(g)}
+                      className={cn(
+                        'h-9 rounded-lg border text-xs font-semibold',
+                        gender === g
+                          ? 'border-primary bg-primary/10 text-foreground'
+                          : 'border-border bg-background text-muted-foreground',
+                      )}
+                    >
+                      {g === 'male' ? 'Nam' : 'Nữ'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-end gap-1.5">
+                <Button type="submit" size="sm" className="h-9 px-4 text-xs font-semibold">
+                  <Compass className="mr-1.5 size-3.5" />
+                  Xem La Bàn
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={handleReset} className="h-9 px-2.5 text-xs">
+                  <RotateCcw className="size-3.5" />
+                </Button>
               </div>
             </div>
-          </div>
+            {yearError && (
+              <div role="alert" className="flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <AlertTriangle className="size-3.5 shrink-0" />
+                <span>{yearError}</span>
+              </div>
+            )}
+          </form>
         )}
       </div>
 
-      {/* Interactive SVG Compass + 8 Directions Breakdown */}
+      {!profile ? (
+        <div className="oriental-card flex flex-col items-center justify-center gap-2.5 border-dashed px-6 py-12 text-center text-xs text-muted-foreground">
+          <Compass className="size-8 text-primary/80" />
+          <div className="font-heading text-base font-bold text-foreground">
+            Chưa có thông tin Cung Phi Bát Trạch
+          </div>
+          <p className="m-0 max-w-md leading-relaxed">
+            Nhập năm sinh và giới tính của bạn ở khung trên rồi nhấn <strong>“Xem La Bàn”</strong> (hoặc lập Lá Số Tử Vi để đồng bộ tự động).
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[0.95fr_1.05fr]">
         {/* Left: Rotatable SVG Bát Trạch Compass */}
         <div className="oriental-card flex flex-col items-center gap-4 p-5">
@@ -300,6 +353,7 @@ export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart 
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

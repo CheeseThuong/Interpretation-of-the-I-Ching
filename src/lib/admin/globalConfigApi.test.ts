@@ -102,3 +102,4 @@ describe('GET /api/global-config', () => {
     expect(items.client_secret).toBeUndefined();
   });
 });
+

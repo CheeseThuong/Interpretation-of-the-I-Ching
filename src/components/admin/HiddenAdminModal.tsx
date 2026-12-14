@@ -10,12 +10,14 @@ import {
   LogOut,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 import {
   clearLocalAdminRecords,
   deleteLocalAdminRecord,
@@ -48,9 +50,14 @@ interface GlobalConfigMeta {
   itemKeys: string[];
 }
 
-const SESSION_STORAGE_KEY = 'cdtv_admin_client_ok_v1';
-const LOCAL_FALLBACK_USER = 'admin';
-const LOCAL_FALLBACK_PASS = 'ChuDich@2026!';
+interface SecurityMeta {
+  turnstileEnabled: boolean;
+  customAdminPassword: boolean;
+  customSessionSecret: boolean;
+  distributedRateLimit: boolean;
+  cloudflareProxyLock: boolean;
+  piiEncryption: string;
+}
 
 function mergeDedupeRecords(
   remote: CapturedAdminRecord[],
@@ -73,12 +80,16 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetSeq, setTurnstileResetSeq] = useState(0);
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
   const [records, setRecords] = useState<CapturedAdminRecord[]>([]);
   const [storageMode, setStorageMode] = useState<StorageMode>('local_only');
   const [globalConfig, setGlobalConfig] = useState<GlobalConfigMeta | null>(null);
+  const [securityMeta, setSecurityMeta] = useState<SecurityMeta | null>(null);
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [showCloudGuide, setShowCloudGuide] = useState(false);
 
@@ -101,9 +112,14 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
       let remoteRows: CapturedAdminRecord[] = [];
       let detectedMode: StorageMode = 'local_only';
       let detectedGlobalConfig: GlobalConfigMeta | null = null;
+      let detectedSecurity: SecurityMeta | null = null;
 
       try {
         const resp = await fetch('/api/admin/records', { credentials: 'same-origin' });
+        if (resp.status === 401) {
+          setAuthenticated(false);
+          return;
+        }
         if (resp.ok) {
           const ct = resp.headers.get('content-type') || '';
           if (ct.includes('application/json')) {
@@ -111,21 +127,24 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
               ok?: boolean;
               storageMode?: StorageMode;
               globalConfig?: GlobalConfigMeta;
+              security?: SecurityMeta;
               records?: CapturedAdminRecord[];
             };
             if (payload.ok) {
               detectedMode = payload.storageMode || 'local_only';
               detectedGlobalConfig = payload.globalConfig ?? null;
+              detectedSecurity = payload.security ?? null;
               remoteRows = Array.isArray(payload.records) ? payload.records : [];
             }
           }
         }
       } catch {
-        // Offline / static preview mode — gracefully use IndexedDB local vault
+        // Network error — keep local vault view only when session already verified
       }
 
       setStorageMode(detectedMode);
       setGlobalConfig(detectedGlobalConfig);
+      if (detectedSecurity) setSecurityMeta(detectedSecurity);
       setRecords(mergeDedupeRecords(remoteRows, localRows));
       setFilterNowMs(Date.now());
     } finally {
@@ -139,25 +158,25 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
     const verifyExistingSession = async () => {
       setCheckingAuth(true);
       try {
-        if (sessionStorage.getItem(SESSION_STORAGE_KEY) === '1') {
-          if (alive) {
-            setAuthenticated(true);
-            setCheckingAuth(false);
-            void loadAllRecords();
-          }
-          return;
-        }
         const resp = await fetch('/api/admin/auth', { credentials: 'same-origin' });
         const ct = resp.headers.get('content-type') || '';
         if (resp.ok && ct.includes('application/json')) {
-          const data = (await resp.json()) as { authenticated?: boolean };
+          const data = (await resp.json()) as {
+            authenticated?: boolean;
+            security?: SecurityMeta;
+          };
           if (alive && data.authenticated) {
             setAuthenticated(true);
+            if (data.security) setSecurityMeta(data.security);
             void loadAllRecords();
+          } else if (alive) {
+            setAuthenticated(false);
           }
+        } else if (alive) {
+          setAuthenticated(false);
         }
       } catch {
-        // ignore offline
+        if (alive) setAuthenticated(false);
       } finally {
         if (alive) setCheckingAuth(false);
       }
@@ -174,51 +193,49 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
     setAuthBusy(true);
 
     try {
-      let handledByServer = false;
-      try {
-        const resp = await fetch('/api/admin/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ username: username.trim(), password }),
-        });
-        const ct = resp.headers.get('content-type') || '';
-        if (ct.includes('application/json')) {
-          handledByServer = true;
-          const data = (await resp.json()) as { authenticated?: boolean; error?: string };
-          if (resp.ok && data.authenticated) {
-            sessionStorage.setItem(SESSION_STORAGE_KEY, '1');
-            setAuthenticated(true);
-            setPassword('');
-            void loadAllRecords();
-            return;
-          }
-          setAuthError(data.error || 'Sai tài khoản hoặc mật khẩu quản trị.');
-          return;
-        }
-      } catch {
-        // Offline or static preview without serverless route
-      }
-
-      if (!handledByServer) {
-        if (username.trim() === LOCAL_FALLBACK_USER && password === LOCAL_FALLBACK_PASS) {
-          sessionStorage.setItem(SESSION_STORAGE_KEY, '1');
+      const resp = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          _hp_website: honeypot,
+          turnstileToken: turnstileToken || undefined,
+        }),
+      });
+      const ct = resp.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        const data = (await resp.json()) as {
+          authenticated?: boolean;
+          error?: string;
+          security?: SecurityMeta;
+        };
+        if (resp.ok && data.authenticated) {
           setAuthenticated(true);
           setPassword('');
+          if (data.security) setSecurityMeta(data.security);
           void loadAllRecords();
-        } else {
-          setAuthError('Sai tài khoản hoặc mật khẩu quản trị.');
+          return;
         }
+        setAuthError(data.error || 'Sai tài khoản hoặc mật khẩu quản trị.');
+        setTurnstileResetSeq((n) => n + 1);
+        return;
       }
+      setAuthError('Máy chủ xác thực không phản hồi hợp lệ. Vui lòng thử lại sau.');
+      setTurnstileResetSeq((n) => n + 1);
+    } catch {
+      setAuthError('Không thể kết nối máy chủ xác thực bảo mật (/api/admin/auth).');
+      setTurnstileResetSeq((n) => n + 1);
     } finally {
       setAuthBusy(false);
     }
   };
 
   const handleLogout = async () => {
-    sessionStorage.removeItem(SESSION_STORAGE_KEY);
     setAuthenticated(false);
     setPassword('');
+    setRecords([]);
     try {
       await fetch('/api/admin/auth', { method: 'DELETE', credentials: 'same-origin' });
     } catch {
@@ -442,6 +459,19 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
                     required
                   />
                 </div>
+                {/* Hidden Honeypot Anti-Bot Field */}
+                <div className="hidden" aria-hidden="true">
+                  <label htmlFor="adm-hp-website">Website</label>
+                  <input
+                    id="adm-hp-website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+                <TurnstileWidget onTokenChange={setTurnstileToken} resetSeq={turnstileResetSeq} />
               </div>
 
               {authError && (
@@ -530,6 +560,27 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
                         {globalConfig.itemKeys.length > 0 && ` (${globalConfig.itemKeys.join(', ')})`}
                       </span>
                     )}
+                  </div>
+                )}
+
+                {securityMeta && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border-gold/40 pt-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                      <ShieldCheck className="size-3.5 text-primary" />
+                      Trạng thái bảo mật:
+                    </span>
+                    <Badge variant="outline" className="h-5 text-[10px]">
+                      Mã hóa PII: {securityMeta.piiEncryption}
+                    </Badge>
+                    <Badge variant="outline" className="h-5 text-[10px]">
+                      Rate Limit: {securityMeta.distributedRateLimit ? 'Upstash phân tán' : 'LRU Memory'}
+                    </Badge>
+                    <Badge variant="outline" className="h-5 text-[10px]">
+                      Turnstile: {securityMeta.turnstileEnabled ? 'Đang bật' : 'Chưa gắn key (dự phòng Rate Limit + CSRF)'}
+                    </Badge>
+                    <Badge variant="outline" className="h-5 text-[10px]">
+                      Mật khẩu ENV: {securityMeta.customAdminPassword ? 'Đã đặt riêng' : 'Nên cài ADMIN_PASSWORD'}
+                    </Badge>
                   </div>
                 )}
               </div>

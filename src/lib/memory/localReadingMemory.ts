@@ -51,6 +51,7 @@ export function saveReadingToLocalMemory(reading: Omit<SavedReading, 'id' | 'cre
 }
 
 export function getLocalReadingHistory(limit?: number): SavedReading[] {
+  if (typeof localStorage === 'undefined') return [];
   try {
     const data = localStorage.getItem(STORAGE_KEY);
     const history: SavedReading[] = data ? JSON.parse(data) : [];
@@ -58,8 +59,7 @@ export function getLocalReadingHistory(limit?: number): SavedReading[] {
       return history.slice(0, limit);
     }
     return history;
-  } catch (error) {
-    console.error('Failed to parse local reading history:', error);
+  } catch {
     return [];
   }
 }

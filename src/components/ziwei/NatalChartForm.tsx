@@ -34,6 +34,7 @@ import {
   type YearBoundaryRule,
   type ZiWeiChartInput,
 } from '@/lib/ziwei';
+import { sanitizeUserText } from '@/lib/security/sanitize';
 import { cn } from '@/lib/utils';
 
 interface NatalChartFormProps {
@@ -54,14 +55,14 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
   const [calendarType, setCalendarType] = useState<'solar' | 'lunar'>(
     initialInput?.calendarType ?? 'solar',
   );
-  const [day, setDay] = useState(initialInput?.day ?? 15);
-  const [month, setMonth] = useState(initialInput?.month ?? 8);
-  const [year, setYear] = useState(initialInput?.year ?? 1990);
+  const [day, setDay] = useState<number | null>(initialInput?.day ?? null);
+  const [month, setMonth] = useState<number | null>(initialInput?.month ?? null);
+  const [year, setYear] = useState<number | null>(initialInput?.year ?? null);
   const [isLeapMonth, setIsLeapMonth] = useState(Boolean(initialInput?.isLeapMonth));
 
   const [accuracyMode, setAccuracyMode] = useState<BirthTimeAccuracyMode>('exact');
-  const [hour, setHour] = useState(initialInput?.hour ?? 9);
-  const [minute, setMinute] = useState(initialInput?.minute ?? 30);
+  const [hour, setHour] = useState<number | null>(initialInput?.hour ?? null);
+  const [minute, setMinute] = useState<number | null>(initialInput?.minute ?? null);
   const [periodPreset, setPeriodPreset] = useState<BirthPeriodPreset>('morning');
 
   const [placeQuery, setPlaceQuery] = useState(initialInput?.birthPlaceName ?? '');
@@ -129,17 +130,23 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
     initialInput?.ruleConfig?.yearBoundary ?? DEFAULT_TUVI_RULE_CONFIG.yearBoundary,
   );
 
-  const [dateTimeValid, setDateTimeValid] = useState(true);
+  const [dateTimeValid, setDateTimeValid] = useState(Boolean(initialInput));
   const placeResults = useMemo(() => searchBirthPlaces(placeQuery).slice(0, 8), [placeQuery]);
 
   // Bidirectional calendar conversion & live preview (shares exact `resolveZiWeiCalendar` pipeline)
   const preview = useMemo(() => {
+    if (day === null || month === null || year === null) {
+      return { empty: true as const, error: null };
+    }
+    if (accuracyMode === 'exact' && hour === null) {
+      return { empty: true as const, error: null };
+    }
     try {
       if (year < SUPPORTED_YEAR_MIN || year > SUPPORTED_YEAR_MAX) {
-        return { error: `Năm sinh phải nằm trong khoảng ${SUPPORTED_YEAR_MIN}–${SUPPORTED_YEAR_MAX}.` };
+        return { empty: false as const, error: `Năm sinh phải nằm trong khoảng ${SUPPORTED_YEAR_MIN}–${SUPPORTED_YEAR_MAX}.` };
       }
       if (calendarType === 'solar' && !isValidSolarDate(day, month, year)) {
-        return { error: `Ngày dương lịch ${day}/${month}/${year} không tồn tại.` };
+        return { empty: false as const, error: `Ngày dương lịch ${day}/${month}/${year} không tồn tại.` };
       }
       const cal = resolveZiWeiCalendar({
         calendarType,
@@ -147,8 +154,8 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
         month,
         day,
         isLeapMonth: calendarType === 'lunar' ? isLeapMonth : false,
-        hour,
-        minute,
+        hour: hour ?? 12,
+        minute: minute ?? 0,
         latitude: effectiveLat,
         longitude: effectiveLon,
         timeZone: selectedPlace?.timeZone,
@@ -159,6 +166,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
         yearBoundary,
       });
       return {
+        empty: false as const,
         error: null,
         solar: cal.effectiveSolarDate,
         lunar: cal.lunarDate,
@@ -168,9 +176,10 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
         pillars: cal.pillars,
       };
     } catch (e) {
-      return { error: e instanceof Error ? e.message : 'Ngày sinh không hợp lệ.' };
+      return { empty: false as const, error: e instanceof Error ? e.message : 'Ngày sinh không hợp lệ.' };
     }
   }, [
+    accuracyMode,
     calendarType,
     day,
     month,
@@ -193,7 +202,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
     () =>
       resolveBirthTimeCandidates({
         mode: accuracyMode,
-        hour,
+        hour: hour ?? 12,
         periodPreset,
       }),
     [accuracyMode, hour, periodPreset],
@@ -201,26 +210,32 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
 
   const handleSubmit = (e: React.FormEvent, forceExplorer = false) => {
     e.preventDefault();
-    if (!dateTimeValid || preview.error) return;
+    if (day === null || month === null || year === null || preview.error) return;
+    if (!forceExplorer && (!dateTimeValid || (accuracyMode === 'exact' && hour === null))) return;
     const effectiveMode: BirthTimeAccuracyMode = forceExplorer ? 'unknown' : accuracyMode;
     const resolved = resolveBirthTimeCandidates({
       mode: effectiveMode,
-      hour,
+      hour: hour ?? 12,
       periodPreset,
     });
+    const cleanName = sanitizeUserText(fullName, 100);
+    const cleanPlace = sanitizeUserText(placeQuery, 120);
+    const cleanOcc = sanitizeUserText(occupation, 120);
+    const cleanGoal = sanitizeUserText(currentGoal, 160);
+    const cleanNotes = sanitizeUserText(profileNotes, 240);
     const payload: ZiWeiChartInput = {
-      fullName: fullName.trim() || undefined,
+      fullName: cleanName || undefined,
       gender,
       calendarType,
       year,
       month,
       day,
       isLeapMonth: calendarType === 'lunar' ? isLeapMonth : false,
-      hour: effectiveMode === 'exact' ? hour : resolved.candidates[0].representativeHour,
-      minute: effectiveMode === 'exact' ? minute : 0,
+      hour: effectiveMode === 'exact' ? (hour ?? 12) : resolved.candidates[0].representativeHour,
+      minute: effectiveMode === 'exact' ? (minute ?? 0) : 0,
       birthPlaceName: selectedPlace
         ? `${selectedPlace.name}, ${selectedPlace.country}`
-        : placeQuery.trim() || (useManualCoords ? `Tọa độ thủ công (${manualLat}°, ${manualLon}°)` : undefined),
+        : cleanPlace || (useManualCoords ? `Tọa độ thủ công (${manualLat}°, ${manualLon}°)` : undefined),
       latitude: effectiveLat,
       longitude: effectiveLon,
       timeZone: selectedPlace?.timeZone,
@@ -235,11 +250,11 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
       schoolId: 'nam_phai_vn_v1',
       targetYear,
       personalContext:
-        occupation.trim() || currentGoal.trim() || profileNotes.trim()
+        cleanOcc || cleanGoal || cleanNotes
           ? {
-              occupation: occupation.trim() || undefined,
-              currentGoal: currentGoal.trim() || undefined,
-              notes: profileNotes.trim() || undefined,
+              occupation: cleanOcc || undefined,
+              currentGoal: cleanGoal || undefined,
+              notes: cleanNotes || undefined,
             }
           : undefined,
     };
@@ -275,7 +290,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
             </label>
             <Input
               id="zw-name"
-              placeholder="Ví dụ: Nguyễn Minh An"
+              placeholder="Nhập họ tên hoặc biệt danh..."
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
             />
@@ -718,7 +733,11 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
             </h3>
           </div>
 
-          {preview.error ? (
+          {preview.empty ? (
+            <div className="rounded-xl border border-dashed border-border-gold bg-card-soft/50 p-5 text-center text-xs leading-relaxed text-muted-foreground">
+              Nhập <strong>Ngày, Tháng, Năm</strong> và <strong>Giờ sinh</strong> ở khung bên trái để hệ thống quy đổi lịch Âm – Dương và Tứ Trụ Can Chi trực tiếp.
+            </div>
+          ) : preview.error ? (
             <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
               <div className="flex items-center gap-2 font-semibold">
                 <AlertTriangle className="size-4" />
@@ -786,7 +805,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
                   </div>
                   <div className="mt-1 space-y-0.5 text-muted-foreground">
                     <div>
-                      Đồng hồ: {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')} ({preview.solarTime.offsetLabel}
+                      Đồng hồ: {String(hour ?? 12).padStart(2, '0')}:{String(minute ?? 0).padStart(2, '0')} ({preview.solarTime.offsetLabel}
                       {preview.solarTime.isDst ? ', DST' : ''}) → Hiệu chỉnh:{' '}
                       <strong className="text-foreground">
                         {String(preview.solarTime.effectiveTime.hour).padStart(2, '0')}:
@@ -831,7 +850,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           <Button
             type="submit"
             size="lg"
-            disabled={!dateTimeValid || Boolean(preview.error)}
+            disabled={!dateTimeValid || preview.empty || Boolean(preview.error)}
             className="h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:opacity-95"
           >
             <Sparkles className="mr-2 size-4" />
@@ -854,7 +873,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           <Button
             type="button"
             variant="outline"
-            disabled={!dateTimeValid || Boolean(preview.error)}
+            disabled={day === null || month === null || year === null || Boolean(preview.error)}
             onClick={(e) => handleSubmit(e, true)}
             className="h-11 w-full rounded-xl border-border-gold text-xs font-semibold"
           >

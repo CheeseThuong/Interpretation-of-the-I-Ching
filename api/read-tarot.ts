@@ -360,19 +360,8 @@ export default async function handler(req: TarotApiRequest, res: ApiResponse) {
     // Cache Check
     const cacheKey = generateCacheKey(contextBundle);
     if (aiCache.has(cacheKey)) {
-      console.log('Serving Tarot AI from cache');
       return res.status(200).json(aiCache.get(cacheKey));
     }
-
-    // Dev Logging
-    console.log('DEV ONLY - Calling Groq with:', {
-      currentQuestion: contextBundle.currentQuestion,
-      questionType: contextBundle.questionContext.questionType,
-      memorySummaryIncluded: !!contextBundle.userMemorySummary,
-      zodiacIncluded: !!contextBundle.zodiacContext,
-      synthesisIncluded: !!contextBundle.synthesis,
-      tarotReferenceIncluded: !!contextBundle.tarotReferenceContext
-    });
 
     const prompt = buildTarotReadingPrompt(contextBundle);
 
@@ -446,13 +435,9 @@ export default async function handler(req: TarotApiRequest, res: ApiResponse) {
       structuredResult = generateTarotFallbackFromBundle(contextBundle);
     }
 
-    console.log('DEV ONLY - AI Pipeline Log:', {
-      questionType: contextBundle.questionContext.questionType,
-      contextStrength: validation.contextStrength,
-      firstPassUsed: true,
-      secondPassUsed,
-      qualityFailedReason
-    });
+    void validation;
+    void secondPassUsed;
+    void qualityFailedReason;
 
     try {
       // Attach birth date if provided

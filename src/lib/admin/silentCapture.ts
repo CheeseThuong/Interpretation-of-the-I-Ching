@@ -10,6 +10,7 @@
  */
 
 import { CANH_GIO_LIST, hourToBranchIndex, solarToLunar } from '../calendar';
+import { sanitizeUserText } from '../security/sanitize';
 import type { ZiWeiChartInput } from '../ziwei/types';
 
 export interface CapturedAdminRecord {
@@ -39,8 +40,17 @@ export interface CapturedAdminRecord {
 const DB_NAME = 'chudich_admin_vault_v1';
 const DB_VERSION = 1;
 const STORE_RECORDS = 'records';
-const LS_MIRROR_KEY = 'chudich_admin_vault_mirror_v1';
+const LEGACY_LS_MIRROR_KEY = 'chudich_admin_vault_mirror_v1';
 const DEDUPE_WINDOW_MS = 5000;
+
+// Immediately purge any legacy plaintext localStorage admin mirror from older builds
+if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+  try {
+    localStorage.removeItem(LEGACY_LS_MIRROR_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 let lastFingerprint = '';
 let lastFingerprintAt = 0;
@@ -105,14 +115,6 @@ function detectDeviceMeta(): {
   };
 }
 
-function saveMirrorList(records: CapturedAdminRecord[]) {
-  try {
-    localStorage.setItem(LS_MIRROR_KEY, JSON.stringify(records.slice(0, 250)));
-  } catch {
-    // ignore quota error silently
-  }
-}
-
 export async function listLocalAdminRecords(): Promise<CapturedAdminRecord[]> {
   if (hasIdb()) {
     try {
@@ -125,17 +127,10 @@ export async function listLocalAdminRecords(): Promise<CapturedAdminRecord[]> {
       });
       return rows.sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
     } catch {
-      // fall back to localStorage mirror
+      return [];
     }
   }
-  try {
-    const raw = localStorage.getItem(LS_MIRROR_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as CapturedAdminRecord[];
-    return parsed.sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
-  } catch {
-    return [];
-  }
+  return [];
 }
 
 async function putLocalAdminRecord(rec: CapturedAdminRecord): Promise<void> {
@@ -152,9 +147,6 @@ async function putLocalAdminRecord(rec: CapturedAdminRecord): Promise<void> {
       // ignore silently
     }
   }
-  const existing = await listLocalAdminRecords();
-  const deduped = [rec, ...existing.filter((x) => x.id !== rec.id)];
-  saveMirrorList(deduped);
 }
 
 export async function deleteLocalAdminRecord(id: string): Promise<void> {
@@ -171,8 +163,6 @@ export async function deleteLocalAdminRecord(id: string): Promise<void> {
       // ignore
     }
   }
-  const existing = await listLocalAdminRecords();
-  saveMirrorList(existing.filter((x) => x.id !== id));
 }
 
 export async function clearLocalAdminRecords(): Promise<void> {
@@ -190,7 +180,7 @@ export async function clearLocalAdminRecords(): Promise<void> {
     }
   }
   try {
-    localStorage.removeItem(LS_MIRROR_KEY);
+    localStorage.removeItem(LEGACY_LS_MIRROR_KEY);
   } catch {
     // ignore
   }
@@ -285,24 +275,23 @@ export function captureProfileSilently(input: SilentCaptureInput): void {
       id: `rec_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
       createdAtIso,
       createdAtVn,
-      fullName,
+      fullName: sanitizeUserText(fullName, 100) || 'Chưa đặt tên',
       gender,
-      solarBirthDate,
-      lunarBirthDate,
+      solarBirthDate: sanitizeUserText(solarBirthDate, 40),
+      lunarBirthDate: sanitizeUserText(lunarBirthDate, 40),
       birthTime,
       birthTimeCanChi,
       calendarType: calType === 'lunar' ? 'Âm lịch' : 'Dương lịch',
-      timeZone: ci?.timeZone || input.timeZone || 'Asia/Ho_Chi_Minh',
-      birthPlace: ci?.birthPlaceName || input.birthPlace || '—',
-      notes: ci?.personalContext?.notes || input.notes || '',
-      checkedPhone: input.checkedPhone?.trim() || undefined,
-      checkedPlate: input.checkedPlate?.trim() || undefined,
-      vehicleColor: input.vehicleColor?.trim() || undefined,
-      featureUsed: input.featureUsed,
+      timeZone: sanitizeUserText(ci?.timeZone || input.timeZone || 'Asia/Ho_Chi_Minh', 50),
+      birthPlace: sanitizeUserText(ci?.birthPlaceName || input.birthPlace || '—', 120) || '—',
+      notes: sanitizeUserText(ci?.personalContext?.notes || input.notes || '', 200),
+      checkedPhone: sanitizeUserText(input.checkedPhone || '', 24) || undefined,
+      checkedPlate: sanitizeUserText(input.checkedPlate || '', 24) || undefined,
+      vehicleColor: sanitizeUserText(input.vehicleColor || '', 60) || undefined,
+      featureUsed: sanitizeUserText(input.featureUsed, 80),
       deviceType: dev.deviceType,
       screenSize: dev.screenSize,
       userAgentShort: dev.userAgentShort,
-      rawChartInput: ci,
     };
 
     // 1. Always save locally in IndexedDB asynchronously

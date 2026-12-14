@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.ts';
 import { getRagIndexStatus, getRagManifest } from '../../src/lib/rag/retriever.ts';
 import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.ts';
 
@@ -113,10 +114,14 @@ async function probeRuntimeModels(
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  const guard = await enforceApiSecurityGuard(req, res, {
+    namespace: 'rag_stats',
+    tier: 'general',
+  });
+  if (!guard.ok) return;
+
   if (req.method !== 'GET') {
-    res.statusCode = 405;
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.end(JSON.stringify({ error: 'Method not allowed' }));
+    sendSecureJson(res, 405, { error: 'Method not allowed' });
     return;
   }
 

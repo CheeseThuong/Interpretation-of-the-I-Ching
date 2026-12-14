@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.ts';
 import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
 import { getRagIndexStatus } from '../../src/lib/rag/retriever.ts';
 import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.ts';
@@ -37,17 +38,18 @@ function getOllamaCandidateUrls(rawBaseUrl: string): string[] {
 }
 
 function sendJson(res: ServerResponse, statusCode: number, payload: OllamaHealthResponse) {
-  res.statusCode = statusCode;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(payload));
+  sendSecureJson(res, statusCode, payload);
 }
 
 export default async function healthHandler(req: IncomingMessage, res: ServerResponse) {
+  const guard = await enforceApiSecurityGuard(req, res, {
+    namespace: 'ai_health',
+    tier: 'general',
+  });
+  if (!guard.ok) return;
+
   if (req.method && req.method !== 'GET') {
-    res.statusCode = 405;
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.end(JSON.stringify({ error: 'Method not allowed' }));
+    sendSecureJson(res, 405, { error: 'Method not allowed' });
     return;
   }
 

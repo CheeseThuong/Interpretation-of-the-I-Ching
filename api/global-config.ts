@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient, parseConnectionString } from '@vercel/global-config';
+import { enforceApiSecurityGuard, sendSecureJson } from './_lib/securityGuard';
 
 const PRIVATE_KEY_PATTERNS = [/password/i, /secret/i, /token/i, /^admin_/i];
 
@@ -7,22 +8,21 @@ function isPublicKey(key: string): boolean {
   return !PRIVATE_KEY_PATTERNS.some((re) => re.test(key));
 }
 
-function sendJson(res: ServerResponse, statusCode: number, data: unknown) {
-  res.statusCode = statusCode;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(data));
-}
-
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  const guard = await enforceApiSecurityGuard(req, res, {
+    namespace: 'global_config',
+    tier: 'general',
+  });
+  if (!guard.ok) return;
+
   if ((req.method || 'GET').toUpperCase() !== 'GET') {
-    sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+    sendSecureJson(res, 405, { ok: false, error: 'Phương thức không được hỗ trợ.' });
     return;
   }
 
   const connStr = (process.env.GLOBAL_CONFIG || process.env.EDGE_CONFIG || '').trim();
   if (!connStr) {
-    sendJson(res, 200, {
+    sendSecureJson(res, 200, {
       ok: true,
       connected: false,
       storeId: null,
@@ -38,7 +38,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const parsed = parseConnectionString(connStr);
     const client = createClient(connStr, { cache: 'no-store' });
     const [allItems, digestVal] = await Promise.all([
-      client.getAll().catch(() => ({} as Record<string, unknown>)),
+      client.getAll().catch(() => ({}) as Record<string, unknown>),
       client.digest().catch(() => null),
     ]);
 
@@ -49,8 +49,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
-    const greeting =
-      typeof publicItems.greeting === 'string' ? publicItems.greeting : null;
+    const greeting = typeof publicItems.greeting === 'string' ? publicItems.greeting : null;
     const announcement =
       typeof publicItems.announcement === 'string'
         ? publicItems.announcement
@@ -58,7 +57,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           ? publicItems.banner
           : null;
 
-    sendJson(res, 200, {
+    sendSecureJson(res, 200, {
       ok: true,
       connected: true,
       storeId: parsed?.id ?? null,
@@ -68,8 +67,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       greeting,
       announcement,
     });
-  } catch (err) {
-    sendJson(res, 200, {
+  } catch {
+    sendSecureJson(res, 200, {
       ok: false,
       connected: false,
       storeId: parseConnectionString(connStr)?.id ?? null,
@@ -77,7 +76,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       items: {},
       greeting: null,
       announcement: null,
-      error: err instanceof Error ? err.message : 'Không thể đọc Global Config Store.',
+      error: 'Không thể đọc cấu hình lúc này.',
     });
   }
 }

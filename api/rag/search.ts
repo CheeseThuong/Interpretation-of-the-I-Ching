@@ -1,5 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
+  enforceApiSecurityGuard,
+  readBoundedJsonBody,
+  sendSecureJson,
+} from '../_lib/securityGuard.ts';
+import {
   getRagDocumentById,
   searchRagCorpus,
   type RagSearchOptions,
@@ -12,25 +17,18 @@ function parseQueryParams(urlStr: string | undefined): URLSearchParams {
   return new URLSearchParams(qIdx >= 0 ? urlStr.slice(qIdx + 1) : '');
 }
 
-async function readJsonBody(req: IncomingMessage & { body?: unknown }): Promise<Record<string, unknown>> {
-  if (req.body && typeof req.body === 'object') return req.body as Record<string, unknown>;
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-}
-
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
   res: ServerResponse,
 ) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const guard = await enforceApiSecurityGuard(req, res, {
+    namespace: 'rag_search',
+    tier: 'general',
+  });
+  if (!guard.ok) return;
 
   if (req.method !== 'GET' && req.method !== 'POST') {
-    res.statusCode = 405;
-    res.end(JSON.stringify({ error: 'Method not allowed' }));
+    sendSecureJson(res, 405, { error: 'Method not allowed' });
     return;
   }
 
@@ -42,16 +40,19 @@ export default async function handler(
     if (docId) {
       const detail = await getRagDocumentById(docId);
       if (!detail) {
-        res.statusCode = 404;
-        res.end(JSON.stringify({ error: `Không tìm thấy tài liệu: ${docId}` }));
+        sendSecureJson(res, 404, { error: 'Không tìm thấy tài liệu yêu cầu.' });
         return;
       }
-      res.statusCode = 200;
-      res.end(JSON.stringify(detail));
+      sendSecureJson(res, 200, detail);
       return;
     }
 
-    const body = req.method === 'POST' ? await readJsonBody(req) : {};
+    let body: Record<string, unknown> = {};
+    if (req.method === 'POST') {
+      const parsed = await readBoundedJsonBody(req, res, 32 * 1024);
+      if (!parsed.ok) return;
+      body = parsed.body;
+    }
     const getStr = (k: string): string | undefined => {
       const v = body[k] ?? qp.get(k);
       return typeof v === 'string' && v.trim() ? v.trim() : undefined;

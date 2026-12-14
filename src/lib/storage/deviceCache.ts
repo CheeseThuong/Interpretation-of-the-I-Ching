@@ -467,6 +467,52 @@ export async function listDeviceHistory(limit = 50): Promise<DeviceHistoryEntry[
     .slice(0, limit);
 }
 
+/**
+ * Permanently wipes 100% of personal profiles, AI reading caches, lookup history,
+ * IndexedDB stores, localStorage, and sessionStorage on this device (Zero-Trace Privacy Wipe).
+ */
+export async function clearAllDeviceData(): Promise<void> {
+  memProfiles.clear();
+  memReadings.clear();
+  memHistory.clear();
+  initializedPromise = null;
+
+  if (hasIndexedDb()) {
+    const dbNamesToClear = [DB_NAME, 'chudich_admin_vault_v1'];
+    for (const name of dbNamesToClear) {
+      try {
+        await new Promise<void>((resolve) => {
+          const req = indexedDB.deleteDatabase(name);
+          req.onsuccess = () => resolve();
+          req.onerror = () => resolve();
+          req.onblocked = () => resolve();
+        });
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const savedTheme = localStorage.getItem('kinhdich_theme');
+      localStorage.clear();
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        localStorage.setItem('kinhdich_theme', savedTheme);
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      sessionStorage.clear();
+    } catch {
+      // ignore
+    }
+  }
+
+  broadcastChange('all');
+}
+
 /** Test-only helper to clear memory store cleanly between unit tests. */
 export function _resetMemoryCacheForTests(): void {
   memProfiles.clear();

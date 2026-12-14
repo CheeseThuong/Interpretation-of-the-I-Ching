@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.ts';
 import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
 import { getRagDocumentById } from '../../src/lib/rag/retriever.ts';
 import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
@@ -137,11 +138,14 @@ export default async function handler(
   req: IncomingMessage & { body?: unknown },
   res: ServerResponse,
 ) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const guard = await enforceApiSecurityGuard(req, res, {
+    namespace: 'rag_explain',
+    tier: 'write',
+  });
+  if (!guard.ok) return;
 
   if (req.method !== 'POST') {
-    res.statusCode = 405;
-    res.end(JSON.stringify({ error: 'Method not allowed' }));
+    sendSecureJson(res, 405, { error: 'Method not allowed' });
     return;
   }
 

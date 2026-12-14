@@ -161,7 +161,6 @@ export default async function handler(req: HexagramApiRequest, res: ApiResponse)
     // Cache Check
     const cacheKey = generateCacheKey(contextBundle);
     if (aiCache.has(cacheKey)) {
-      console.log('Serving Kinh Dich AI from cache');
       return res.status(200).json(aiCache.get(cacheKey));
     }
 
@@ -234,13 +233,9 @@ export default async function handler(req: HexagramApiRequest, res: ApiResponse)
       structuredResult = generateDeterministicFallback(contextBundle);
     }
 
-    console.log('DEV ONLY - AI Pipeline Log:', {
-      questionType: contextBundle.questionContext.questionType,
-      contextStrength: validation.contextStrength,
-      firstPassUsed: true,
-      secondPassUsed,
-      qualityFailedReason
-    });
+    void validation;
+    void secondPassUsed;
+    void qualityFailedReason;
 
     try {
       // Save to cache

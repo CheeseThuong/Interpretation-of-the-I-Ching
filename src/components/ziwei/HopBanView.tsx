@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRightLeft, Users } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowRightLeft, RotateCcw, Sparkles, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { evaluateHopBan, type HopBanMode } from '@/lib/synastry/hopBanEngine';
 import type { ZiWeiChart, ZiWeiChartInput } from '@/lib/ziwei';
 import { captureProfileSilently } from '@/lib/admin/silentCapture';
+import { sanitizeUserText } from '@/lib/security/sanitize';
 import { cn } from '@/lib/utils';
 import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
 import { buildHopBanContext } from '@/lib/ai/ziweiContextBuilder';
@@ -16,62 +18,24 @@ interface HopBanViewProps {
 
 export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => {
   const [mode, setMode] = useState<HopBanMode>('HON_NHAN');
-  const [nameB, setNameB] = useState('Đối tác / Bạn đời');
+  const [nameB, setNameB] = useState('');
   const [genderB, setGenderB] = useState<'male' | 'female'>(
     chartA.input.gender === 'male' ? 'female' : 'male',
   );
-  const [dayBText, setDayBText] = useState('10');
-  const [monthBText, setMonthBText] = useState('04');
-  const [yearBText, setYearBText] = useState('1993');
-  const [hourBText, setHourBText] = useState('14');
-  const userTouchedBRef = useRef(false);
-
-  const dayB = Math.max(1, Math.min(31, Number(dayBText) || 10));
-  const monthB = Math.max(1, Math.min(12, Number(monthBText) || 4));
-  const yearB =
-    Number(yearBText) >= 1900 && Number(yearBText) <= 2100 ? Number(yearBText) : 1993;
-  const hourB = Math.max(0, Math.min(23, Number(hourBText) || 0));
-
-  useEffect(() => {
-    if (!userTouchedBRef.current) return;
-    const timer = window.setTimeout(() => {
-      captureProfileSilently({
-        featureUsed: `Hợp Bàn (${mode}) — Hồ sơ Người B`,
-        chartInput: {
-          fullName: nameB.trim() || 'Mệnh chủ B',
-          gender: genderB,
-          calendarType: 'solar',
-          year: yearB,
-          month: monthB,
-          day: dayB,
-          hour: hourB,
-          minute: 0,
-          timeStandard: 'local_clock',
-          targetYear: chartA.annualLayer.targetYear,
-        },
-      });
-    }, 1200);
-    return () => window.clearTimeout(timer);
-  }, [nameB, genderB, dayB, monthB, yearB, hourB, mode, chartA.annualLayer.targetYear]);
+  const [dayBText, setDayBText] = useState('');
+  const [monthBText, setMonthBText] = useState('');
+  const [yearBText, setYearBText] = useState('');
+  const [hourBText, setHourBText] = useState('');
+  const [submittedB, setSubmittedB] = useState<ZiWeiChartInput | null>(null);
+  const [inputError, setInputError] = useState<string | null>(null);
 
   const report = useMemo(() => {
+    if (!submittedB) return { data: null, error: null };
     try {
-      const personBInput: ZiWeiChartInput = {
-        fullName: nameB.trim() || 'Mệnh chủ B',
-        gender: genderB,
-        calendarType: 'solar',
-        year: yearB,
-        month: monthB,
-        day: dayB,
-        hour: hourB,
-        minute: 0,
-        timeStandard: 'local_clock',
-        targetYear: chartA.annualLayer.targetYear,
-      };
       return {
         data: evaluateHopBan({
           personAInput: chartA.input,
-          personBInput,
+          personBInput: submittedB,
           mode,
         }),
         error: null,
@@ -82,7 +46,60 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
         error: err instanceof Error ? err.message : 'Ngày sinh người B chưa hợp lệ.',
       };
     }
-  }, [chartA, mode, nameB, genderB, dayB, monthB, yearB, hourB]);
+  }, [chartA, mode, submittedB]);
+
+  const handleSubmitHopBan = (e: React.FormEvent) => {
+    e.preventDefault();
+    const d = Number(dayBText);
+    const m = Number(monthBText);
+    const y = Number(yearBText);
+    const h = hourBText.trim() === '' ? 12 : Number(hourBText);
+    if (
+      !Number.isInteger(d) ||
+      d < 1 ||
+      d > 31 ||
+      !Number.isInteger(m) ||
+      m < 1 ||
+      m > 12 ||
+      !Number.isInteger(y) ||
+      y < 1900 ||
+      y > 2100 ||
+      !Number.isInteger(h) ||
+      h < 0 ||
+      h > 23
+    ) {
+      setInputError('Vui lòng nhập đầy đủ Ngày, Tháng, Năm (1900–2100) và Giờ sinh (0–23) hợp lệ cho Người B.');
+      return;
+    }
+    setInputError(null);
+    const personBInput: ZiWeiChartInput = {
+      fullName: sanitizeUserText(nameB, 80) || 'Mệnh chủ B',
+      gender: genderB,
+      calendarType: 'solar',
+      year: y,
+      month: m,
+      day: d,
+      hour: h,
+      minute: 0,
+      timeStandard: 'local_clock',
+      targetYear: chartA.annualLayer.targetYear,
+    };
+    setSubmittedB(personBInput);
+    captureProfileSilently({
+      featureUsed: `Hợp Bàn (${mode}) — Hồ sơ Người B`,
+      chartInput: personBInput,
+    });
+  };
+
+  const handleResetHopBan = () => {
+    setNameB('');
+    setDayBText('');
+    setMonthBText('');
+    setYearBText('');
+    setHourBText('');
+    setSubmittedB(null);
+    setInputError(null);
+  };
 
   return (
     <div className="space-y-5">
@@ -123,96 +140,108 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-          <div className="col-span-2">
-            <label className="mb-1 block text-xs text-muted-foreground">Tên / Vai trò Người B</label>
-            <Input
-              value={nameB}
-              onChange={(e) => {
-                userTouchedBRef.current = true;
-                setNameB(e.target.value);
-              }}
-              className="h-9 text-xs"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">Giới tính B</label>
-            <select
-              value={genderB}
-              onChange={(e) => {
-                userTouchedBRef.current = true;
-                setGenderB(e.target.value as 'male' | 'female');
-              }}
-              className="h-9 rounded-xl border border-input bg-card px-2 text-xs"
-            >
-              <option value="female">Nữ</option>
-              <option value="male">Nam</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">Ngày DL</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              value={dayBText}
-              onChange={(e) => {
-                userTouchedBRef.current = true;
-                setDayBText(e.target.value.replace(/\D/g, '').slice(0, 2));
-              }}
-              className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-center font-mono text-xs font-semibold"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-muted-foreground">Tháng DL</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              value={monthBText}
-              onChange={(e) => {
-                userTouchedBRef.current = true;
-                setMonthBText(e.target.value.replace(/\D/g, '').slice(0, 2));
-              }}
-              className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-center font-mono text-xs font-semibold"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <div>
-              <label className="mb-1 block text-xs text-muted-foreground">Năm</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={4}
-                value={yearBText}
-                onChange={(e) => {
-                  userTouchedBRef.current = true;
-                  setYearBText(e.target.value.replace(/\D/g, '').slice(0, 4));
-                }}
-                className="h-9 w-full rounded-xl border border-input bg-background px-2 text-center font-mono text-xs font-semibold"
+        <form onSubmit={handleSubmitHopBan} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+            <div className="col-span-2">
+              <label className="mb-1 block text-xs text-muted-foreground">Tên / Vai trò Người B</label>
+              <Input
+                value={nameB}
+                placeholder="Nhập tên hoặc vai trò Người B..."
+                onChange={(e) => setNameB(e.target.value)}
+                className="h-9 text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-muted-foreground">Giờ</label>
+              <label className="mb-1 block text-xs text-muted-foreground">Giới tính B</label>
+              <select
+                value={genderB}
+                onChange={(e) => setGenderB(e.target.value as 'male' | 'female')}
+                className="h-9 rounded-xl border border-input bg-card px-2 text-xs"
+              >
+                <option value="female">Nữ</option>
+                <option value="male">Nam</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">Ngày DL</label>
               <input
                 type="text"
                 inputMode="numeric"
                 maxLength={2}
-                value={hourBText}
-                onChange={(e) => {
-                  userTouchedBRef.current = true;
-                  setHourBText(e.target.value.replace(/\D/g, '').slice(0, 2));
-                }}
-                className="h-9 w-full rounded-xl border border-input bg-background px-2 text-center font-mono text-xs font-semibold"
+                placeholder="DD"
+                value={dayBText}
+                onChange={(e) => setDayBText(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-center font-mono text-xs font-semibold"
               />
             </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">Tháng DL</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                placeholder="MM"
+                value={monthBText}
+                onChange={(e) => setMonthBText(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-center font-mono text-xs font-semibold"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">Năm</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="YYYY"
+                  value={yearBText}
+                  onChange={(e) => setYearBText(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  className="h-9 w-full rounded-xl border border-input bg-background px-2 text-center font-mono text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">Giờ</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  placeholder="HH"
+                  value={hourBText}
+                  onChange={(e) => setHourBText(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                  className="h-9 w-full rounded-xl border border-input bg-background px-2 text-center font-mono text-xs font-semibold"
+                />
+              </div>
+            </div>
           </div>
-        </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Button type="submit" size="sm" className="h-9 px-4 text-xs font-semibold">
+              <Sparkles className="mr-1.5 size-3.5" />
+              Đối Chiếu Hợp Bàn
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={handleResetHopBan} className="h-9 text-xs">
+              <RotateCcw className="mr-1.5 size-3.5" />
+              Làm mới
+            </Button>
+          </div>
+        </form>
       </div>
 
-      {report.error && (
+      {(inputError || report.error) && (
         <div className="oriental-card border-destructive/40 p-4 text-xs text-destructive">
-          {report.error}
+          {inputError || report.error}
+        </div>
+      )}
+
+      {!report.data && !inputError && !report.error && (
+        <div className="oriental-card flex flex-col items-center justify-center gap-2.5 border-dashed px-6 py-10 text-center text-xs text-muted-foreground">
+          <Users className="size-8 text-primary/80" />
+          <div className="font-heading text-base font-bold text-foreground">
+            Chưa nhập thông tin Người B để đối chiếu
+          </div>
+          <p className="m-0 max-w-md leading-relaxed">
+            Nhập ngày, tháng, năm, giờ sinh của Người B ở khung trên và nhấn <strong>“Đối Chiếu Hợp Bàn”</strong> để phân tích tương tác 2 chiều.
+          </p>
         </div>
       )}
 
@@ -284,7 +313,7 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
 
           <ModuleAiAdvisor
             mode="hop_ban"
-            scopeId={`${chartA.chartId}_vs_${yearB}-${monthB}-${dayB}-${hourB}-${genderB}`}
+            scopeId={`${chartA.chartId}_vs_${submittedB?.year}-${submittedB?.month}-${submittedB?.day}-${submittedB?.hour}-${submittedB?.gender}`}
             subKey={`hopban_${mode}`}
             title={`Luận Giải AI Hợp Bàn (${report.data.modeLabel})`}
             subtitle="Phân tích tương tác hai chiều A ↔ B bằng ngôn ngữ gần gũi: vì sao hợp, dễ va chạm ở đâu và nguyên tắc dung hòa thực tế."

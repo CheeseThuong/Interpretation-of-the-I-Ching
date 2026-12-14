@@ -9,10 +9,11 @@
  * - Never caches `/api/*` endpoints.
  */
 
-const CACHE_NAME = 'chudich-app-shell-v7-0';
+const CACHE_NAME = 'chudich-app-shell-v8-sec';
 const APP_SHELL_URLS = [
   '/',
   '/index.html',
+  '/theme-init.js',
   '/favicon.svg',
   '/manifest.json',
   '/manifest.webmanifest',
@@ -55,7 +56,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   // Only cache same-origin requests; leave external model weight/CDN traffic untouched
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
 
   // Navigation requests (SPA routes like /?tab=tuvi, /?tab=library, etc.)
   if (req.mode === 'navigate') {

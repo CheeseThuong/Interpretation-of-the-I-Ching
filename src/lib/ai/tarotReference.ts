@@ -129,10 +129,8 @@ export function loadTarotReferenceDataset(): TarotReferenceRow[] {
       };
     });
 
-    console.log(`[tarotReference] Loaded ${_cache.length} reference rows.`);
     return _cache;
-  } catch (err) {
-    console.error('[tarotReference] Error loading CSV:', err);
+  } catch {
     _cache = [];
     return _cache;
   }

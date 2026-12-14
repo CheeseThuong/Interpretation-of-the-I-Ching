@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Phone,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -23,6 +24,7 @@ import {
   type VehicleColorKey,
 } from '@/lib/engines/fengShuiNumbersEngine';
 import { captureProfileSilently } from '@/lib/admin/silentCapture';
+import { sanitizeUserText } from '@/lib/security/sanitize';
 import { exportSummaryCardPng } from '@/utils/export/exportSummaryCardPng';
 import { cn } from '@/lib/utils';
 
@@ -31,56 +33,51 @@ interface FengShuiNumbersViewProps {
   initialSubTab?: 'phone' | 'plate';
 }
 
-const SAMPLE_PLATES = ['79-AA 573.03', '51K-888.68', '30G-123.45', '59X1-9999'] as const;
-
 export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
   chart,
   initialSubTab = 'phone',
 }) => {
   const [subTab, setSubTab] = useState<'phone' | 'plate'>(initialSubTab);
 
-  // Manual override / standalone birth profile when no chart is active or user checks for someone else
+  // Manual override / standalone birth profile when no chart is active (starts 100% empty — Zero-Leak)
   const [useManualOwner, setUseManualOwner] = useState(!chart);
   const [manualName, setManualName] = useState('');
-  const [manualYearText, setManualYearText] = useState('1995');
+  const [manualYearText, setManualYearText] = useState('');
   const [manualGender, setManualGender] = useState<'male' | 'female'>('male');
+  const [ownerError, setOwnerError] = useState<string | null>(null);
 
   const effectiveOwner = useMemo(() => {
     if (chart && !useManualOwner) {
       return resolveOwnerFengShuiMeta({ chart });
     }
     const y = Number(manualYearText);
+    if (!manualYearText.trim() || !Number.isInteger(y) || y < 1900 || y > 2100) {
+      return null;
+    }
     return resolveOwnerFengShuiMeta({
-      birthYear: Number.isInteger(y) && y >= 1900 && y <= 2100 ? y : 1995,
+      birthYear: y,
       gender: manualGender,
-      fullName: manualName || 'Người Tra Cứu',
+      fullName: sanitizeUserText(manualName, 80) || 'Người Tra Cứu',
     });
   }, [chart, useManualOwner, manualYearText, manualGender, manualName]);
 
-  // Phone Checker State
-  const [phoneInput, setPhoneInput] = useState('0912.345.688');
+  // Phone Checker State (clean empty initial state — explicit submit only)
+  const [phoneInput, setPhoneInput] = useState('');
   const [phonePurpose, setPhonePurpose] = useState<PhonePurpose>('kinh_doanh');
-  const [phoneSubmitted, setPhoneSubmitted] = useState<{ raw: string; purpose: PhonePurpose } | null>({
-    raw: '0912.345.688',
-    purpose: 'kinh_doanh',
-  });
+  const [phoneSubmitted, setPhoneSubmitted] = useState<{ raw: string; purpose: PhonePurpose } | null>(null);
 
-  // Plate Checker State
-  const [plateInput, setPlateInput] = useState('79-AA 573.03');
+  // Plate Checker State (clean empty initial state — explicit submit only)
+  const [plateInput, setPlateInput] = useState('');
   const [vehicleType, setVehicleType] = useState<'motorbike' | 'car'>('motorbike');
-  const [vehicleColor, setVehicleColor] = useState<VehicleColorKey | ''>('vang_nau_kem');
+  const [vehicleColor, setVehicleColor] = useState<VehicleColorKey | ''>('');
   const [plateSubmitted, setPlateSubmitted] = useState<{
     raw: string;
     vehicleType: 'motorbike' | 'car';
     vehicleColor?: VehicleColorKey;
-  } | null>({
-    raw: '79-AA 573.03',
-    vehicleType: 'motorbike',
-    vehicleColor: 'vang_nau_kem',
-  });
+  } | null>(null);
 
   const phoneEval = useMemo(() => {
-    if (!phoneSubmitted) return null;
+    if (!phoneSubmitted || !effectiveOwner) return null;
     return evaluatePhoneNumber({
       rawPhone: phoneSubmitted.raw,
       purpose: phoneSubmitted.purpose,
@@ -89,7 +86,7 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
   }, [phoneSubmitted, effectiveOwner]);
 
   const plateEval = useMemo(() => {
-    if (!plateSubmitted) return null;
+    if (!plateSubmitted || !effectiveOwner) return null;
     return evaluateLicensePlate({
       rawPlate: plateSubmitted.raw,
       vehicleType: plateSubmitted.vehicleType,
@@ -100,9 +97,15 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
 
   const handleSubmitPhone = (e: React.FormEvent) => {
     e.preventDefault();
-    setPhoneSubmitted({ raw: phoneInput, purpose: phonePurpose });
+    if (!effectiveOwner) {
+      setOwnerError('Vui lòng nhập năm sinh hợp lệ (1900–2100) để đối chiếu ngũ hành bản mệnh.');
+      return;
+    }
+    setOwnerError(null);
+    const cleanPhone = sanitizeUserText(phoneInput, 24);
+    setPhoneSubmitted({ raw: cleanPhone, purpose: phonePurpose });
     const check = evaluatePhoneNumber({
-      rawPhone: phoneInput,
+      rawPhone: cleanPhone,
       purpose: phonePurpose,
       owner: effectiveOwner,
     });
@@ -118,12 +121,24 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
     }
   };
 
+  const handleResetPhone = () => {
+    setPhoneInput('');
+    setPhoneSubmitted(null);
+    setOwnerError(null);
+  };
+
   const handleSubmitPlate = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!effectiveOwner) {
+      setOwnerError('Vui lòng nhập năm sinh hợp lệ (1900–2100) để đối chiếu ngũ hành bản mệnh.');
+      return;
+    }
+    setOwnerError(null);
+    const cleanPlate = sanitizeUserText(plateInput, 24);
     const colorKey = vehicleColor || undefined;
-    setPlateSubmitted({ raw: plateInput, vehicleType, vehicleColor: colorKey });
+    setPlateSubmitted({ raw: cleanPlate, vehicleType, vehicleColor: colorKey });
     const check = evaluateLicensePlate({
-      rawPlate: plateInput,
+      rawPlate: cleanPlate,
       vehicleType,
       vehicleColor: colorKey,
       owner: effectiveOwner,
@@ -139,6 +154,13 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
         vehicleColor: colorKey ? VEHICLE_COLORS[colorKey].label : undefined,
       });
     }
+  };
+
+  const handleResetPlate = () => {
+    setPlateInput('');
+    setVehicleColor('');
+    setPlateSubmitted(null);
+    setOwnerError(null);
   };
 
   const renderScoreGauge = (score: number, tier: string) => {
@@ -219,18 +241,26 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <UserCheck className="size-4 shrink-0 text-primary" />
-              <span>
-                Đang đối chiếu cho: <strong className="text-foreground">{effectiveOwner.fullName}</strong> · Năm{' '}
-                <strong>
-                  {effectiveOwner.birthYear} ({effectiveOwner.canChiYear})
-                </strong>{' '}
-                · Bản Mệnh <strong className="text-primary">{effectiveOwner.napAmName} ({effectiveOwner.element})</strong> ·{' '}
-                <strong>{effectiveOwner.cungPhiName}</strong>
-              </span>
-              {effectiveOwner.fromActiveChart && (
-                <Badge variant="secondary" className="text-[10px]">
-                  Đồng bộ tự động từ Lá Số
-                </Badge>
+              {effectiveOwner ? (
+                <>
+                  <span>
+                    Đang đối chiếu cho: <strong className="text-foreground">{effectiveOwner.fullName}</strong> · Năm{' '}
+                    <strong>
+                      {effectiveOwner.birthYear} ({effectiveOwner.canChiYear})
+                    </strong>{' '}
+                    · Bản Mệnh <strong className="text-primary">{effectiveOwner.napAmName} ({effectiveOwner.element})</strong> ·{' '}
+                    <strong>{effectiveOwner.cungPhiName}</strong>
+                  </span>
+                  {effectiveOwner.fromActiveChart && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Đồng bộ tự động từ Lá Số
+                    </Badge>
+                  )}
+                </>
+              ) : (
+                <span className="text-muted-foreground">
+                  Nhập <strong>Năm sinh &amp; Giới tính</strong> bên dưới (hoặc lập Lá Số Tử Vi để đồng bộ tự động).
+                </span>
               )}
             </div>
             {chart && (
@@ -254,7 +284,7 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
                   id="fs-owner-name"
                   value={manualName}
                   onChange={(e) => setManualName(e.target.value)}
-                  placeholder="VD: Nguyễn Văn An"
+                  placeholder="Nhập họ tên (không bắt buộc)"
                   className="h-9 text-xs"
                 />
               </div>
@@ -267,8 +297,12 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
                   type="text"
                   inputMode="numeric"
                   maxLength={4}
+                  placeholder="YYYY"
                   value={manualYearText}
-                  onChange={(e) => setManualYearText(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  onChange={(e) => {
+                    setManualYearText(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setOwnerError(null);
+                  }}
                   className="h-9 w-full rounded-xl border border-input bg-background px-3 font-mono text-xs font-semibold"
                 />
               </div>
@@ -294,6 +328,12 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
               </div>
             </div>
           )}
+          {ownerError && (
+            <div role="alert" className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <AlertTriangle className="size-3.5 shrink-0" />
+              <span>{ownerError}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -314,7 +354,7 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
                   inputMode="tel"
                   value={phoneInput}
                   onChange={(e) => setPhoneInput(e.target.value)}
-                  placeholder="VD: 0912.345.678 hoặc +84 912 345 678"
+                  placeholder="Nhập 10 chữ số (VD: 09xx.xxx.xxx)"
                   className="h-11 w-full rounded-xl border border-input bg-background px-3.5 font-mono text-base font-semibold tracking-wider text-foreground outline-none focus:border-primary"
                 />
               </div>
@@ -335,14 +375,30 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
                   ))}
                 </select>
               </div>
-              <div className="flex items-end">
-                <Button type="submit" className="h-11 w-full rounded-xl px-5 text-xs font-semibold md:w-auto">
+              <div className="flex items-end gap-2">
+                <Button type="submit" className="h-11 flex-1 rounded-xl px-5 text-xs font-semibold md:flex-none">
                   <Sparkles className="mr-1.5 size-4" />
                   Chấm điểm SĐT
+                </Button>
+                <Button type="button" variant="outline" onClick={handleResetPhone} className="h-11 rounded-xl px-3 text-xs">
+                  <RotateCcw className="size-4" />
                 </Button>
               </div>
             </div>
           </form>
+
+          {!phoneSubmitted && (
+            <div className="oriental-card flex flex-col items-center justify-center gap-2.5 border-dashed px-6 py-10 text-center text-xs text-muted-foreground">
+              <Phone className="size-7 text-primary/80" />
+              <div className="font-heading text-base font-bold text-foreground">
+                Chưa có số điện thoại được kiểm tra
+              </div>
+              <p className="m-0 max-w-md leading-relaxed">
+                Nhập năm sinh bản mệnh và dãy 10 số điện thoại của bạn ở khung trên, sau đó nhấn{' '}
+                <strong>“Chấm điểm SĐT”</strong> để phân tích Ngũ hành, Du Niên Bát Du và Quẻ Dịch.
+              </p>
+            </div>
+          )}
 
           {phoneEval && !phoneEval.ok && (
             <div className="oriental-card flex items-center gap-2 border-destructive/40 p-4 text-xs text-destructive">
@@ -512,7 +568,7 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
                   type="text"
                   value={plateInput}
                   onChange={(e) => setPlateInput(e.target.value)}
-                  placeholder="VD: 79-AA 573.03, 51K-888.68..."
+                  placeholder="VD: 51A-123.45 hoặc 29B1-678.90"
                   className="h-11 w-full rounded-xl border border-input bg-background px-3.5 font-mono text-base font-semibold uppercase tracking-wider text-foreground outline-none focus:border-primary"
                 />
               </div>
@@ -562,28 +618,30 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
                 </select>
               </div>
 
-              <div className="flex items-end">
-                <Button type="submit" className="h-11 w-full rounded-xl px-5 text-xs font-semibold md:w-auto">
+              <div className="flex items-end gap-2">
+                <Button type="submit" className="h-11 flex-1 rounded-xl px-5 text-xs font-semibold md:flex-none">
                   <Car className="mr-1.5 size-4" />
                   Chấm Biển Số
                 </Button>
+                <Button type="button" variant="outline" onClick={handleResetPlate} className="h-11 rounded-xl px-3 text-xs">
+                  <RotateCcw className="size-4" />
+                </Button>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-muted-foreground">Thử nhanh định dạng:</span>
-              {SAMPLE_PLATES.map((sp) => (
-                <button
-                  key={sp}
-                  type="button"
-                  onClick={() => setPlateInput(sp)}
-                  className="rounded-md border border-border bg-card-soft px-2 py-1 font-mono font-semibold text-foreground hover:border-gold"
-                >
-                  {sp}
-                </button>
-              ))}
-            </div>
           </form>
+
+          {!plateSubmitted && (
+            <div className="oriental-card flex flex-col items-center justify-center gap-2.5 border-dashed px-6 py-10 text-center text-xs text-muted-foreground">
+              <Car className="size-7 text-primary/80" />
+              <div className="font-heading text-base font-bold text-foreground">
+                Chưa có biển số xe được kiểm tra
+              </div>
+              <p className="m-0 max-w-md leading-relaxed">
+                Nhập năm sinh bản mệnh và biển số 4 hoặc 5 số của bạn ở khung trên, sau đó nhấn{' '}
+                <strong>“Chấm Biển Số”</strong> để đối chiếu Ngũ hành, Tổng nút và gợi ý màu xe hợp mệnh.
+              </p>
+            </div>
+          )}
 
           {plateEval && !plateEval.ok && (
             <div className="oriental-card flex items-center gap-2 border-destructive/40 p-4 text-xs text-destructive">

@@ -31,6 +31,7 @@ import {
   buildInterpretUserPrompt,
 } from '../lib/ai/ichingPrompt';
 import { sanitizeAiDisplayMarkdown } from '../lib/ai/outputSanitizer';
+import { sanitizeUserText } from '../lib/security/sanitize';
 import {
   buildAiCacheKey,
   saveCachedAiReading,
@@ -192,9 +193,9 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     const now = new Date();
     const cal = computeDivinationCalendar(now);
     return {
-      question: qText.trim() || 'Xin quẻ soi sáng phương hướng ứng xử hiện tại',
+      question: sanitizeUserText(qText, 240) || 'Xin quẻ soi sáng phương hướng ứng xử hiện tại',
       topic,
-      notes: notes.trim() || undefined,
+      notes: sanitizeUserText(notes, 300) || undefined,
       gregorianDate: now.toLocaleDateString('vi-VN'),
       localTime: now.toLocaleTimeString('vi-VN'),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -636,6 +637,8 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
     setMetadata(null);
     setAutoCoins([]);
     setActiveCoins(undefined);
+    setQuestion('');
+    setNotes('');
   };
 
   const partialAutoLines: LineType[] = Array.from({ length: 6 }, (_, i) => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { sanitizeMarkdownForDisplay } from '@/lib/security/sanitize';
 
 interface MarkdownRendererProps {
   content: string;
@@ -43,7 +44,8 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
   streaming = false,
 }) => {
-  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const safeContent = sanitizeMarkdownForDisplay(content);
+  const lines = safeContent.replace(/\r\n/g, '\n').split('\n');
   const blocks: React.ReactNode[] = [];
 
   let i = 0;

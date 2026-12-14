@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ShieldAlert, Trash2 } from 'lucide-react';
 import {
   getLocalReadingHistory,
   deleteReadingFromLocalMemory,
   clearLocalReadingHistory,
 } from '../../lib/memory/localReadingMemory';
+import { clearAllDeviceData } from '@/lib/storage/deviceCache';
 import type { SavedReading } from '../../lib/memory/localReadingMemory';
 import AIReadingDisplay from '../ui/AIReadingDisplay';
 import MarkdownRenderer from '../iching/MarkdownRenderer';
@@ -41,6 +42,8 @@ const JournalSection: React.FC = () => {
   const [selectedReading, setSelectedReading] = useState<SavedReading | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedReading | null>(null);
   const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [wipeDeviceOpen, setWipeDeviceOpen] = useState(false);
+  const [wipeNotice, setWipeNotice] = useState<string | null>(null);
 
   const loadHistory = () => {
     setHistory(getLocalReadingHistory());
@@ -61,6 +64,17 @@ const JournalSection: React.FC = () => {
     loadHistory();
     setSelectedReading(null);
     setClearAllOpen(false);
+  };
+
+  const handleWipeAllDeviceData = async () => {
+    clearLocalReadingHistory();
+    await clearAllDeviceData();
+    loadHistory();
+    setSelectedReading(null);
+    setWipeDeviceOpen(false);
+    setWipeNotice(
+      'Đã xóa sạch 100% hồ sơ lá số, lịch sử chiêm nghiệm, IndexedDB, localStorage và sessionStorage trên thiết bị này.',
+    );
   };
 
   const visibleHistory = filterTarotItems(history, tarotEnabled);
@@ -152,7 +166,7 @@ const JournalSection: React.FC = () => {
                   />
                 }
               >
-                Xóa tất cả
+                Xóa tất cả nhật ký
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
@@ -170,8 +184,51 @@ const JournalSection: React.FC = () => {
               </AlertDialogContent>
             </AlertDialog>
           )}
+
+          {/* Full Device Privacy Wipe Control (PHẦN 2.3) */}
+          <AlertDialog open={wipeDeviceOpen} onOpenChange={setWipeDeviceOpen}>
+            <AlertDialogTrigger
+              render={
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="text-xs font-semibold"
+                />
+              }
+            >
+              <ShieldAlert className="mr-1.5 size-3.5" />
+              Xóa sạch toàn bộ dữ liệu trên thiết bị này
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Xóa sạch 100% dữ liệu riêng tư trên thiết bị này?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Thao tác này sẽ xóa vĩnh viễn mọi hồ sơ lá số đã lưu, bài luận giải cache, nhật ký chiêm nghiệm,
+                  IndexedDB, localStorage và sessionStorage trên trình duyệt hiện tại. Rất hữu ích khi bạn sử dụng máy tính chung.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Hủy</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => void handleWipeAllDeviceData()}
+                >
+                  Xác nhận xóa sạch ngay
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
+
+      {wipeNotice && (
+        <div
+          role="status"
+          className="mb-6 rounded-xl border border-border-gold bg-accent/60 px-4 py-3 text-xs font-semibold text-foreground"
+        >
+          {wipeNotice}
+        </div>
+      )}
 
       {/* Saved Readings Grid */}
       {history.length === 0 ? (

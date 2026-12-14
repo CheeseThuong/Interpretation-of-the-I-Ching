@@ -18,16 +18,21 @@ import { cn } from '@/lib/utils';
 interface HybridBirthDateInputProps {
   calendarType: 'solar' | 'lunar';
   onCalendarTypeChange: (next: 'solar' | 'lunar') => void;
-  day: number;
-  month: number;
-  year: number;
+  day: number | null;
+  month: number | null;
+  year: number | null;
   isLeapMonth: boolean;
-  onDateChange: (next: { day: number; month: number; year: number; isLeapMonth: boolean }) => void;
+  onDateChange: (next: {
+    day: number | null;
+    month: number | null;
+    year: number | null;
+    isLeapMonth: boolean;
+  }) => void;
   /** Optional time section synced with date auto-advance */
   showTime?: boolean;
-  hour?: number;
-  minute?: number;
-  onTimeChange?: (next: { hour: number; minute: number }) => void;
+  hour?: number | null;
+  minute?: number | null;
+  onTimeChange?: (next: { hour: number | null; minute: number | null }) => void;
   onValidityChange?: (valid: boolean, error: string | null) => void;
   compact?: boolean;
   idPrefix?: string;
@@ -50,18 +55,18 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
   isLeapMonth,
   onDateChange,
   showTime = false,
-  hour = 9,
-  minute = 30,
+  hour = null,
+  minute = null,
   onTimeChange,
   onValidityChange,
   compact = false,
   idPrefix = 'zw',
 }) => {
-  const [dayText, setDayText] = useState(String(day).padStart(2, '0'));
-  const [monthText, setMonthText] = useState(String(month).padStart(2, '0'));
-  const [yearText, setYearText] = useState(String(year));
-  const [hourText, setHourText] = useState(String(hour).padStart(2, '0'));
-  const [minuteText, setMinuteText] = useState(String(minute).padStart(2, '0'));
+  const [dayText, setDayText] = useState(day !== null ? String(day).padStart(2, '0') : '');
+  const [monthText, setMonthText] = useState(month !== null ? String(month).padStart(2, '0') : '');
+  const [yearText, setYearText] = useState(year !== null ? String(year) : '');
+  const [hourText, setHourText] = useState(hour !== null ? String(hour).padStart(2, '0') : '');
+  const [minuteText, setMinuteText] = useState(minute !== null ? String(minute).padStart(2, '0') : '');
 
   const dayRef = useRef<HTMLInputElement>(null);
   const monthRef = useRef<HTMLInputElement>(null);
@@ -78,21 +83,38 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
     prevProps.minute !== minute
   ) {
     setPrevProps({ day, month, year, hour, minute });
-    if (prevProps.day !== day && Number(dayText) !== day) setDayText(String(day).padStart(2, '0'));
-    if (prevProps.month !== month && Number(monthText) !== month) setMonthText(String(month).padStart(2, '0'));
-    if (prevProps.year !== year && Number(yearText) !== year) setYearText(String(year));
-    if (prevProps.hour !== hour && Number(hourText) !== hour) setHourText(String(hour).padStart(2, '0'));
-    if (prevProps.minute !== minute && Number(minuteText) !== minute) setMinuteText(String(minute).padStart(2, '0'));
+    if (prevProps.day !== day && (day === null || Number(dayText) !== day)) {
+      setDayText(day !== null ? String(day).padStart(2, '0') : '');
+    }
+    if (prevProps.month !== month && (month === null || Number(monthText) !== month)) {
+      setMonthText(month !== null ? String(month).padStart(2, '0') : '');
+    }
+    if (prevProps.year !== year && (year === null || Number(yearText) !== year)) {
+      setYearText(year !== null ? String(year) : '');
+    }
+    if (prevProps.hour !== hour && (hour === null || Number(hourText) !== hour)) {
+      setHourText(hour !== null ? String(hour).padStart(2, '0') : '');
+    }
+    if (prevProps.minute !== minute && (minute === null || Number(minuteText) !== minute)) {
+      setMinuteText(minute !== null ? String(minute).padStart(2, '0') : '');
+    }
   }
 
   const parsedYear = Number(yearText);
   const parsedMonth = Number(monthText);
   const effectiveYear =
-    Number.isInteger(parsedYear) && parsedYear >= SUPPORTED_YEAR_MIN && parsedYear <= SUPPORTED_YEAR_MAX
+    yearText.length === 4 &&
+    Number.isInteger(parsedYear) &&
+    parsedYear >= SUPPORTED_YEAR_MIN &&
+    parsedYear <= SUPPORTED_YEAR_MAX
       ? parsedYear
-      : year;
+      : (year ?? 2000);
   const effectiveMonth =
-    Number.isInteger(parsedMonth) && parsedMonth >= 1 && parsedMonth <= 12 ? parsedMonth : month;
+    monthText !== '' && Number.isInteger(parsedMonth) && parsedMonth >= 1 && parsedMonth <= 12
+      ? parsedMonth
+      : (month ?? 1);
+
+  const isBlankStart = !dayText && !monthText && !yearText && (!showTime || (!hourText && !minuteText));
 
   const maxDaysInMonth =
     calendarType === 'lunar' ? 30 : getDaysInSolarMonth(effectiveYear, effectiveMonth);
@@ -136,8 +158,8 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
         month: Number(monthText),
         day: Number(dayText),
         isLeapMonth: calendarType === 'lunar' ? isLeapMonth : false,
-        hour: showTime ? Number(hourText) : hour,
-        minute: showTime ? Number(minuteText) : minute,
+        hour: showTime ? Number(hourText) : (hour ?? 12),
+        minute: showTime ? Number(minuteText || '0') : (minute ?? 0),
         timeStandard: 'local_clock',
         tyHourMode: DEFAULT_TUVI_RULE_CONFIG.tyHourMode,
         leapMonthRule: DEFAULT_TUVI_RULE_CONFIG.leapMonthRule,
@@ -211,9 +233,12 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
     const digits = raw.replace(/\D/g, '').slice(0, 2);
     setHourText(digits);
     const h = Number(digits);
-    const mi = Number(minuteText);
+    const mi = minuteText === '' ? 0 : Number(minuteText);
     if (digits !== '' && Number.isInteger(h) && h >= 0 && h <= 23) {
-      onTimeChange?.({ hour: h, minute: Number.isInteger(mi) && mi >= 0 && mi <= 59 ? mi : minute });
+      if (minuteText === '') setMinuteText('00');
+      onTimeChange?.({ hour: h, minute: Number.isInteger(mi) && mi >= 0 && mi <= 59 ? mi : 0 });
+    } else if (digits === '') {
+      onTimeChange?.({ hour: null, minute: minute });
     }
     if (digits.length === 2) {
       minuteRef.current?.focus();
@@ -227,15 +252,16 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
     const h = Number(hourText);
     const mi = Number(digits);
     if (digits !== '' && Number.isInteger(mi) && mi >= 0 && mi <= 59) {
-      onTimeChange?.({ hour: Number.isInteger(h) && h >= 0 && h <= 23 ? h : hour, minute: mi });
+      onTimeChange?.({ hour: hourText !== '' && Number.isInteger(h) && h >= 0 && h <= 23 ? h : hour, minute: mi });
     }
   };
 
-  const selectedBranchIdx = hourToBranchIndex(
-    Number.isInteger(Number(hourText)) && hourText !== '' && Number(hourText) >= 0 && Number(hourText) <= 23
-      ? Number(hourText)
-      : hour,
-  );
+  const selectedBranchIdx =
+    hourText !== '' && Number.isInteger(Number(hourText)) && Number(hourText) >= 0 && Number(hourText) <= 23
+      ? hourToBranchIndex(Number(hourText))
+      : hour !== null
+        ? hourToBranchIndex(hour)
+        : -1;
 
   const inputBaseClass =
     'h-11 w-full rounded-xl border border-input bg-background px-3 text-center font-mono text-base font-semibold tracking-wider text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20';
@@ -306,7 +332,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
               pattern="[0-9]*"
               autoComplete="bday-day"
               maxLength={2}
-              placeholder="15"
+              placeholder="DD"
               value={dayText}
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => handleDayType(e.target.value)}
@@ -321,14 +347,16 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
               <ChevronDown className="pointer-events-none size-4" aria-hidden="true" />
               <select
                 aria-label="Chọn nhanh ngày sinh"
-                value={Math.min(day, maxDaysInMonth)}
+                value={day !== null ? Math.min(day, maxDaysInMonth) : ''}
                 onChange={(e) => {
                   const d = Number(e.target.value);
+                  if (!d) return;
                   setDayText(String(d).padStart(2, '0'));
-                  onDateChange({ day: d, month: effectiveMonth, year: effectiveYear, isLeapMonth });
+                  onDateChange({ day: d, month, year, isLeapMonth });
                 }}
                 className={hiddenSelectClass}
               >
+                <option value="" disabled>Chọn ngày</option>
                 {daysOptions.map((d) => (
                   <option key={d} value={d}>
                     Ngày {String(d).padStart(2, '0')}
@@ -353,7 +381,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
               pattern="[0-9]*"
               autoComplete="bday-month"
               maxLength={2}
-              placeholder="08"
+              placeholder="MM"
               value={monthText}
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => handleMonthType(e.target.value)}
@@ -373,17 +401,19 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
               <ChevronDown className="pointer-events-none size-4" aria-hidden="true" />
               <select
                 aria-label="Chọn nhanh tháng sinh"
-                value={effectiveMonth}
+                value={month ?? ''}
                 onChange={(e) => {
                   const m = Number(e.target.value);
+                  if (!m) return;
                   const nextMax = calendarType === 'lunar' ? 30 : getDaysInSolarMonth(effectiveYear, m);
-                  const clampedDay = Math.min(day, nextMax);
+                  const clampedDay = day !== null ? Math.min(day, nextMax) : null;
                   setMonthText(String(m).padStart(2, '0'));
-                  if (clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
-                  onDateChange({ day: clampedDay, month: m, year: effectiveYear, isLeapMonth });
+                  if (clampedDay !== null && clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
+                  onDateChange({ day: clampedDay, month: m, year, isLeapMonth });
                 }}
                 className={hiddenSelectClass}
               >
+                <option value="" disabled>Chọn tháng</option>
                 {MONTHS_LIST.map((m) => (
                   <option key={m} value={m}>
                     Tháng {String(m).padStart(2, '0')}
@@ -408,7 +438,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
               pattern="[0-9]*"
               autoComplete="bday-year"
               maxLength={4}
-              placeholder="1995"
+              placeholder="YYYY"
               value={yearText}
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => handleYearType(e.target.value)}
@@ -423,17 +453,19 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
               <ChevronDown className="pointer-events-none size-4" aria-hidden="true" />
               <select
                 aria-label="Chọn nhanh năm sinh"
-                value={effectiveYear}
+                value={year ?? ''}
                 onChange={(e) => {
                   const y = Number(e.target.value);
+                  if (!y) return;
                   const nextMax = calendarType === 'lunar' ? 30 : getDaysInSolarMonth(y, effectiveMonth);
-                  const clampedDay = Math.min(day, nextMax);
+                  const clampedDay = day !== null ? Math.min(day, nextMax) : null;
                   setYearText(String(y));
-                  if (clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
-                  onDateChange({ day: clampedDay, month: effectiveMonth, year: y, isLeapMonth: false });
+                  if (clampedDay !== null && clampedDay !== day) setDayText(String(clampedDay).padStart(2, '0'));
+                  onDateChange({ day: clampedDay, month, year: y, isLeapMonth: false });
                 }}
                 className={hiddenSelectClass}
               >
+                <option value="" disabled>Chọn năm</option>
                 {YEARS_LIST.map((y) => (
                   <option key={y} value={y}>
                     Năm {y}
@@ -446,16 +478,16 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
       </div>
 
       {/* Lunar Leap Month Checkbox */}
-      {calendarType === 'lunar' && leapMonthForYear !== null && (
+      {calendarType === 'lunar' && year !== null && leapMonthForYear !== null && (
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gold/40 bg-accent/40 px-3 py-2 text-xs font-medium text-foreground">
           <input
             type="checkbox"
             checked={isLeapMonth}
             onChange={(e) =>
               onDateChange({
-                day: Math.min(day, 30),
-                month: effectiveMonth,
-                year: effectiveYear,
+                day: day !== null ? Math.min(day, 30) : null,
+                month,
+                year,
                 isLeapMonth: e.target.checked,
               })
             }
@@ -486,7 +518,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 maxLength={2}
-                placeholder="09"
+                placeholder="HH"
                 value={hourText}
                 onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => handleHourType(e.target.value)}
@@ -512,7 +544,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 maxLength={2}
-                placeholder="30"
+                placeholder="mm"
                 value={minuteText}
                 onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => handleMinuteType(e.target.value)}
@@ -533,7 +565,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
               </label>
               <select
                 id={`${idPrefix}-canh`}
-                value={selectedBranchIdx}
+                value={selectedBranchIdx >= 0 ? selectedBranchIdx : ''}
                 onChange={(e) => {
                   const info = CANH_GIO_LIST[Number(e.target.value)];
                   if (info) {
@@ -544,6 +576,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
                 }}
                 className="h-11 w-full rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground outline-none focus:border-primary"
               >
+                <option value="" disabled>— Chọn 12 Giờ Can Chi —</option>
                 {CANH_GIO_LIST.map((c) => (
                   <option key={c.branchIdx} value={c.branchIdx}>
                     Giờ {c.branch} ({c.rangeLabel})
@@ -556,7 +589,7 @@ export const HybridBirthDateInput: React.FC<HybridBirthDateInputProps> = ({
       )}
 
       {/* Inline Instant Validation OR Direct Solar <-> Lunar Preview */}
-      {validation.error ? (
+      {validation.error && !isBlankStart ? (
         <div
           role="alert"
           className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"

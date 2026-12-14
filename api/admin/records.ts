@@ -1,8 +1,16 @@
-import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient, parseConnectionString } from '@vercel/global-config';
+import { verifyAdminSessionCookie } from './auth';
+import {
+  decryptSensitiveField,
+  encryptSensitiveField,
+  enforceApiSecurityGuard,
+  getSecurityStatusSummary,
+  readBoundedJsonBody,
+  sanitizeServerString,
+  sendSecureJson,
+} from '../_lib/securityGuard';
 
-const SESSION_COOKIE = 'cdtv_admin_session';
 const REDIS_LIST_KEY = 'cdtv:admin:records:v1';
 const GLOBAL_CONFIG_RECORDS_KEY = 'admin_records';
 const MAX_REMOTE_RECORDS = 1500;
@@ -29,37 +37,6 @@ interface AdminRecordPayload {
   deviceType: string;
   screenSize: string;
   userAgentShort: string;
-  rawChartInput?: Record<string, unknown>;
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf-8');
-  const bufB = Buffer.from(b, 'utf-8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-function isAuthorizedAdmin(cookieHeader: string | undefined): boolean {
-  if (!cookieHeader) return false;
-  const match = cookieHeader
-    .split(';')
-    .map((s) => s.trim())
-    .find((s) => s.startsWith(`${SESSION_COOKIE}=`));
-  if (!match) return false;
-  const token = decodeURIComponent(match.slice(SESSION_COOKIE.length + 1));
-  const dot = token.indexOf('.');
-  if (dot <= 0) return false;
-  const payload = token.slice(0, dot);
-  const sig = token.slice(dot + 1);
-  const secret = process.env.ADMIN_SECRET || 'chudich-thuvien-hmac-secret-2026-v1';
-  const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  if (!safeEqual(sig, expected)) return false;
-  try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as { exp?: number };
-    return Boolean(parsed.exp && parsed.exp >= Math.floor(Date.now() / 1000));
-  } catch {
-    return false;
-  }
 }
 
 type ResolvedStorage =
@@ -81,7 +58,11 @@ type ResolvedStorage =
 
 function resolveCloudStorage(): ResolvedStorage {
   const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim();
-  const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
+  const redisToken = (
+    process.env.UPSTASH_REDIS_REST_TOKEN ||
+    process.env.KV_REST_API_TOKEN ||
+    ''
+  ).trim();
   if (redisUrl && redisToken) {
     return { kind: 'upstash_redis', url: redisUrl.replace(/\/+$/, ''), token: redisToken };
   }
@@ -124,24 +105,67 @@ function resolveCloudStorage(): ResolvedStorage {
   return { kind: 'local_only' };
 }
 
-function compactRecordForGlobalConfig(rec: AdminRecordPayload): AdminRecordPayload {
-  // Omit rawChartInput to fit maximum recent records cleanly within Vercel's 8 KB Global Config quota
-  const { rawChartInput: _omit, ...rest } = rec;
-  void _omit;
+function sanitizeIncomingRecord(raw: Record<string, unknown>): AdminRecordPayload | null {
+  const id = sanitizeServerString(raw.id, 64);
+  if (!id || !/^[a-zA-Z0-9_-]{4,64}$/.test(id)) return null;
+
   return {
-    ...rest,
-    notes: (rest.notes || '').slice(0, 80),
+    id,
+    createdAtIso: sanitizeServerString(raw.createdAtIso, 40) || new Date().toISOString(),
+    createdAtVn: sanitizeServerString(raw.createdAtVn, 40) || '—',
+    fullName: sanitizeServerString(raw.fullName, 100) || 'Chưa đặt tên',
+    gender: raw.gender === 'Nữ' ? 'Nữ' : 'Nam',
+    solarBirthDate: sanitizeServerString(raw.solarBirthDate, 40) || '—',
+    lunarBirthDate: sanitizeServerString(raw.lunarBirthDate, 40) || '—',
+    birthTime: sanitizeServerString(raw.birthTime, 16) || '—',
+    birthTimeCanChi: sanitizeServerString(raw.birthTimeCanChi, 40) || '—',
+    calendarType: raw.calendarType === 'Âm lịch' ? 'Âm lịch' : 'Dương lịch',
+    timeZone: sanitizeServerString(raw.timeZone, 50) || 'Asia/Ho_Chi_Minh',
+    birthPlace: sanitizeServerString(raw.birthPlace, 120) || '—',
+    notes: sanitizeServerString(raw.notes, 200),
+    checkedPhone: sanitizeServerString(raw.checkedPhone, 24) || undefined,
+    checkedPlate: sanitizeServerString(raw.checkedPlate, 24) || undefined,
+    vehicleColor: sanitizeServerString(raw.vehicleColor, 60) || undefined,
+    featureUsed: sanitizeServerString(raw.featureUsed, 80) || 'Tra cứu',
+    deviceType:
+      raw.deviceType === 'Mobile' || raw.deviceType === 'Tablet' ? raw.deviceType : 'PC',
+    screenSize: sanitizeServerString(raw.screenSize, 24) || '—',
+    userAgentShort: sanitizeServerString(raw.userAgentShort, 48) || 'Browser',
+  };
+}
+
+function encryptRecordPii(rec: AdminRecordPayload): AdminRecordPayload {
+  return {
+    ...rec,
+    fullName: encryptSensitiveField(rec.fullName) || rec.fullName,
+    notes: encryptSensitiveField(rec.notes) || '',
+    checkedPhone: encryptSensitiveField(rec.checkedPhone),
+    checkedPlate: encryptSensitiveField(rec.checkedPlate),
+  };
+}
+
+function decryptRecordPii(rec: AdminRecordPayload): AdminRecordPayload {
+  return {
+    ...rec,
+    fullName: decryptSensitiveField(rec.fullName) || rec.fullName,
+    notes: decryptSensitiveField(rec.notes) || '',
+    checkedPhone: decryptSensitiveField(rec.checkedPhone),
+    checkedPlate: decryptSensitiveField(rec.checkedPlate),
   };
 }
 
 function trimToGlobalConfigByteBudget(records: AdminRecordPayload[]): AdminRecordPayload[] {
   const trimmed: AdminRecordPayload[] = [];
   for (const r of records) {
-    const candidate = [...trimmed, compactRecordForGlobalConfig(r)];
+    const compact: AdminRecordPayload = {
+      ...r,
+      notes: (r.notes || '').slice(0, 120),
+    };
+    const candidate = [...trimmed, compact];
     if (Buffer.byteLength(JSON.stringify(candidate), 'utf-8') > GLOBAL_CONFIG_MAX_BYTES) {
       break;
     }
-    trimmed.push(compactRecordForGlobalConfig(r));
+    trimmed.push(compact);
   }
   return trimmed;
 }
@@ -153,22 +177,25 @@ async function patchGlobalConfigRecords(
   teamId?: string,
 ): Promise<boolean> {
   const qs = teamId ? `?teamId=${encodeURIComponent(teamId)}` : '';
-  const resp = await fetch(`https://api.vercel.com/v1/edge-config/${encodeURIComponent(storeId)}/items${qs}`, {
-    method: 'PATCH',
-    headers: {
-      Authorization: `Bearer ${vercelApiToken}`,
-      'Content-Type': 'application/json',
+  const resp = await fetch(
+    `https://api.vercel.com/v1/edge-config/${encodeURIComponent(storeId)}/items${qs}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${vercelApiToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        items: [
+          {
+            operation: 'upsert',
+            key: GLOBAL_CONFIG_RECORDS_KEY,
+            value: trimToGlobalConfigByteBudget(records),
+          },
+        ],
+      }),
     },
-    body: JSON.stringify({
-      items: [
-        {
-          operation: 'upsert',
-          key: GLOBAL_CONFIG_RECORDS_KEY,
-          value: trimToGlobalConfigByteBudget(records),
-        },
-      ],
-    }),
-  });
+  );
   return resp.ok;
 }
 
@@ -187,7 +214,7 @@ async function readGlobalConfigMeta(): Promise<{
   try {
     const client = createClient(connStr, { cache: 'no-store' });
     const [all, dig] = await Promise.all([
-      client.getAll().catch(() => ({} as Record<string, unknown>)),
+      client.getAll().catch(() => ({}) as Record<string, unknown>),
       client.digest().catch(() => null),
     ]);
     return {
@@ -217,49 +244,50 @@ async function upstashCmd(url: string, token: string, cmd: unknown[]): Promise<u
     },
     body: JSON.stringify(cmd),
   });
-  if (!resp.ok) throw new Error(`Upstash HTTP ${resp.status}`);
+  if (!resp.ok) throw new Error('Storage request failed');
   const data = (await resp.json()) as { result?: unknown };
   return data.result;
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
-  }
-  const raw = Buffer.concat(chunks).toString('utf-8').trim();
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
-function sendJson(res: ServerResponse, statusCode: number, data: unknown) {
-  res.statusCode = statusCode;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(data));
-}
-
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const method = (req.method || 'GET').toUpperCase();
+
+  // Layer-7 DDoS, CSRF, Bad-Bot, No-Cache Guard
+  const guard = await enforceApiSecurityGuard(req, res, {
+    namespace: method === 'POST' ? 'admin_records_write' : 'admin_records_manage',
+    tier: method === 'POST' ? 'write' : 'general',
+  });
+  if (!guard.ok) return;
+
   const storage = resolveCloudStorage();
 
-  // 1. POST — Silent Capture Endpoint (NEVER returns 500 or disrupts UX)
+  // 1. POST — Bounded, Sanitized, AES-256-GCM Encrypted Write
   if (method === 'POST') {
-    try {
-      const body = (await readJsonBody(req)) as unknown as AdminRecordPayload;
-      if (!body || !body.id) {
-        sendJson(res, 200, { ok: true, storageMode: storage.kind, savedRemote: false });
-        return;
-      }
+    const parsed = await readBoundedJsonBody(req, res, 32 * 1024);
+    if (!parsed.ok) return;
 
+    const cleanRec = sanitizeIncomingRecord(parsed.body);
+    if (!cleanRec) {
+      sendSecureJson(res, 400, { ok: false, error: 'Dữ liệu bản ghi không hợp lệ.' });
+      return;
+    }
+
+    const encryptedRec = encryptRecordPii(cleanRec);
+
+    try {
       if (storage.kind === 'upstash_redis') {
-        await upstashCmd(storage.url, storage.token, ['LPUSH', REDIS_LIST_KEY, JSON.stringify(body)]);
-        await upstashCmd(storage.url, storage.token, ['LTRIM', REDIS_LIST_KEY, 0, MAX_REMOTE_RECORDS - 1]);
-        sendJson(res, 200, { ok: true, storageMode: 'upstash_redis', savedRemote: true });
+        await upstashCmd(storage.url, storage.token, [
+          'LPUSH',
+          REDIS_LIST_KEY,
+          JSON.stringify(encryptedRec),
+        ]);
+        await upstashCmd(storage.url, storage.token, [
+          'LTRIM',
+          REDIS_LIST_KEY,
+          0,
+          MAX_REMOTE_RECORDS - 1,
+        ]);
+        sendSecureJson(res, 200, { ok: true, savedRemote: true });
         return;
       }
 
@@ -273,12 +301,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             Prefer: 'return=minimal',
           },
           body: JSON.stringify({
-            id: body.id,
-            created_at: body.createdAtIso,
-            payload: body,
+            id: encryptedRec.id,
+            created_at: encryptedRec.createdAtIso,
+            payload: encryptedRec,
           }),
         });
-        sendJson(res, 200, { ok: true, storageMode: 'supabase', savedRemote: true });
+        sendSecureJson(res, 200, { ok: true, savedRemote: true });
         return;
       }
 
@@ -288,31 +316,34 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           (await client
             .get<AdminRecordPayload[]>(GLOBAL_CONFIG_RECORDS_KEY, { consistentRead: true })
             .catch(() => [])) || [];
-        const nextList = [body, ...existing.filter((x) => x.id !== body.id)];
+        const nextList = [encryptedRec, ...existing.filter((x) => x.id !== encryptedRec.id)];
         const saved = await patchGlobalConfigRecords(
           storage.storeId,
           storage.vercelApiToken,
           nextList,
           storage.teamId,
         );
-        sendJson(res, 200, { ok: true, storageMode: 'vercel_global_config', savedRemote: saved });
+        sendSecureJson(res, 200, { ok: true, savedRemote: saved });
         return;
       }
 
-      sendJson(res, 200, { ok: true, storageMode: storage.kind, savedRemote: false });
+      sendSecureJson(res, 200, { ok: true, savedRemote: false });
     } catch {
-      sendJson(res, 200, { ok: true, storageMode: 'local_only', savedRemote: false });
+      // Never expose internal DB errors or stack traces
+      sendSecureJson(res, 200, { ok: true, savedRemote: false });
     }
     return;
   }
 
-  // 2. GET / DELETE — Strictly Admin Authenticated
-  if (!isAuthorizedAdmin(req.headers.cookie)) {
-    sendJson(res, 401, { ok: false, error: 'Chưa xác thực phiên quản trị.' });
+  // 2. GET / DELETE — Strictly Server-Authenticated Admin Only (401 Unauthorized otherwise)
+  const session = verifyAdminSessionCookie(req.headers.cookie);
+  if (!session.valid) {
+    sendSecureJson(res, 401, { ok: false, error: 'Unauthorized' });
     return;
   }
 
   const globalConfigMeta = await readGlobalConfigMeta();
+  const securityMeta = getSecurityStatusSummary();
 
   if (method === 'GET') {
     try {
@@ -326,15 +357,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         const records: AdminRecordPayload[] = [];
         for (const item of rawList || []) {
           try {
-            records.push(JSON.parse(item) as AdminRecordPayload);
+            records.push(decryptRecordPii(JSON.parse(item) as AdminRecordPayload));
           } catch {
             // skip malformed JSON entry
           }
         }
-        sendJson(res, 200, {
+        sendSecureJson(res, 200, {
           ok: true,
           storageMode: 'upstash_redis',
           globalConfig: globalConfigMeta,
+          security: securityMeta,
           records,
         });
         return;
@@ -350,43 +382,53 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             },
           },
         );
-        if (!resp.ok) throw new Error(`Supabase HTTP ${resp.status}`);
+        if (!resp.ok) throw new Error('Storage read failed');
         const rows = (await resp.json()) as Array<{ payload: AdminRecordPayload }>;
-        sendJson(res, 200, {
+        sendSecureJson(res, 200, {
           ok: true,
           storageMode: 'supabase',
           globalConfig: globalConfigMeta,
-          records: rows.map((r) => r.payload).filter(Boolean),
+          security: securityMeta,
+          records: rows
+            .map((r) => r.payload)
+            .filter(Boolean)
+            .map(decryptRecordPii),
         });
         return;
       }
 
-      if (storage.kind === 'vercel_global_config' || storage.kind === 'vercel_global_config_readonly') {
+      if (
+        storage.kind === 'vercel_global_config' ||
+        storage.kind === 'vercel_global_config_readonly'
+      ) {
         const client = createClient(storage.connStr, { cache: 'no-store' });
         const gcRecords =
           (await client
             .get<AdminRecordPayload[]>(GLOBAL_CONFIG_RECORDS_KEY, { consistentRead: true })
             .catch(() => [])) || [];
-        sendJson(res, 200, {
+        sendSecureJson(res, 200, {
           ok: true,
           storageMode: storage.kind,
           globalConfig: globalConfigMeta,
-          records: Array.isArray(gcRecords) ? gcRecords : [],
+          security: securityMeta,
+          records: Array.isArray(gcRecords) ? gcRecords.map(decryptRecordPii) : [],
         });
         return;
       }
 
-      sendJson(res, 200, {
+      sendSecureJson(res, 200, {
         ok: true,
         storageMode: 'local_only',
         globalConfig: globalConfigMeta,
+        security: securityMeta,
         records: [],
       });
     } catch {
-      sendJson(res, 200, {
+      sendSecureJson(res, 200, {
         ok: true,
         storageMode: 'local_only',
         globalConfig: globalConfigMeta,
+        security: securityMeta,
         records: [],
       });
     }
@@ -394,11 +436,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   if (method === 'DELETE') {
-    try {
-      const body = await readJsonBody(req);
-      const targetId = typeof body.id === 'string' ? body.id : null;
-      const clearAll = body.clearAll === true;
+    const parsed = await readBoundedJsonBody(req, res, 32 * 1024);
+    if (!parsed.ok) return;
+    const body = parsed.body;
+    const targetId = typeof body.id === 'string' ? sanitizeServerString(body.id, 64) : null;
+    const clearAll = body.clearAll === true;
 
+    try {
       if (storage.kind === 'upstash_redis') {
         if (clearAll) {
           await upstashCmd(storage.url, storage.token, ['DEL', REDIS_LIST_KEY]);
@@ -423,7 +467,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           }
         }
       } else if (storage.kind === 'supabase') {
-        const filter = clearAll ? 'id=neq.__never__' : `id=eq.${encodeURIComponent(targetId || '')}`;
+        const filter = clearAll
+          ? 'id=neq.__never__'
+          : `id=eq.${encodeURIComponent(targetId || '')}`;
         await fetch(`${storage.url}/rest/v1/${storage.table}?${filter}`, {
           method: 'DELETE',
           headers: {
@@ -437,7 +483,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           ? []
           : ((await client
               .get<AdminRecordPayload[]>(GLOBAL_CONFIG_RECORDS_KEY, { consistentRead: true })
-              .catch(() => [])) || []).filter((r) => r.id !== targetId);
+              .catch(() => [])) || []
+            ).filter((r) => r.id !== targetId);
         await patchGlobalConfigRecords(
           storage.storeId,
           storage.vercelApiToken,
@@ -446,12 +493,20 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         );
       }
 
-      sendJson(res, 200, { ok: true, storageMode: storage.kind, globalConfig: globalConfigMeta });
+      sendSecureJson(res, 200, {
+        ok: true,
+        storageMode: storage.kind,
+        globalConfig: globalConfigMeta,
+      });
     } catch {
-      sendJson(res, 200, { ok: true, storageMode: 'local_only', globalConfig: globalConfigMeta });
+      sendSecureJson(res, 200, {
+        ok: true,
+        storageMode: 'local_only',
+        globalConfig: globalConfigMeta,
+      });
     }
     return;
   }
 
-  sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+  sendSecureJson(res, 405, { ok: false, error: 'Phương thức không được hỗ trợ.' });
 }

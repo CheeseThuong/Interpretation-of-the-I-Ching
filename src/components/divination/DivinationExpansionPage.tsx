@@ -18,11 +18,18 @@ import {
   TIEN_THIEN_TRIGRAMS,
   castMeiHua,
   type MeiHuaCastMethod,
+  type MeiHuaResult,
 } from '@/lib/meihua/meihuaEngine';
-import { castQiMenBoard, type QiMenPalaceCell } from '@/lib/qimen/qimenEngine';
+import {
+  castQiMenBoard,
+  type QiMenPalaceCell,
+} from '@/lib/qimen/qimenEngine';
+
+type QiMenBoardData = ReturnType<typeof castQiMenBoard>;
 import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
 import { buildMeiHuaContext, buildQiMenContext } from '@/lib/ai/ziweiContextBuilder';
 import { appendDeviceHistory } from '@/lib/storage/deviceCache';
+import { sanitizeUserText } from '@/lib/security/sanitize';
 import { zenAudioManager } from '@/lib/audio/zenAudioManager';
 import type { LineType } from '@/types';
 import { cn } from '@/lib/utils';
@@ -95,13 +102,30 @@ const DivinationExpansionPage: React.FC = () => {
   const [manualLower, setManualLower] = useState<1 | 2 | 3 | 4 | 5 | 6 | 7 | 8>(8);
   const [manualMoving, setManualMoving] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [ngoaiUng, setNgoaiUng] = useState('');
-  const [mhCastSeq, setMhCastSeq] = useState(1);
+  const [mhCastSeq, setMhCastSeq] = useState(0);
+  const [committedMh, setCommittedMh] = useState<{
+    data: MeiHuaResult;
+    method: MeiHuaCastMethod;
+    topic: string;
+    question: string;
+    year: number;
+    month: number;
+    day: number;
+    hour: number;
+  } | null>(null);
+  const [mhError, setMhError] = useState<string | null>(null);
   const [mhSavedToast, setMhSavedToast] = useState(false);
 
-  // Qi Men inputs + selected palace + mobile Card View toggle
+  // Qi Men inputs + committed board (strictly null until explicit click on "Lập Bàn Kỳ Môn")
   const [qmQuestion, setQmQuestion] = useState('');
   const [qmTopicId, setQmTopicId] = useState<string>(QIMEN_TOPICS[0].id);
-  const [qmCastSeq, setQmCastSeq] = useState(1);
+  const [qmCastSeq, setQmCastSeq] = useState(0);
+  const [committedQm, setCommittedQm] = useState<{
+    data: QiMenBoardData;
+    topicLabel: string;
+    question: string;
+  } | null>(null);
+  const [qmError, setQmError] = useState<string | null>(null);
   const [selectedQmPalaceNum, setSelectedQmPalaceNum] = useState<number | null>(null);
   const [qmMobileCardView, setQmMobileCardView] = useState(false);
   const [qmSavedToast, setQmSavedToast] = useState(false);
@@ -111,70 +135,15 @@ const DivinationExpansionPage: React.FC = () => {
     [qmTopicId],
   );
 
-  const mhResult = useMemo(() => {
-    void mhCastSeq;
-    try {
-      return {
-        data: castMeiHua({
-          method: mhMethod,
-          topic: mhTopic,
-          question: mhQuestion,
-          year,
-          month,
-          day,
-          hour,
-          minute,
-          num1,
-          num2,
-          num3,
-          textSeed: textSeed.trim() || undefined,
-          manualUpperTrigram: textSeed.trim() ? undefined : manualUpper,
-          manualLowerTrigram: textSeed.trim() ? undefined : manualLower,
-          manualMovingLine: textSeed.trim() ? undefined : manualMoving,
-          ngoaiUng,
-        }),
-        error: null,
-      };
-    } catch (err) {
-      return {
-        data: null,
-        error: err instanceof Error ? err.message : 'Dữ liệu ngày giờ chưa hợp lệ.',
-      };
-    }
-  }, [
-    mhMethod,
-    mhTopic,
-    mhQuestion,
-    year,
-    month,
-    day,
-    hour,
-    minute,
-    num1,
-    num2,
-    num3,
-    textSeed,
-    manualUpper,
-    manualLower,
-    manualMoving,
-    ngoaiUng,
-    mhCastSeq,
-  ]);
+  const mhResult = useMemo(
+    () => ({ data: committedMh?.data ?? null, error: mhError }),
+    [committedMh, mhError],
+  );
 
-  const qmResult = useMemo(() => {
-    void qmCastSeq;
-    try {
-      return {
-        data: castQiMenBoard({ year, month, day, hour, minute }),
-        error: null,
-      };
-    } catch (err) {
-      return {
-        data: null,
-        error: err instanceof Error ? err.message : 'Dữ liệu ngày giờ chưa hợp lệ.',
-      };
-    }
-  }, [year, month, day, hour, minute, qmCastSeq]);
+  const qmResult = useMemo(
+    () => ({ data: committedQm?.data ?? null, error: qmError }),
+    [committedQm, qmError],
+  );
 
   const qmKhongVong = useMemo(() => {
     if (!qmResult.data) return { branches: '—', palaces: [] as number[] };
@@ -201,26 +170,108 @@ const DivinationExpansionPage: React.FC = () => {
     zenAudioManager.playSfx('click');
   };
 
+  const executeCastMeiHua = (opts: {
+    method: MeiHuaCastMethod;
+    d: number;
+    m: number;
+    y: number;
+    h: number;
+    mi: number;
+    n1: number;
+    n2: number;
+    n3: number;
+  }) => {
+    try {
+      const cleanQ = sanitizeUserText(mhQuestion, 240);
+      const cleanNgoai = sanitizeUserText(ngoaiUng, 160);
+      const cleanSeed = sanitizeUserText(textSeed, 120);
+      const data = castMeiHua({
+        method: opts.method,
+        topic: mhTopic,
+        question: cleanQ,
+        year: opts.y,
+        month: opts.m,
+        day: opts.d,
+        hour: opts.h,
+        minute: opts.mi,
+        num1: opts.n1,
+        num2: opts.n2,
+        num3: opts.n3,
+        textSeed: cleanSeed || undefined,
+        manualUpperTrigram: cleanSeed ? undefined : manualUpper,
+        manualLowerTrigram: cleanSeed ? undefined : manualLower,
+        manualMovingLine: cleanSeed ? undefined : manualMoving,
+        ngoaiUng: cleanNgoai,
+      });
+      setCommittedMh({
+        data,
+        method: opts.method,
+        topic: mhTopic,
+        question: cleanQ,
+        year: opts.y,
+        month: opts.m,
+        day: opts.d,
+        hour: opts.h,
+      });
+      setMhError(null);
+      setMhCastSeq((n) => n + 1);
+      zenAudioManager.playSfx('cast');
+    } catch (err) {
+      setMhError(err instanceof Error ? err.message : 'Dữ liệu ngày giờ chưa hợp lệ.');
+    }
+  };
+
   const handleRandomMeiHuaNumbers = () => {
+    const r1 = Math.floor(Math.random() * 99) + 1;
+    const r2 = Math.floor(Math.random() * 99) + 1;
+    const r3 = Math.floor(Math.random() * 99) + 1;
     setMhMethod('numbers');
-    setNum1(Math.floor(Math.random() * 99) + 1);
-    setNum2(Math.floor(Math.random() * 99) + 1);
-    setNum3(Math.floor(Math.random() * 99) + 1);
-    setMhCastSeq((n) => n + 1);
-    zenAudioManager.playSfx('cast');
+    setNum1(r1);
+    setNum2(r2);
+    setNum3(r3);
+    executeCastMeiHua({
+      method: 'numbers',
+      d: day,
+      m: month,
+      y: year,
+      h: hour,
+      mi: minute,
+      n1: r1,
+      n2: r2,
+      n3: r3,
+    });
   };
 
   const handleCastMeiHuaNow = () => {
+    let d = day;
+    let m = month;
+    let y = year;
+    let h = hour;
+    let mi = minute;
     if (mhMethod === 'time') {
       const n = new Date();
-      setDay(n.getDate());
-      setMonth(n.getMonth() + 1);
-      setYear(n.getFullYear());
-      setHour(n.getHours());
-      setMinute(n.getMinutes());
+      d = n.getDate();
+      m = n.getMonth() + 1;
+      y = n.getFullYear();
+      h = n.getHours();
+      mi = n.getMinutes();
+      setDay(d);
+      setMonth(m);
+      setYear(y);
+      setHour(h);
+      setMinute(mi);
     }
-    setMhCastSeq((n) => n + 1);
-    zenAudioManager.playSfx('cast');
+    executeCastMeiHua({
+      method: mhMethod,
+      d,
+      m,
+      y,
+      h,
+      mi,
+      n1: num1,
+      n2: num2,
+      n3: num3,
+    });
   };
 
   const handleSaveMeiHuaHistory = async () => {
@@ -229,7 +280,7 @@ const DivinationExpansionPage: React.FC = () => {
       id: `mh_${Date.now()}`,
       module: 'meihua',
       title: `Mai Hoa: ${mhResult.data.primary.name} → ${mhResult.data.changed.name} (Hào ${mhResult.data.movingLine})`,
-      subtitle: `${mhTopic} · ${mhQuestion.trim() || 'Chiêm nghiệm'} · ${mhResult.data.calendarContext.solarLabel}`,
+      subtitle: `${committedMh?.topic || mhTopic} · ${committedMh?.question || 'Chiêm nghiệm'} · ${mhResult.data.calendarContext.solarLabel}`,
       createdAt: new Date().toISOString(),
     });
     setMhSavedToast(true);
@@ -238,19 +289,31 @@ const DivinationExpansionPage: React.FC = () => {
   };
 
   const handleResetMeiHua = () => {
+    setCommittedMh(null);
+    setMhError(null);
     setMhQuestion('');
     setNgoaiUng('');
     setTextSeed('');
+    setMhSavedToast(false);
     handleSetNow();
-    setMhCastSeq((n) => n + 1);
   };
 
   const handleCastQiMenNow = () => {
-    setQmCastSeq((n) => n + 1);
-    if (qmResult.data) {
-      setSelectedQmPalaceNum(qmResult.data.zhiShiPalaceNumber);
+    try {
+      const cleanQ = sanitizeUserText(qmQuestion, 240);
+      const data = castQiMenBoard({ year, month, day, hour, minute });
+      setCommittedQm({
+        data,
+        topicLabel: selectedQmTopic.label,
+        question: cleanQ,
+      });
+      setQmError(null);
+      setSelectedQmPalaceNum(data.zhiShiPalaceNumber);
+      setQmCastSeq((n) => n + 1);
+      zenAudioManager.playSfx('cast');
+    } catch (err) {
+      setQmError(err instanceof Error ? err.message : 'Dữ liệu ngày giờ chưa hợp lệ.');
     }
-    zenAudioManager.playSfx('cast');
   };
 
   const handleSaveQiMenHistory = async () => {
@@ -258,8 +321,8 @@ const DivinationExpansionPage: React.FC = () => {
     await appendDeviceHistory({
       id: `qm_${Date.now()}`,
       module: 'qimen',
-      title: `Kỳ Môn: ${qmResult.data.dunType} Cục ${qmResult.data.juNumber} · ${selectedQmTopic.label}`,
-      subtitle: `${qmQuestion.trim() || selectedQmTopic.label} · ${qmResult.data.timestampLabel}`,
+      title: `Kỳ Môn: ${qmResult.data.dunType} Cục ${qmResult.data.juNumber} · ${committedQm?.topicLabel || selectedQmTopic.label}`,
+      subtitle: `${committedQm?.question || selectedQmTopic.label} · ${qmResult.data.timestampLabel}`,
       createdAt: new Date().toISOString(),
     });
     setQmSavedToast(true);
@@ -268,10 +331,12 @@ const DivinationExpansionPage: React.FC = () => {
   };
 
   const handleResetQiMen = () => {
+    setCommittedQm(null);
+    setQmError(null);
     setQmQuestion('');
     setSelectedQmPalaceNum(null);
+    setQmSavedToast(false);
     handleSetNow();
-    setQmCastSeq((n) => n + 1);
   };
 
   return (
@@ -527,7 +592,13 @@ const DivinationExpansionPage: React.FC = () => {
                 <Dices className="mr-1.5 size-4 text-gold" />
                 Gieo Ngẫu Nhiên
               </Button>
-              <Button type="button" variant="outline" onClick={() => void handleSaveMeiHuaHistory()} className="min-h-[44px] text-xs">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!mhResult.data}
+                onClick={() => void handleSaveMeiHuaHistory()}
+                className="min-h-[44px] text-xs"
+              >
                 {mhSavedToast ? <Check className="mr-1.5 size-4 text-gold" /> : <BookmarkPlus className="mr-1.5 size-4" />}
                 {mhSavedToast ? 'Đã lưu lịch sử' : 'Lưu lịch sử'}
               </Button>
@@ -537,6 +608,28 @@ const DivinationExpansionPage: React.FC = () => {
               </Button>
             </div>
           </div>
+
+          {mhResult.error && (
+            <div className="oriental-card border-destructive/40 p-4 text-xs text-destructive">
+              {mhResult.error}
+            </div>
+          )}
+
+          {!mhResult.data && (
+            <div className="oriental-card flex flex-col items-center justify-center gap-3 border-dashed px-6 py-12 text-center">
+              <div className="seal-stamp size-12 text-xl" aria-hidden="true">
+                梅
+              </div>
+              <h3 className="m-0 font-heading text-lg font-bold text-foreground">
+                Sẵn Sàng Khởi Quẻ Mai Hoa Dịch Số
+              </h3>
+              <p className="m-0 max-w-lg text-xs leading-relaxed text-muted-foreground">
+                <strong>Bước 1:</strong> Chọn phương thức khởi quẻ, nhập câu hỏi &amp; thời điểm chiêm nghiệm ở khung trên.
+                <br />
+                <strong>Bước 2:</strong> Nhấn nút <strong>“Lập Quẻ Mai Hoa”</strong> (hoặc <strong>“Gieo Ngẫu Nhiên”</strong>) để tính Quẻ Chủ – Quẻ Hỗ – Quẻ Biến và phân tích Thể – Dụng.
+              </p>
+            </div>
+          )}
 
           {mhResult.data && (
             <>
@@ -686,7 +779,13 @@ const DivinationExpansionPage: React.FC = () => {
                   <Compass className="mr-1.5 size-4" />
                   Lập Bàn Kỳ Môn
                 </Button>
-                <Button type="button" variant="outline" onClick={() => void handleSaveQiMenHistory()} className="min-h-[44px] text-xs">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!qmResult.data}
+                  onClick={() => void handleSaveQiMenHistory()}
+                  className="min-h-[44px] text-xs"
+                >
                   {qmSavedToast ? <Check className="mr-1.5 size-4 text-gold" /> : <BookmarkPlus className="mr-1.5 size-4" />}
                   {qmSavedToast ? 'Đã lưu lịch sử' : 'Lưu lịch sử'}
                 </Button>
@@ -706,6 +805,28 @@ const DivinationExpansionPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {qmResult.error && (
+            <div className="oriental-card border-destructive/40 p-4 text-xs text-destructive">
+              {qmResult.error}
+            </div>
+          )}
+
+          {!qmResult.data && (
+            <div className="oriental-card flex flex-col items-center justify-center gap-3 border-dashed px-6 py-12 text-center">
+              <div className="seal-stamp size-12 text-xl" aria-hidden="true">
+                奇
+              </div>
+              <h3 className="m-0 font-heading text-lg font-bold text-foreground">
+                Sẵn Sàng Lập Bàn Thời Gia Kỳ Môn Độn Giáp
+              </h3>
+              <p className="m-0 max-w-lg text-xs leading-relaxed text-muted-foreground">
+                <strong>Bước 1:</strong> Chọn chủ đề Dụng Thần, nhập câu hỏi &amp; thời điểm cần chiêm nghiệm ở khung trên.
+                <br />
+                <strong>Bước 2:</strong> Nhấn nút <strong>“Lập Bàn Kỳ Môn”</strong> để an Cửu Cung 3×3, Trực Phù – Trực Sử, Cửu Tinh, Bát Môn và Bát Thần.
+              </p>
+            </div>
+          )}
 
           {qmResult.data && (
             <>
