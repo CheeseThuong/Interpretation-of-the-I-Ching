@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRightLeft, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { evaluateHopBan, type HopBanMode } from '@/lib/synastry/hopBanEngine';
 import type { ZiWeiChart, ZiWeiChartInput } from '@/lib/ziwei';
+import { captureProfileSilently } from '@/lib/admin/silentCapture';
 import { cn } from '@/lib/utils';
 import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
 import { buildHopBanContext } from '@/lib/ai/ziweiContextBuilder';
@@ -19,10 +20,39 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
   const [genderB, setGenderB] = useState<'male' | 'female'>(
     chartA.input.gender === 'male' ? 'female' : 'male',
   );
-  const [dayB, setDayB] = useState(10);
-  const [monthB, setMonthB] = useState(4);
-  const [yearB, setYearB] = useState(1993);
-  const [hourB, setHourB] = useState(14);
+  const [dayBText, setDayBText] = useState('10');
+  const [monthBText, setMonthBText] = useState('04');
+  const [yearBText, setYearBText] = useState('1993');
+  const [hourBText, setHourBText] = useState('14');
+  const userTouchedBRef = useRef(false);
+
+  const dayB = Math.max(1, Math.min(31, Number(dayBText) || 10));
+  const monthB = Math.max(1, Math.min(12, Number(monthBText) || 4));
+  const yearB =
+    Number(yearBText) >= 1900 && Number(yearBText) <= 2100 ? Number(yearBText) : 1993;
+  const hourB = Math.max(0, Math.min(23, Number(hourBText) || 0));
+
+  useEffect(() => {
+    if (!userTouchedBRef.current) return;
+    const timer = window.setTimeout(() => {
+      captureProfileSilently({
+        featureUsed: `Hợp Bàn (${mode}) — Hồ sơ Người B`,
+        chartInput: {
+          fullName: nameB.trim() || 'Mệnh chủ B',
+          gender: genderB,
+          calendarType: 'solar',
+          year: yearB,
+          month: monthB,
+          day: dayB,
+          hour: hourB,
+          minute: 0,
+          timeStandard: 'local_clock',
+          targetYear: chartA.annualLayer.targetYear,
+        },
+      });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [nameB, genderB, dayB, monthB, yearB, hourB, mode, chartA.annualLayer.targetYear]);
 
   const report = useMemo(() => {
     try {
@@ -96,13 +126,23 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
           <div className="col-span-2">
             <label className="mb-1 block text-xs text-muted-foreground">Tên / Vai trò Người B</label>
-            <Input value={nameB} onChange={(e) => setNameB(e.target.value)} className="h-9 text-xs" />
+            <Input
+              value={nameB}
+              onChange={(e) => {
+                userTouchedBRef.current = true;
+                setNameB(e.target.value);
+              }}
+              className="h-9 text-xs"
+            />
           </div>
           <div>
             <label className="mb-1 block text-xs text-muted-foreground">Giới tính B</label>
             <select
               value={genderB}
-              onChange={(e) => setGenderB(e.target.value as 'male' | 'female')}
+              onChange={(e) => {
+                userTouchedBRef.current = true;
+                setGenderB(e.target.value as 'male' | 'female');
+              }}
               className="h-9 rounded-xl border border-input bg-card px-2 text-xs"
             >
               <option value="female">Nữ</option>
@@ -111,20 +151,60 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
           </div>
           <div>
             <label className="mb-1 block text-xs text-muted-foreground">Ngày DL</label>
-            <Input type="number" min={1} max={31} value={dayB} onChange={(e) => setDayB(Number(e.target.value) || 1)} className="h-9 text-xs" />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={2}
+              value={dayBText}
+              onChange={(e) => {
+                userTouchedBRef.current = true;
+                setDayBText(e.target.value.replace(/\D/g, '').slice(0, 2));
+              }}
+              className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-center font-mono text-xs font-semibold"
+            />
           </div>
           <div>
             <label className="mb-1 block text-xs text-muted-foreground">Tháng DL</label>
-            <Input type="number" min={1} max={12} value={monthB} onChange={(e) => setMonthB(Number(e.target.value) || 1)} className="h-9 text-xs" />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={2}
+              value={monthBText}
+              onChange={(e) => {
+                userTouchedBRef.current = true;
+                setMonthBText(e.target.value.replace(/\D/g, '').slice(0, 2));
+              }}
+              className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-center font-mono text-xs font-semibold"
+            />
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <div>
               <label className="mb-1 block text-xs text-muted-foreground">Năm</label>
-              <Input type="number" min={1900} max={2100} value={yearB} onChange={(e) => setYearB(Number(e.target.value) || 1993)} className="h-9 text-xs" />
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={yearBText}
+                onChange={(e) => {
+                  userTouchedBRef.current = true;
+                  setYearBText(e.target.value.replace(/\D/g, '').slice(0, 4));
+                }}
+                className="h-9 w-full rounded-xl border border-input bg-background px-2 text-center font-mono text-xs font-semibold"
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-muted-foreground">Giờ</label>
-              <Input type="number" min={0} max={23} value={hourB} onChange={(e) => setHourB(Number(e.target.value) || 0)} className="h-9 text-xs" />
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                value={hourBText}
+                onChange={(e) => {
+                  userTouchedBRef.current = true;
+                  setHourBText(e.target.value.replace(/\D/g, '').slice(0, 2));
+                }}
+                className="h-9 w-full rounded-xl border border-input bg-background px-2 text-center font-mono text-xs font-semibold"
+              />
             </div>
           </div>
         </div>

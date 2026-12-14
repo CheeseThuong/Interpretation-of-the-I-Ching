@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Calendar,
   Clock,
   Compass,
   MapPin,
@@ -13,12 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
-  CANH_GIO_LIST,
   PERIOD_PRESETS,
   SUPPORTED_YEAR_MAX,
   SUPPORTED_YEAR_MIN,
-  getLeapMonthOfLunarYear,
-  hourToBranchIndex,
   isValidSolarDate,
   resolveBirthTimeCandidates,
   resolveZiWeiCalendar,
@@ -28,6 +24,7 @@ import {
   type BirthTimeAccuracyMode,
   type TimeStandard,
 } from '@/lib/calendar';
+import { HybridBirthDateInput } from './HybridBirthDateInput';
 import {
   DEFAULT_TUVI_RULE_CONFIG,
   NAM_PHAI_VN_PROFILE,
@@ -132,11 +129,8 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
     initialInput?.ruleConfig?.yearBoundary ?? DEFAULT_TUVI_RULE_CONFIG.yearBoundary,
   );
 
+  const [dateTimeValid, setDateTimeValid] = useState(true);
   const placeResults = useMemo(() => searchBirthPlaces(placeQuery).slice(0, 8), [placeQuery]);
-  const leapMonthForYear = useMemo(
-    () => (calendarType === 'lunar' ? getLeapMonthOfLunarYear(year) : null),
-    [calendarType, year],
-  );
 
   // Bidirectional calendar conversion & live preview (shares exact `resolveZiWeiCalendar` pipeline)
   const preview = useMemo(() => {
@@ -205,11 +199,9 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
     [accuracyMode, hour, periodPreset],
   );
 
-  const selectedBranchIdx = hourToBranchIndex(hour);
-
   const handleSubmit = (e: React.FormEvent, forceExplorer = false) => {
     e.preventDefault();
-    if (preview.error) return;
+    if (!dateTimeValid || preview.error) return;
     const effectiveMode: BirthTimeAccuracyMode = forceExplorer ? 'unknown' : accuracyMode;
     const resolved = resolveBirthTimeCandidates({
       mode: effectiveMode,
@@ -317,96 +309,33 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           </div>
         </div>
 
-        {/* 2. Calendar Type & Date */}
-        <div className="space-y-3 rounded-xl border border-border bg-card-soft/50 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <Calendar className="size-4 text-primary" />
-              Ngày tháng năm sinh
-            </span>
-            <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-              {(
-                [
-                  { id: 'solar', label: 'Dương lịch' },
-                  { id: 'lunar', label: 'Âm lịch' },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setCalendarType(t.id);
-                    setIsLeapMonth(false);
-                  }}
-                  className={cn(
-                    'rounded-md px-3 py-1 text-xs font-semibold transition-colors',
-                    calendarType === t.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label htmlFor="zw-day" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Ngày
-              </label>
-              <Input
-                id="zw-day"
-                type="number"
-                min={1}
-                max={31}
-                value={day}
-                onChange={(e) => setDay(Number(e.target.value) || 1)}
-              />
-            </div>
-            <div>
-              <label htmlFor="zw-month" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Tháng
-              </label>
-              <Input
-                id="zw-month"
-                type="number"
-                min={1}
-                max={12}
-                value={month}
-                onChange={(e) => setMonth(Number(e.target.value) || 1)}
-              />
-            </div>
-            <div>
-              <label htmlFor="zw-year" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Năm ({SUPPORTED_YEAR_MIN}–{SUPPORTED_YEAR_MAX})
-              </label>
-              <Input
-                id="zw-year"
-                type="number"
-                min={SUPPORTED_YEAR_MIN}
-                max={SUPPORTED_YEAR_MAX}
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value) || 1990)}
-              />
-            </div>
-          </div>
-
-          {calendarType === 'lunar' && leapMonthForYear !== null && (
-            <label className="mt-1 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-              <input
-                type="checkbox"
-                checked={isLeapMonth}
-                onChange={(e) => setIsLeapMonth(e.target.checked)}
-                className="size-4 w-auto accent-[var(--primary)]"
-              />
-              <span>
-                Tháng nhuận âm lịch (Năm {year} có tháng {leapMonthForYear} nhuận)
-              </span>
-            </label>
-          )}
-        </div>
+        {/* 2. Smart Hybrid Birth Date & Time Input (Direct Typing + Quick Select + Solar/Lunar Sync) */}
+        <HybridBirthDateInput
+          calendarType={calendarType}
+          onCalendarTypeChange={(next) => {
+            setCalendarType(next);
+            setIsLeapMonth(false);
+          }}
+          day={day}
+          month={month}
+          year={year}
+          isLeapMonth={isLeapMonth}
+          onDateChange={({ day: d, month: m, year: y, isLeapMonth: leap }) => {
+            setDay(d);
+            setMonth(m);
+            setYear(y);
+            setIsLeapMonth(leap);
+          }}
+          showTime={accuracyMode === 'exact'}
+          hour={hour}
+          minute={minute}
+          onTimeChange={({ hour: h, minute: mi }) => {
+            setHour(h);
+            setMinute(mi);
+          }}
+          onValidityChange={(valid) => setDateTimeValid(valid)}
+          idPrefix="zw"
+        />
 
         {/* 3. Birth Time Accuracy Modes */}
         <div className="space-y-3 rounded-xl border border-border bg-card-soft/50 p-4">
@@ -442,59 +371,9 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           </div>
 
           {accuracyMode === 'exact' && (
-            <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="zw-hour" className="mb-1 block text-xs text-muted-foreground">
-                    Giờ (0–23)
-                  </label>
-                  <Input
-                    id="zw-hour"
-                    type="number"
-                    min={0}
-                    max={23}
-                    value={hour}
-                    onChange={(e) => setHour(Math.max(0, Math.min(23, Number(e.target.value) || 0)))}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="zw-minute" className="mb-1 block text-xs text-muted-foreground">
-                    Phút (0–59)
-                  </label>
-                  <Input
-                    id="zw-minute"
-                    type="number"
-                    min={0}
-                    max={59}
-                    value={minute}
-                    onChange={(e) => setMinute(Math.max(0, Math.min(59, Number(e.target.value) || 0)))}
-                  />
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="zw-canh" className="mb-1 block text-xs text-muted-foreground">
-                    Canh giờ Địa Chi
-                  </label>
-                  <select
-                    id="zw-canh"
-                    value={selectedBranchIdx}
-                    onChange={(e) => {
-                      const info = CANH_GIO_LIST[Number(e.target.value)];
-                      if (info) {
-                        setHour(info.representativeHour);
-                        setMinute(0);
-                      }
-                    }}
-                    className="h-10 rounded-xl border border-input bg-card pl-3 pr-9 text-sm"
-                  >
-                    {CANH_GIO_LIST.map((c) => (
-                      <option key={c.branchIdx} value={c.branchIdx}>
-                        Giờ {c.branch} ({c.rangeLabel})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
+            <p className="m-0 text-xs text-muted-foreground">
+              Đã bật ô nhập nhanh <strong>Giờ : Phút</strong> &amp; <strong>12 Giờ Can Chi</strong> ở khung trên (đồng bộ 2 chiều, tự chuyển ô khi gõ đủ số).
+            </p>
           )}
 
           {accuracyMode === 'period' && (
@@ -952,7 +831,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           <Button
             type="submit"
             size="lg"
-            disabled={Boolean(preview.error)}
+            disabled={!dateTimeValid || Boolean(preview.error)}
             className="h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:opacity-95"
           >
             <Sparkles className="mr-2 size-4" />
@@ -975,7 +854,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           <Button
             type="button"
             variant="outline"
-            disabled={Boolean(preview.error)}
+            disabled={!dateTimeValid || Boolean(preview.error)}
             onClick={(e) => handleSubmit(e, true)}
             className="h-11 w-full rounded-xl border-border-gold text-xs font-semibold"
           >

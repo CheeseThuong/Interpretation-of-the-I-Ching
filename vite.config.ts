@@ -188,6 +188,20 @@ export default defineConfig(({ mode }) => {
             }),
           )
           server.middlewares.use(
+            '/api/admin/auth',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/admin/auth.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/admin/records',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/admin/records.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
             '/api/read-tarot',
             createDevApiMiddleware(async () => {
               const mod = await server.ssrLoadModule('/api/read-tarot.ts')

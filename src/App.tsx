@@ -1,8 +1,10 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import Header, { type TabType } from './components/Header';
 import HeroSection from './components/sections/HeroSection';
+import HomeDailySection from './components/sections/HomeDailySection';
 import GallerySection from './components/sections/GallerySection';
 import Footer from './components/Footer';
+import type { ExtensionToolTab } from './components/tools/ExtensionsHubPage';
 import { TooltipProvider } from './components/ui/tooltip';
 import { Skeleton } from './components/ui/skeleton';
 import { useScrollReveal } from './hooks/useScrollEffects';
@@ -21,6 +23,7 @@ const TarotSection = lazy(() => import('./components/sections/TarotSection'));
 const DecisionSection = lazy(() => import('./components/sections/DecisionSection'));
 const JournalSection = lazy(() => import('./components/sections/JournalSection'));
 const KnowledgeBaseExplorer = lazy(() => import('./components/rag/KnowledgeBaseExplorer'));
+const ExtensionsHubPage = lazy(() => import('./components/tools/ExtensionsHubPage'));
 
 function PageFallback() {
   return (
@@ -51,6 +54,7 @@ const getInitialNavigation = (): {
   }
   if (tab === 'tuvi') return { activeTab: 'tuvi', kinhDichMode: 'casting' };
   if (tab === 'chiemnghiem') return { activeTab: 'chiemnghiem', kinhDichMode: 'casting' };
+  if (tab === 'tienich') return { activeTab: 'tienich', kinhDichMode: 'casting' };
   if (tab === 'library') return { activeTab: 'library', kinhDichMode: 'casting' };
   if (tab === 'journal') return { activeTab: 'journal', kinhDichMode: 'casting' };
   if (mode === 'manual' || mode === 'ai-reading' || mode === 'casting') {
@@ -70,6 +74,14 @@ const App: React.FC = () => {
   const [kinhDichMode, setKinhDichMode] = useState<'casting' | 'manual' | 'ai-reading'>(
     initialNavigation.kinhDichMode,
   );
+  const [extensionTool, setExtensionTool] = useState<ExtensionToolTab>(() => {
+    const t = new URLSearchParams(window.location.search).get('tool') as ExtensionToolTab | null;
+    if (t && ['daily', 'trachnhat', 'numbers', 'battrach', 'numerology', 'oracle'].includes(t)) {
+      return t;
+    }
+    return 'trachnhat';
+  });
+  const [ziweiMountSeq, setZiweiMountSeq] = useState(0);
 
   useEffect(() => {
     const onPopState = () => {
@@ -113,6 +125,20 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenExtensionTool = (tool: ExtensionToolTab) => {
+    setExtensionTool(tool);
+    setActiveTab('tienich');
+    window.history.pushState({}, '', `?tab=tienich&tool=${tool}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenChartFromAdmin = () => {
+    setZiweiMountSeq((n) => n + 1);
+    setActiveTab('tuvi');
+    window.history.pushState({}, '', '?tab=tuvi');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <TooltipProvider>
       <GoldenAmbientEffect enabled={effectsEnabled} />
@@ -137,12 +163,13 @@ const App: React.FC = () => {
               onLibraryClick={handleLibraryClick}
               onChiemNghiemClick={handleChiemNghiemClick}
             />
+            <HomeDailySection onOpenExtensionTool={handleOpenExtensionTool} />
             <GallerySection />
           </div>
         )}
 
         <Suspense fallback={<PageFallback />}>
-          {activeTab === 'tuvi' && <ZiWeiWorkspacePage />}
+          {activeTab === 'tuvi' && <ZiWeiWorkspacePage key={ziweiMountSeq} />}
 
           {activeTab === 'kinhdich' && (
             <KinhDichPage
@@ -153,6 +180,14 @@ const App: React.FC = () => {
           )}
 
           {activeTab === 'chiemnghiem' && <DivinationExpansionPage />}
+
+          {activeTab === 'tienich' && (
+            <ExtensionsHubPage
+              key={extensionTool}
+              initialTool={extensionTool}
+              onGoToZiWei={handleTuViClick}
+            />
+          )}
 
           {activeTab === 'tarot' && isTarotEnabled() && (
             <div className="fade-in tarot-page-shell">
@@ -167,7 +202,7 @@ const App: React.FC = () => {
         </Suspense>
       </main>
 
-      <Footer />
+      <Footer onOpenAdminChart={handleOpenChartFromAdmin} />
     </TooltipProvider>
   );
 };

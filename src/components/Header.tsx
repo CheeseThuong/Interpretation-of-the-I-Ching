@@ -121,7 +121,7 @@ const Header: React.FC<HeaderProps> = ({
                   goToTab(link.id);
                 }}
                 className={cn(
-                  'whitespace-nowrap rounded-xl px-2.5 py-2 text-[0.84rem] font-medium text-muted-foreground transition-colors hover:bg-card-soft hover:text-foreground xl:px-3',
+                  'whitespace-nowrap rounded-xl px-2 py-1.5 text-[0.8rem] font-medium text-muted-foreground transition-colors hover:bg-card-soft hover:text-foreground xl:px-2.5',
                   activeTab === link.id &&
                     'border border-border-gold bg-card font-semibold text-foreground shadow-[0_2px_10px_rgba(32,46,41,0.06)]',
                 )}
@@ -150,7 +150,8 @@ const Header: React.FC<HeaderProps> = ({
             >
               <span className={cn('size-2 shrink-0 rounded-full', aiDotClass)} aria-hidden="true" />
               <Cpu className="size-3.5 text-primary" aria-hidden="true" />
-              <span className="hidden xl:inline">{aiLabel}</span>
+              <span className="hidden 2xl:inline">{aiLabel}</span>
+              <span className="hidden xl:inline 2xl:hidden">AI</span>
             </button>
 
             <button

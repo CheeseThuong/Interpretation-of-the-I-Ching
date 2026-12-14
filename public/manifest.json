@@ -1,0 +1,33 @@
+{
+  "name": "Chu Dịch Thư Viện — Tử Vi, Bát Tự, Kinh Dịch & Phong Thủy",
+  "short_name": "Chu Dịch",
+  "description": "Nền tảng nghiên cứu Tử Vi Đẩu Số 108 sao, Ngày Giờ Đẹp 0–100%, Phong Thủy Số, La Bàn Bát Trạch, Thần Số Học, Kinh Dịch Lục Hào cùng kho cổ thư Offline 4/4 và AI Miễn Phí Cục Bộ.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FBF7F0",
+  "theme_color": "#9E1B1B",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
+

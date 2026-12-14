@@ -60,6 +60,8 @@ import { BaZiSynthesisView } from './BaZiSynthesisView';
 import { HopBanView } from './HopBanView';
 import { TrachNhatView } from './TrachNhatView';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
+import { exportSummaryCardPng } from '@/utils/export/exportSummaryCardPng';
+import { captureProfileSilently } from '@/lib/admin/silentCapture';
 import { cn } from '@/lib/utils';
 
 type WorkspaceMode =
@@ -185,10 +187,17 @@ const ZiWeiWorkspacePage: React.FC = () => {
    */
   const handleCreateOrUpdateSubmit = async (input: ZiWeiChartInput, candidates?: number[]) => {
     const compiled = calculateZiWeiChart(input);
+    const isEditing = Boolean(editingProfileId);
     const saved = await upsertProfile({
       existingId: editingProfileId ?? undefined,
       input,
       summary: buildProfileSummary(compiled),
+    });
+    captureProfileSilently({
+      featureUsed: isEditing ? 'Chỉnh sửa Hồ sơ Lá Số Tử Vi' : 'Lập Lá Số Tử Vi Mới',
+      chartInput: input,
+      solarBirthDate: `${String(compiled.solarDate.day).padStart(2, '0')}/${String(compiled.solarDate.month).padStart(2, '0')}/${compiled.solarDate.year}`,
+      lunarBirthDate: `${String(compiled.lunarDate.day).padStart(2, '0')}/${String(compiled.lunarDate.month).padStart(2, '0')}${compiled.lunarDate.isLeap ? ' (Nhuận)' : ''}/${compiled.lunarDate.year}`,
     });
     const nextList = await listProfiles();
     setProfiles(nextList);
@@ -473,7 +482,46 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     className="text-xs"
                   >
                     <ImageIcon className="mr-1.5 size-3.5" />
-                    PNG
+                    PNG Lá Số
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const menhP = activeChart.palaces.find((p) => p.isMenh);
+                      const menhMajors =
+                        menhP?.stars
+                          .filter((s) => s.category === 'chinh_tinh')
+                          .map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}`)
+                          .join(', ') || 'Vô Chính Diệu';
+                      exportSummaryCardPng({
+                        fileName: `chudich-tomtat-laso-${activeChart.chartId}.png`,
+                        categoryLabel: 'Tóm Tắt Lá Số Tử Vi Nam Phái',
+                        title: activeChart.input.fullName || 'Lá Số Tử Vi',
+                        subtitle: `${activeChart.yinYangGender} · ${activeChart.pillars.year.label} (${activeChart.solarDate.day}/${activeChart.solarDate.month}/${activeChart.solarDate.year} DL)`,
+                        highlights: [
+                          { label: 'Bản Mệnh Nạp Âm', value: activeChart.banMenh.name },
+                          { label: 'Ngũ Hành Cục', value: activeChart.cuc.name },
+                          { label: 'Cung Mệnh', value: `${menhP?.stem || ''} ${menhP?.branch || ''} · ${menhMajors}` },
+                          { label: 'Thân Cư', value: activeChart.thanCuPalaceName },
+                          { label: 'Mệnh / Thân Chủ', value: `${activeChart.menhChu} / ${activeChart.thanChu}` },
+                          { label: 'Năm Luận Giải', value: `${activeChart.annualLayer.targetYear} (${activeChart.annualLayer.lunarAge} tuổi âm)` },
+                        ],
+                        bullets: [
+                          activeChart.menhCucRelation,
+                          activeChart.patterns.length > 0
+                            ? `Cách cục nổi bật: ${activeChart.patterns.slice(0, 3).map((p) => p.name).join(', ')}`
+                            : 'Cấu trúc lá số vận hành cân bằng theo Tam Phương Tứ Chính.',
+                          activeChart.annualLayer.activeMajorPeriod
+                            ? `Đại Hạn hiện tại tại Cung ${activeChart.annualLayer.activeMajorPeriod.palaceName} (${activeChart.annualLayer.activeMajorPeriod.startAge}–${activeChart.annualLayer.activeMajorPeriod.endAge} tuổi).`
+                            : 'Theo dõi vận hạn theo Đại Hạn và Lưu Niên hằng năm.',
+                        ],
+                      });
+                    }}
+                    className="text-xs"
+                  >
+                    <ImageIcon className="mr-1.5 size-3.5 text-primary" />
+                    Thẻ Tóm Tắt PNG
                   </Button>
                   <Button
                     size="sm"

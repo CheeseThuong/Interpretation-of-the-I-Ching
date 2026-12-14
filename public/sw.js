@@ -9,12 +9,14 @@
  * - Never caches `/api/*` endpoints.
  */
 
-const CACHE_NAME = 'chudich-app-shell-v6-0';
+const CACHE_NAME = 'chudich-app-shell-v7-0';
 const APP_SHELL_URLS = [
   '/',
   '/index.html',
   '/favicon.svg',
+  '/manifest.json',
   '/manifest.webmanifest',
+  '/icons/icon-192.png',
   '/knowledge-packs/manifest.json',
 ];
 
