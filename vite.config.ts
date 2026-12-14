@@ -117,6 +117,23 @@ export default defineConfig(({ mode }) => {
   setEnvIfMissing('OLLAMA_NUM_CTX', '8192')
   setEnvIfMissing('OLLAMA_KEEP_ALIVE', '15m')
   setEnvIfMissing('FEATURE_TAROT_ENABLED', 'false')
+  // Vercel Global Config & Hidden Admin Storage env variables
+  setEnvIfMissing('GLOBAL_CONFIG')
+  setEnvIfMissing('EDGE_CONFIG')
+  setEnvIfMissing('VERCEL_EDGE_CONFIG_ID')
+  setEnvIfMissing('VERCEL_API_TOKEN')
+  setEnvIfMissing('VERCEL_TEAM_ID')
+  setEnvIfMissing('ADMIN_USERNAME')
+  setEnvIfMissing('ADMIN_PASSWORD')
+  setEnvIfMissing('ADMIN_SECRET')
+  setEnvIfMissing('UPSTASH_REDIS_REST_URL')
+  setEnvIfMissing('UPSTASH_REDIS_REST_TOKEN')
+  setEnvIfMissing('KV_REST_API_URL')
+  setEnvIfMissing('KV_REST_API_TOKEN')
+  setEnvIfMissing('SUPABASE_URL')
+  setEnvIfMissing('SUPABASE_SERVICE_ROLE_KEY')
+  setEnvIfMissing('SUPABASE_ANON_KEY')
+  setEnvIfMissing('SUPABASE_ADMIN_TABLE')
 
   return {
     plugins: [
@@ -184,6 +201,13 @@ export default defineConfig(({ mode }) => {
             '/api/rag/explain',
             createSafeRawMiddleware(async () => {
               const mod = await server.ssrLoadModule('/api/rag/explain.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
+            '/api/global-config',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/global-config.ts')
               return mod.default as RawNodeHandler
             }),
           )

@@ -16,14 +16,15 @@ dist-ssr
 # Environment variables — never commit secrets
 .env
 .env.local
-.env.*.local
+.env*.local
+.env*
+!.env.example
 
 # Vite cache
 .vite
 
 # Coverage output
 coverage
-
 
 # Editor directories and files
 .vscode/*
@@ -37,11 +38,9 @@ coverage
 *.sw?
 
 .vercel
-.env*.local
 
 # Claude Code project-local state (worktrees for background agents, etc.)
 .claude/
-
 
 # Raw external classical datasets (chinese-poetry, etc.) — never push hundreds of MB
 data_sources/
@@ -51,4 +50,3 @@ data/rag/expanded/
 
 # Isolated UI/UX reference repositories (never commit or import directly)
 _ui_references/
-

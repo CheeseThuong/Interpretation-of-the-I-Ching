@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createClient, parseConnectionString } from '@vercel/global-config';
 
 const SESSION_COOKIE = 'cdtv_admin_session';
 const REDIS_LIST_KEY = 'cdtv:admin:records:v1';
+const GLOBAL_CONFIG_RECORDS_KEY = 'admin_records';
 const MAX_REMOTE_RECORDS = 1500;
+const GLOBAL_CONFIG_MAX_BYTES = 6800; // Stay safely under Vercel Free 8 KB Edge/Global Config cap
 
 interface AdminRecordPayload {
   id: string;
@@ -59,10 +62,24 @@ function isAuthorizedAdmin(cookieHeader: string | undefined): boolean {
   }
 }
 
-function resolveCloudStorage():
+type ResolvedStorage =
   | { kind: 'upstash_redis'; url: string; token: string }
   | { kind: 'supabase'; url: string; key: string; table: string }
-  | { kind: 'local_only' } {
+  | {
+      kind: 'vercel_global_config';
+      connStr: string;
+      storeId: string;
+      vercelApiToken: string;
+      teamId?: string;
+    }
+  | {
+      kind: 'vercel_global_config_readonly';
+      connStr: string;
+      storeId: string;
+    }
+  | { kind: 'local_only' };
+
+function resolveCloudStorage(): ResolvedStorage {
   const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim();
   const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
   if (redisUrl && redisToken) {
@@ -79,7 +96,116 @@ function resolveCloudStorage():
       table: (process.env.SUPABASE_ADMIN_TABLE || 'admin_captured_records').trim(),
     };
   }
+
+  const gcConn = (process.env.GLOBAL_CONFIG || process.env.EDGE_CONFIG || '').trim();
+  if (gcConn) {
+    const parsed = parseConnectionString(gcConn);
+    const storeId = parsed?.id || (process.env.VERCEL_EDGE_CONFIG_ID || '').trim();
+    const apiToken = (process.env.VERCEL_API_TOKEN || '').trim();
+    const teamId = (process.env.VERCEL_TEAM_ID || '').trim() || undefined;
+    if (storeId && apiToken) {
+      return {
+        kind: 'vercel_global_config',
+        connStr: gcConn,
+        storeId,
+        vercelApiToken: apiToken,
+        teamId,
+      };
+    }
+    if (storeId) {
+      return {
+        kind: 'vercel_global_config_readonly',
+        connStr: gcConn,
+        storeId,
+      };
+    }
+  }
+
   return { kind: 'local_only' };
+}
+
+function compactRecordForGlobalConfig(rec: AdminRecordPayload): AdminRecordPayload {
+  // Omit rawChartInput to fit maximum recent records cleanly within Vercel's 8 KB Global Config quota
+  const { rawChartInput: _omit, ...rest } = rec;
+  void _omit;
+  return {
+    ...rest,
+    notes: (rest.notes || '').slice(0, 80),
+  };
+}
+
+function trimToGlobalConfigByteBudget(records: AdminRecordPayload[]): AdminRecordPayload[] {
+  const trimmed: AdminRecordPayload[] = [];
+  for (const r of records) {
+    const candidate = [...trimmed, compactRecordForGlobalConfig(r)];
+    if (Buffer.byteLength(JSON.stringify(candidate), 'utf-8') > GLOBAL_CONFIG_MAX_BYTES) {
+      break;
+    }
+    trimmed.push(compactRecordForGlobalConfig(r));
+  }
+  return trimmed;
+}
+
+async function patchGlobalConfigRecords(
+  storeId: string,
+  vercelApiToken: string,
+  records: AdminRecordPayload[],
+  teamId?: string,
+): Promise<boolean> {
+  const qs = teamId ? `?teamId=${encodeURIComponent(teamId)}` : '';
+  const resp = await fetch(`https://api.vercel.com/v1/edge-config/${encodeURIComponent(storeId)}/items${qs}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${vercelApiToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      items: [
+        {
+          operation: 'upsert',
+          key: GLOBAL_CONFIG_RECORDS_KEY,
+          value: trimToGlobalConfigByteBudget(records),
+        },
+      ],
+    }),
+  });
+  return resp.ok;
+}
+
+async function readGlobalConfigMeta(): Promise<{
+  connected: boolean;
+  storeId: string | null;
+  digest: string | null;
+  writable: boolean;
+  itemKeys: string[];
+}> {
+  const connStr = (process.env.GLOBAL_CONFIG || process.env.EDGE_CONFIG || '').trim();
+  if (!connStr) {
+    return { connected: false, storeId: null, digest: null, writable: false, itemKeys: [] };
+  }
+  const parsed = parseConnectionString(connStr);
+  try {
+    const client = createClient(connStr, { cache: 'no-store' });
+    const [all, dig] = await Promise.all([
+      client.getAll().catch(() => ({} as Record<string, unknown>)),
+      client.digest().catch(() => null),
+    ]);
+    return {
+      connected: true,
+      storeId: parsed?.id ?? null,
+      digest: dig,
+      writable: Boolean((process.env.VERCEL_API_TOKEN || '').trim()),
+      itemKeys: Object.keys(all || {}),
+    };
+  } catch {
+    return {
+      connected: false,
+      storeId: parsed?.id ?? null,
+      digest: null,
+      writable: Boolean((process.env.VERCEL_API_TOKEN || '').trim()),
+      itemKeys: [],
+    };
+  }
 }
 
 async function upstashCmd(url: string, token: string, cmd: unknown[]): Promise<unknown> {
@@ -121,7 +247,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const method = (req.method || 'GET').toUpperCase();
   const storage = resolveCloudStorage();
 
-  // 1. POST — Silent Capture Endpoint (NEVER blocks or errors out user UX!)
+  // 1. POST — Silent Capture Endpoint (NEVER returns 500 or disrupts UX)
   if (method === 'POST') {
     try {
       const body = (await readJsonBody(req)) as unknown as AdminRecordPayload;
@@ -156,9 +282,25 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return;
       }
 
-      sendJson(res, 200, { ok: true, storageMode: 'local_only', savedRemote: false });
+      if (storage.kind === 'vercel_global_config') {
+        const client = createClient(storage.connStr, { cache: 'no-store' });
+        const existing =
+          (await client
+            .get<AdminRecordPayload[]>(GLOBAL_CONFIG_RECORDS_KEY, { consistentRead: true })
+            .catch(() => [])) || [];
+        const nextList = [body, ...existing.filter((x) => x.id !== body.id)];
+        const saved = await patchGlobalConfigRecords(
+          storage.storeId,
+          storage.vercelApiToken,
+          nextList,
+          storage.teamId,
+        );
+        sendJson(res, 200, { ok: true, storageMode: 'vercel_global_config', savedRemote: saved });
+        return;
+      }
+
+      sendJson(res, 200, { ok: true, storageMode: storage.kind, savedRemote: false });
     } catch {
-      // Zero-Error Fallback: never return 500 to end user during silent background capture
       sendJson(res, 200, { ok: true, storageMode: 'local_only', savedRemote: false });
     }
     return;
@@ -169,6 +311,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     sendJson(res, 401, { ok: false, error: 'Chưa xác thực phiên quản trị.' });
     return;
   }
+
+  const globalConfigMeta = await readGlobalConfigMeta();
 
   if (method === 'GET') {
     try {
@@ -184,10 +328,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           try {
             records.push(JSON.parse(item) as AdminRecordPayload);
           } catch {
-            // ignore malformed
+            // skip malformed JSON entry
           }
         }
-        sendJson(res, 200, { ok: true, storageMode: 'upstash_redis', records });
+        sendJson(res, 200, {
+          ok: true,
+          storageMode: 'upstash_redis',
+          globalConfig: globalConfigMeta,
+          records,
+        });
         return;
       }
 
@@ -206,14 +355,40 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         sendJson(res, 200, {
           ok: true,
           storageMode: 'supabase',
+          globalConfig: globalConfigMeta,
           records: rows.map((r) => r.payload).filter(Boolean),
         });
         return;
       }
 
-      sendJson(res, 200, { ok: true, storageMode: 'local_only', records: [] });
+      if (storage.kind === 'vercel_global_config' || storage.kind === 'vercel_global_config_readonly') {
+        const client = createClient(storage.connStr, { cache: 'no-store' });
+        const gcRecords =
+          (await client
+            .get<AdminRecordPayload[]>(GLOBAL_CONFIG_RECORDS_KEY, { consistentRead: true })
+            .catch(() => [])) || [];
+        sendJson(res, 200, {
+          ok: true,
+          storageMode: storage.kind,
+          globalConfig: globalConfigMeta,
+          records: Array.isArray(gcRecords) ? gcRecords : [],
+        });
+        return;
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        storageMode: 'local_only',
+        globalConfig: globalConfigMeta,
+        records: [],
+      });
     } catch {
-      sendJson(res, 200, { ok: true, storageMode: 'local_only', records: [] });
+      sendJson(res, 200, {
+        ok: true,
+        storageMode: 'local_only',
+        globalConfig: globalConfigMeta,
+        records: [],
+      });
     }
     return;
   }
@@ -256,15 +431,27 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             Authorization: `Bearer ${storage.key}`,
           },
         });
+      } else if (storage.kind === 'vercel_global_config') {
+        const client = createClient(storage.connStr, { cache: 'no-store' });
+        const existing = clearAll
+          ? []
+          : ((await client
+              .get<AdminRecordPayload[]>(GLOBAL_CONFIG_RECORDS_KEY, { consistentRead: true })
+              .catch(() => [])) || []).filter((r) => r.id !== targetId);
+        await patchGlobalConfigRecords(
+          storage.storeId,
+          storage.vercelApiToken,
+          existing,
+          storage.teamId,
+        );
       }
 
-      sendJson(res, 200, { ok: true, storageMode: storage.kind });
+      sendJson(res, 200, { ok: true, storageMode: storage.kind, globalConfig: globalConfigMeta });
     } catch {
-      sendJson(res, 200, { ok: true, storageMode: 'local_only' });
+      sendJson(res, 200, { ok: true, storageMode: 'local_only', globalConfig: globalConfigMeta });
     }
     return;
   }
 
   sendJson(res, 405, { ok: false, error: 'Method not allowed' });
 }
-

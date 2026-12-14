@@ -33,7 +33,20 @@ interface HiddenAdminModalProps {
   onOpenChartFromRecord?: (record: CapturedAdminRecord) => void;
 }
 
-type StorageMode = 'upstash_redis' | 'supabase' | 'local_only';
+type StorageMode =
+  | 'upstash_redis'
+  | 'supabase'
+  | 'vercel_global_config'
+  | 'vercel_global_config_readonly'
+  | 'local_only';
+
+interface GlobalConfigMeta {
+  connected: boolean;
+  storeId: string | null;
+  digest: string | null;
+  writable: boolean;
+  itemKeys: string[];
+}
 
 const SESSION_STORAGE_KEY = 'cdtv_admin_client_ok_v1';
 const LOCAL_FALLBACK_USER = 'admin';
@@ -65,6 +78,7 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
 
   const [records, setRecords] = useState<CapturedAdminRecord[]>([]);
   const [storageMode, setStorageMode] = useState<StorageMode>('local_only');
+  const [globalConfig, setGlobalConfig] = useState<GlobalConfigMeta | null>(null);
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [showCloudGuide, setShowCloudGuide] = useState(false);
 
@@ -86,6 +100,7 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
       const localRows = await listLocalAdminRecords();
       let remoteRows: CapturedAdminRecord[] = [];
       let detectedMode: StorageMode = 'local_only';
+      let detectedGlobalConfig: GlobalConfigMeta | null = null;
 
       try {
         const resp = await fetch('/api/admin/records', { credentials: 'same-origin' });
@@ -95,10 +110,12 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
             const payload = (await resp.json()) as {
               ok?: boolean;
               storageMode?: StorageMode;
+              globalConfig?: GlobalConfigMeta;
               records?: CapturedAdminRecord[];
             };
             if (payload.ok) {
               detectedMode = payload.storageMode || 'local_only';
+              detectedGlobalConfig = payload.globalConfig ?? null;
               remoteRows = Array.isArray(payload.records) ? payload.records : [];
             }
           }
@@ -108,6 +125,7 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
       }
 
       setStorageMode(detectedMode);
+      setGlobalConfig(detectedGlobalConfig);
       setRecords(mergeDedupeRecords(remoteRows, localRows));
       setFilterNowMs(Date.now());
     } finally {
@@ -439,63 +457,108 @@ export const HiddenAdminModal: React.FC<HiddenAdminModalProps> = ({
           ) : (
             /* AUTHENTICATED DASHBOARD VIEW */
             <div className="space-y-5">
-              {/* Storage Source Banner + 3-Step Cloud DB Setup Guide */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-gold bg-accent/35 px-3.5 py-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  {storageMode === 'local_only' ? (
-                    <Database className="size-4 text-primary" />
-                  ) : (
-                    <Cloud className="size-4 text-primary" />
-                  )}
-                  <strong className="text-foreground">
-                    Nguồn dữ liệu:{' '}
-                    {storageMode === 'upstash_redis'
-                      ? 'Kho Cloud Tập Trung (Upstash Redis / Vercel KV)'
-                      : storageMode === 'supabase'
-                        ? 'Kho Cloud Tập Trung (Supabase REST)'
-                        : 'Kho Cục Bộ Thiết Bị (IndexedDB Fallback)'}
-                  </strong>
-                  <Badge variant="outline" className="text-[10px]">
-                    {storageMode === 'local_only' ? 'Chưa gắn Cloud DB' : 'Đang đồng bộ đa thiết bị'}
-                  </Badge>
+              {/* Storage Source Banner + Global Config Status + Cloud Setup Guide */}
+              <div className="space-y-2 rounded-xl border border-border-gold bg-accent/35 px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {storageMode === 'local_only' ? (
+                      <Database className="size-4 text-primary" />
+                    ) : (
+                      <Cloud className="size-4 text-primary" />
+                    )}
+                    <strong className="text-foreground">
+                      Nguồn dữ liệu:{' '}
+                      {storageMode === 'upstash_redis'
+                        ? 'Kho Cloud Tập Trung (Upstash Redis / Vercel KV)'
+                        : storageMode === 'supabase'
+                          ? 'Kho Cloud Tập Trung (Supabase REST)'
+                          : storageMode === 'vercel_global_config'
+                            ? 'Vercel Global Config Store (Đọc & Ghi · ≤ 8 KB)'
+                            : storageMode === 'vercel_global_config_readonly'
+                              ? 'Vercel Global Config (Chỉ đọc) + Kho Cục Bộ'
+                              : 'Kho Cục Bộ Thiết Bị (IndexedDB Fallback)'}
+                    </strong>
+                    <Badge variant="outline" className="text-[10px]">
+                      {storageMode === 'upstash_redis' ||
+                      storageMode === 'supabase' ||
+                      storageMode === 'vercel_global_config'
+                        ? 'Đang đồng bộ đa thiết bị'
+                        : storageMode === 'vercel_global_config_readonly'
+                          ? 'Đã nối Global Config · Chưa bật quyền ghi'
+                          : 'Chưa gắn Cloud DB'}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowCloudGuide((v) => !v)}
+                      className="text-[11px] font-semibold text-primary underline underline-offset-2"
+                    >
+                      {showCloudGuide ? 'Ẩn hướng dẫn Cloud' : 'Hướng dẫn đồng bộ Cloud & Global Config'}
+                    </button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => void loadAllRecords()} className="h-7 text-[11px]">
+                      <RefreshCw className={cn('mr-1 size-3', loadingRecords && 'animate-spin')} />
+                      Làm mới
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowCloudGuide((v) => !v)}
-                    className="text-[11px] font-semibold text-primary underline underline-offset-2"
-                  >
-                    {showCloudGuide ? 'Ẩn hướng dẫn Cloud' : 'Hướng dẫn gắn Cloud DB miễn phí (3 bước)'}
-                  </button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => void loadAllRecords()} className="h-7 text-[11px]">
-                    <RefreshCw className={cn('mr-1 size-3', loadingRecords && 'animate-spin')} />
-                    Làm mới
-                  </Button>
-                </div>
+                {globalConfig && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-gold/40 pt-2 text-[11px] text-muted-foreground">
+                    <span>
+                      Global Config Store:{' '}
+                      <strong className="font-mono text-foreground">
+                        {globalConfig.storeId || 'Chưa gắn'}
+                      </strong>
+                    </span>
+                    <Badge variant="outline" className="h-5 text-[10px]">
+                      {globalConfig.connected
+                        ? globalConfig.writable
+                          ? 'Đã liên kết · Đọc & Ghi'
+                          : 'Đã liên kết · Chỉ đọc'
+                        : 'Chưa kết nối'}
+                    </Badge>
+                    {globalConfig.digest && (
+                      <span className="font-mono">
+                        digest: {globalConfig.digest.slice(0, 12)}…
+                      </span>
+                    )}
+                    {globalConfig.connected && (
+                      <span>
+                        Khóa hiện có: <strong className="text-foreground">{globalConfig.itemKeys.length}</strong>
+                        {globalConfig.itemKeys.length > 0 && ` (${globalConfig.itemKeys.join(', ')})`}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {showCloudGuide && (
-                <div className="rounded-xl border border-border bg-card p-3.5 text-xs leading-relaxed text-muted-foreground space-y-1.5">
+                <div className="rounded-xl border border-border bg-card p-3.5 text-xs leading-relaxed text-muted-foreground space-y-2">
                   <div className="font-bold text-foreground">
-                    3 bước gắn Database Cloud miễn phí trên Vercel (gom dữ liệu từ mọi thiết bị):
+                    Cấu hình Vercel Global Config &amp; Database Cloud miễn phí (gom dữ liệu mọi thiết bị):
                   </div>
-                  <ol className="m-0 space-y-1 pl-4">
+                  <ol className="m-0 space-y-1.5 pl-4">
                     <li>
-                      Mở Vercel Dashboard → chọn dự án <strong>Chu Dịch Thư Viện</strong> → tab{' '}
+                      <strong>Vercel Global Config Store (đã liên kết biến <code>GLOBAL_CONFIG</code>):</strong>{' '}
+                      Bạn có thể thêm trực tiếp các khóa <code>greeting</code>, <code>announcement</code>,{' '}
+                      <code>admin_username</code>, <code>admin_password</code> trong Store Items để đổi lời chào / thông
+                      báo / mật khẩu quản trị tức thì không cần redeploy. Nếu muốn ghi bản ghi thu thập vào Global Config
+                      (giới hạn gói Free 8 KB ≈ 15–20 hồ sơ gần nhất), hãy thêm <code>VERCEL_API_TOKEN</code> (và{' '}
+                      <code>VERCEL_TEAM_ID</code> nếu dự án thuộc Team) trong Environment Variables.
+                    </li>
+                    <li>
+                      <strong>Lưu trữ không giới hạn mọi thiết bị (Khuyên dùng):</strong> Mở Vercel Dashboard → tab{' '}
                       <strong>Storage</strong> → tạo 1 <strong>Upstash Redis</strong> (Free Tier) hoặc tạo bảng{' '}
                       <code>admin_captured_records (id text primary key, created_at timestamptz, payload jsonb)</code>{' '}
-                      trên <strong>Supabase Free</strong>.
+                      trên <strong>Supabase Free</strong>, sau đó khai báo <code>UPSTASH_REDIS_REST_URL</code> &amp;{' '}
+                      <code>UPSTASH_REDIS_REST_TOKEN</code> (hoặc <code>SUPABASE_URL</code> &amp;{' '}
+                      <code>SUPABASE_SERVICE_ROLE_KEY</code>).
                     </li>
                     <li>
-                      Vào <strong>Settings → Environment Variables</strong> khai báo:{' '}
-                      <code>UPSTASH_REDIS_REST_URL</code> &amp; <code>UPSTASH_REDIS_REST_TOKEN</code> (hoặc{' '}
-                      <code>SUPABASE_URL</code> &amp; <code>SUPABASE_SERVICE_ROLE_KEY</code>), cùng{' '}
-                      <code>ADMIN_PASSWORD</code> &amp; <code>ADMIN_SECRET</code> mới của bạn.
-                    </li>
-                    <li>
-                      Nhấn <strong>Redeploy</strong> — API <code>/api/admin/records</code> sẽ tự động chuyển sang chế
-                      độ <strong>Kho Cloud Tập Trung</strong> mà không cần sửa thêm bất kỳ dòng code nào.
+                      Nhấn <strong>Redeploy</strong> — API <code>/api/admin/records</code> tự động ưu tiên Upstash Redis
+                      → Supabase → Vercel Global Config → IndexedDB cục bộ mà không cần sửa code.
                     </li>
                   </ol>
                 </div>

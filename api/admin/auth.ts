@@ -1,13 +1,32 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createClient } from '@vercel/global-config';
 
 const SESSION_COOKIE = 'cdtv_admin_session';
 const SESSION_TTL_SEC = 60 * 60 * 8; // 8 hours
 
-function getAuthSecrets() {
+async function getAuthSecrets() {
+  let gcUser: string | undefined;
+  let gcPass: string | undefined;
+
+  const connStr = (process.env.GLOBAL_CONFIG || process.env.EDGE_CONFIG || '').trim();
+  if (connStr) {
+    try {
+      const client = createClient(connStr, { cache: 'no-store' });
+      const [u, p] = await Promise.all([
+        client.get<string>('admin_username', { consistentRead: true }).catch(() => undefined),
+        client.get<string>('admin_password', { consistentRead: true }).catch(() => undefined),
+      ]);
+      if (typeof u === 'string' && u.trim()) gcUser = u.trim();
+      if (typeof p === 'string' && p.length >= 4) gcPass = p;
+    } catch {
+      // Fallback safely to env vars
+    }
+  }
+
   return {
-    username: (process.env.ADMIN_USERNAME || 'admin').trim(),
-    password: process.env.ADMIN_PASSWORD || 'ChuDich@2026!',
+    username: gcUser || (process.env.ADMIN_USERNAME || 'admin').trim(),
+    password: gcPass || process.env.ADMIN_PASSWORD || 'ChuDich@2026!',
     hmacSecret: process.env.ADMIN_SECRET || 'chudich-thuvien-hmac-secret-2026-v1',
   };
 }
@@ -42,7 +61,7 @@ export function verifyAdminSessionCookie(cookieHeader: string | undefined): {
 
   const payload = token.slice(0, dot);
   const sig = token.slice(dot + 1);
-  const { hmacSecret } = getAuthSecrets();
+  const hmacSecret = process.env.ADMIN_SECRET || 'chudich-thuvien-hmac-secret-2026-v1';
   const expectedSig = crypto.createHmac('sha256', hmacSecret).update(payload).digest('base64url');
   if (!safeEqual(sig, expectedSig)) return { valid: false };
 
@@ -108,7 +127,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const body = await readJsonBody(req);
     const inputUser = String(body.username || '').trim();
     const inputPass = String(body.password || '');
-    const { username, password, hmacSecret } = getAuthSecrets();
+    const { username, password, hmacSecret } = await getAuthSecrets();
 
     if (!safeEqual(inputUser, username) || !safeEqual(inputPass, password)) {
       sendJson(res, 401, {
@@ -136,4 +155,3 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   sendJson(res, 405, { ok: false, error: 'Method not allowed' });
 }
-

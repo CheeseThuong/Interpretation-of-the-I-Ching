@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { Sparkles, X } from 'lucide-react';
 import Header, { type TabType } from './components/Header';
 import HeroSection from './components/sections/HeroSection';
 import HomeDailySection from './components/sections/HomeDailySection';
@@ -11,6 +12,7 @@ import { useScrollReveal } from './hooks/useScrollEffects';
 import { useTheme } from './hooks/useTheme';
 import { useFontScale } from './hooks/useFontScale';
 import { useMotionPrefs } from './hooks/useMotionPrefs';
+import { useGlobalConfig } from './hooks/useGlobalConfig';
 import { isTarotEnabled } from './config/features';
 import GoldenAmbientEffect from './components/effects/GoldenAmbientEffect';
 
@@ -69,6 +71,8 @@ const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const { fontScale, cycleFontScale } = useFontScale();
   const { effectsEnabled, toggleEffects } = useMotionPrefs();
+  const globalConfig = useGlobalConfig();
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [initialNavigation] = useState(getInitialNavigation);
   const [activeTab, setActiveTab] = useState<TabType>(initialNavigation.activeTab);
   const [kinhDichMode, setKinhDichMode] = useState<'casting' | 'manual' | 'ai-reading'>(
@@ -152,6 +156,36 @@ const App: React.FC = () => {
         effectsEnabled={effectsEnabled}
         onToggleEffects={toggleEffects}
       />
+
+      {(() => {
+        const customGreeting =
+          globalConfig.greeting && !/^hello\s+world!?$/i.test(globalConfig.greeting.trim())
+            ? globalConfig.greeting.trim()
+            : '';
+        const bannerText = (globalConfig.announcement || '').trim() || customGreeting;
+        if (bannerDismissed || !bannerText) return null;
+        return (
+          <div
+            role="status"
+            className="border-b border-border-gold/60 bg-accent/55 px-4 py-2 text-xs text-foreground"
+          >
+            <div className="mx-auto flex w-[min(var(--container),100%)] items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Sparkles className="size-3.5 shrink-0 text-primary" />
+                <span className="truncate font-medium">{bannerText}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBannerDismissed(true)}
+                aria-label="Đóng thông báo"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       <main id="main-content" className="min-h-[82dvh]">
         {activeTab === 'home' && (
