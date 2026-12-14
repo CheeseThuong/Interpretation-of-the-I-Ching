@@ -174,31 +174,7 @@ export default async function healthHandler(req: IncomingMessage, res: ServerRes
     }
   }
 
-  // Cloud AI Fallback when local Ollama is not running
-  if (cloudConfig) {
-    return sendJson(res, 200, {
-      online: true,
-      mode: 'cloud-ai',
-      baseUrl: `cloud://${cloudConfig.provider}`,
-      configuredChatModel: cloudConfig.models[0],
-      configuredEmbedModel,
-      numCtx,
-      models: cloudConfig.models.map((name) => ({
-        name,
-        size: 0,
-        parameterSize: cloudConfig.label,
-        isEmbedding: false,
-      })),
-      chatModels: cloudConfig.models,
-      embedModels: [],
-      hasConfiguredChatModel: true,
-      hasConfiguredEmbedModel: false,
-      ragIndex,
-      guideLine: `Đang kết nối ${cloudConfig.label} (chạy trực tiếp trên web, không cần Ollama local).`,
-    });
-  }
-
-  // Offline / Algorithmic-RAG Ready Mode
+  // Offline / Algorithmic-RAG Ready Mode (neither Cloud AI nor local Ollama active)
   return sendJson(res, 200, {
     online: false,
     mode: 'algorithmic-rag',

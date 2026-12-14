@@ -64,8 +64,8 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
       continue;
     }
 
-    if (trimmed.startsWith('#### ')) {
-      blocks.push(<h4 key={keySeq++}>{renderInline(trimmed.slice(5))}</h4>);
+    if (/^#{4,6}\s+/.test(trimmed)) {
+      blocks.push(<h4 key={keySeq++}>{renderInline(trimmed.replace(/^#{4,6}\s+/, ''))}</h4>);
       i++;
       continue;
     }
@@ -180,12 +180,14 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
       continue;
     }
 
-    // Normal paragraph
-    const paraLines: string[] = [];
+    // Normal paragraph (always consume at least the current line so partial streaming
+    // tables like `| A | B |` before the separator line can NEVER trigger an infinite loop)
+    const paraLines: string[] = [lines[i].trim()];
+    i++;
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
-      !/^(#{1,4}\s|>|[-*•]\s|\d+\.\s|---+$|\|)/.test(lines[i].trim())
+      !/^(#{1,6}\s|>|[-*•]\s|\d+\.\s|---+$|\|)/.test(lines[i].trim())
     ) {
       paraLines.push(lines[i].trim());
       i++;

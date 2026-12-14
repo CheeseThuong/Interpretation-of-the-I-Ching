@@ -35,19 +35,28 @@ function parseBoolEnv(raw: unknown, defaultValue: boolean): boolean {
   return defaultValue;
 }
 
+type StaticViteFeatureEnv = {
+  VITE_FEATURE_TAROT_ENABLED?: string;
+  VITE_FEATURE_LOCAL_AI_ENABLED?: string;
+  VITE_FEATURE_REMOTE_AI_ENABLED?: string;
+  VITE_FEATURE_OLLAMA_HTTP_ENABLED?: string;
+  VITE_FEATURE_OFFLINE_MODE_ENABLED?: string;
+};
+
 function readStaticViteEnv(key: string): string | undefined {
   try {
+    const env = (import.meta as unknown as { env?: StaticViteFeatureEnv }).env;
     switch (key) {
       case 'VITE_FEATURE_TAROT_ENABLED':
-        return import.meta.env?.VITE_FEATURE_TAROT_ENABLED as string | undefined;
+        return env?.VITE_FEATURE_TAROT_ENABLED;
       case 'VITE_FEATURE_LOCAL_AI_ENABLED':
-        return import.meta.env?.VITE_FEATURE_LOCAL_AI_ENABLED as string | undefined;
+        return env?.VITE_FEATURE_LOCAL_AI_ENABLED;
       case 'VITE_FEATURE_REMOTE_AI_ENABLED':
-        return import.meta.env?.VITE_FEATURE_REMOTE_AI_ENABLED as string | undefined;
+        return env?.VITE_FEATURE_REMOTE_AI_ENABLED;
       case 'VITE_FEATURE_OLLAMA_HTTP_ENABLED':
-        return import.meta.env?.VITE_FEATURE_OLLAMA_HTTP_ENABLED as string | undefined;
+        return env?.VITE_FEATURE_OLLAMA_HTTP_ENABLED;
       case 'VITE_FEATURE_OFFLINE_MODE_ENABLED':
-        return import.meta.env?.VITE_FEATURE_OFFLINE_MODE_ENABLED as string | undefined;
+        return env?.VITE_FEATURE_OFFLINE_MODE_ENABLED;
       default:
         return undefined;
     }

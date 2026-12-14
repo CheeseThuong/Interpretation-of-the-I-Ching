@@ -128,6 +128,7 @@ export async function runUnifiedAiInterpretation(
   let sseBuf = '';
   let rawFull = '';
   let finalClean: string | null = null;
+  let lastEmitTs = 0;
 
   while (true) {
     const { value, done } = await reader.read();
@@ -148,7 +149,11 @@ export async function runUnifiedAiInterpretation(
 
       if (ev.type === 'delta' && ev.delta) {
         rawFull += ev.delta;
-        params.onDelta?.(sanitizeAiDisplayMarkdown(rawFull));
+        const now = performance.now();
+        if (now - lastEmitTs >= 80) {
+          lastEmitTs = now;
+          params.onDelta?.(sanitizeAiDisplayMarkdown(rawFull));
+        }
       } else if (ev.type === 'final' && ev.content) {
         finalClean = sanitizeAiDisplayMarkdown(ev.content);
         params.onDelta?.(finalClean);
