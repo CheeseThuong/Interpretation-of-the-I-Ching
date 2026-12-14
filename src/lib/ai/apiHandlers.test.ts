@@ -245,16 +245,16 @@ describe('AI Endpoints Multi-Tier Resilience & Zero-Failure Synthesis', () => {
       expect(groq?.provider).toBe('groq');
       expect(groq?.models[0]).toBe('qwen/qwen3-32b');
 
-      // 3. /api/ai/health returns cloud-ai when GROQ_API_KEY is active, and browser://webgpu-local when explicitly disabled
+      // 3. /api/ai/health stays browser://webgpu-local under Zero-Paid-API defaults, and returns cloud-ai only when explicitly enabled
       const req = { method: 'GET', headers: {} } as unknown as IncomingMessage;
-      process.env.FEATURE_REMOTE_AI_ENABLED = 'false';
-      process.env.FEATURE_OLLAMA_HTTP_ENABLED = 'false';
+      delete process.env.FEATURE_REMOTE_AI_ENABLED;
+      delete process.env.FEATURE_OLLAMA_HTTP_ENABLED;
       const disabledMock = createMockResponse();
       await healthHandler(req, disabledMock.res);
       expect(disabledMock.getStatus()).toBe(200);
       expect(JSON.parse(disabledMock.getBody()).baseUrl).toBe('browser://webgpu-local');
 
-      delete process.env.FEATURE_REMOTE_AI_ENABLED;
+      process.env.FEATURE_REMOTE_AI_ENABLED = 'true';
       const mock = createMockResponse();
       await healthHandler(req, mock.res);
       expect(mock.getStatus()).toBe(200);

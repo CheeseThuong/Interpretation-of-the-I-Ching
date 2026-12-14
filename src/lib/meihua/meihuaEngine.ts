@@ -41,11 +41,13 @@ export const TIEN_THIEN_TRIGRAMS: readonly TrigramMeta[] = [
   { number: 8, name: 'Khôn', symbol: '☷', bits: '000', element: 'Thổ', directionHauThien: 'Tây Nam', nature: 'Đất · Nhu thuận' },
 ] as const;
 
-export type MeiHuaCastMethod = 'time' | 'numbers';
+export type MeiHuaCastMethod = 'time' | 'numbers' | 'manual';
 
 export interface MeiHuaInput {
   method: MeiHuaCastMethod;
   question: string;
+  /** Optional topic for contextual interpretation */
+  topic?: string;
   /** Solar date/time used for time-method or seasonal evaluation */
   year: number;
   month: number;
@@ -56,6 +58,11 @@ export interface MeiHuaInput {
   num1?: number;
   num2?: number;
   num3?: number;
+  /** Optional text seed or direct trigram/moving selection when method === 'manual' */
+  textSeed?: string;
+  manualUpperTrigram?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  manualLowerTrigram?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  manualMovingLine?: 1 | 2 | 3 | 4 | 5 | 6;
   /** Optional Ngoại Ứng (external omen observed) */
   ngoaiUng?: string;
 }
@@ -189,7 +196,26 @@ export function castMeiHua(input: MeiHuaInput): MeiHuaResult {
   let lowerSeed: number;
   let movingSeed: number;
 
-  if (input.method === 'numbers') {
+  if (input.method === 'manual') {
+    const cleanText = (input.textSeed || '').trim();
+    if (input.manualUpperTrigram && input.manualLowerTrigram && input.manualMovingLine) {
+      upperSeed = input.manualUpperTrigram;
+      lowerSeed = input.manualLowerTrigram;
+      movingSeed = input.manualMovingLine;
+    } else if (cleanText.length > 0) {
+      const words = cleanText.split(/\s+/).filter(Boolean);
+      const mid = Math.max(1, Math.floor(words.length / 2));
+      const firstHalf = words.slice(0, mid).join('');
+      const secondHalf = words.slice(mid).join('') || firstHalf;
+      upperSeed = Math.max(1, firstHalf.length);
+      lowerSeed = Math.max(1, secondHalf.length);
+      movingSeed = upperSeed + lowerSeed + hourNum;
+    } else {
+      upperSeed = input.manualUpperTrigram ?? 1;
+      lowerSeed = input.manualLowerTrigram ?? 8;
+      movingSeed = input.manualMovingLine ?? 1;
+    }
+  } else if (input.method === 'numbers') {
     const n1 = Math.max(1, Math.floor(input.num1 ?? 1));
     const n2 = Math.max(1, Math.floor(input.num2 ?? 1));
     const n3 = input.num3 !== undefined ? Math.max(1, Math.floor(input.num3)) : hourNum;

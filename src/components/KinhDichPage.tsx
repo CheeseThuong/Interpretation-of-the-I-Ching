@@ -30,7 +30,6 @@ import {
   ICHING_OLLAMA_SYSTEM_PROMPT,
   buildInterpretUserPrompt,
 } from '../lib/ai/ichingPrompt';
-import { getCloudAiRequestHeaders } from '../lib/ai/clientCloudSettings';
 import { sanitizeAiDisplayMarkdown } from '../lib/ai/outputSanitizer';
 import {
   buildAiCacheKey,
@@ -135,45 +134,28 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
       // Offline with cached packs
     }
     const ragStats = localRagEngine.getSummaryStats();
-
-    try {
-      const resp = await fetch('/api/ai/health', {
-        headers: getCloudAiRequestHeaders(),
-      });
-      if (resp.ok) {
-        const data = (await resp.json()) as OllamaHealthResponse;
-        return {
-          snapshot: {
-            ...data,
-            ragIndex: {
-              ready: ragStats.ready || data.ragIndex?.ready,
-              chunkCount: Math.max(ragStats.totalIndexedChunks, data.ragIndex?.chunkCount || 0),
-              hasVectors: Boolean(data.ragIndex?.hasVectors),
-            },
-          },
-        };
-      }
-    } catch {
-      // Fall through to local status
-    }
-
     const aiState = localAiManager.getState();
-    const isLocalReady = aiState.status === 'ready' && Boolean(aiState.loadedModelId);
+    const isLlmLoaded =
+      (aiState.activeMode === 'webgpu_local' || aiState.activeMode === 'wasm_cpu') &&
+      aiState.status === 'ready' &&
+      Boolean(aiState.loadedModelId);
 
     return {
       snapshot: {
-        online: isLocalReady,
+        online: true,
         mode: 'algorithmic-rag',
-        baseUrl: 'browser://webgpu-local',
-        configuredChatModel: isLocalReady ? (aiState.loadedModelId as string) : 'qwen/qwen3-32b',
-        configuredEmbedModel: 'lexical-only-local',
+        baseUrl: 'browser://free-client-ai',
+        configuredChatModel: isLlmLoaded
+          ? (aiState.loadedModelId as string)
+          : 'Động cơ Offline RAG (Miễn phí · 0 MB)',
+        configuredEmbedModel: 'clean-semantic-local-rag',
         numCtx: 4096,
-        models: isLocalReady
+        models: isLlmLoaded
           ? [{ name: aiState.loadedModelId as string, size: 0, isEmbedding: false }]
           : [],
-        chatModels: isLocalReady ? [aiState.loadedModelId as string] : [],
+        chatModels: isLlmLoaded ? [aiState.loadedModelId as string] : [],
         embedModels: [],
-        hasConfiguredChatModel: isLocalReady,
+        hasConfiguredChatModel: true,
         hasConfiguredEmbedModel: false,
         ragIndex: {
           ready: ragStats.ready,
@@ -482,94 +464,20 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
 
       const aiState = localAiManager.getState();
 
-      // 3. Stream live AI via /api/ai/interpret (Cloud Qwen primary / Ollama fallback), or Local Qwen WebGPU
+      // 3. 100% Free Client-Side AI (Mode 3 WebGPU / Mode 2 CPU-WASM if loaded -> Mode 1 Offline Smart RAG zero-failure!)
       let liveSucceeded = false;
-      try {
-        const resp = await fetch('/api/ai/interpret', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...getCloudAiRequestHeaders(),
-          },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
-
-        if (resp.ok && resp.body) {
-          setActiveEngineLabel('Chu Dịch AI Chuyên Sâu');
-          const reader = resp.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = '';
-          let eventName = '';
-
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const chunks = buffer.split('\n\n');
-            buffer = chunks.pop() || '';
-            for (const block of chunks) {
-              const lines = block.split('\n');
-              eventName = '';
-              let dataStr = '';
-              for (const ln of lines) {
-                if (ln.startsWith('event:')) eventName = ln.slice(6).trim();
-                else if (ln.startsWith('data:')) dataStr += ln.slice(5).trim();
-              }
-              if (!dataStr) continue;
-              try {
-                const parsed = JSON.parse(dataStr) as Record<string, unknown>;
-                const evType = typeof parsed.type === 'string' ? parsed.type : eventName;
-                if (evType === 'citations' && Array.isArray(parsed.citations)) {
-                  const serverCits = parsed.citations as RagCitation[];
-                  if (serverCits.length > 0) setCitations(serverCits);
-                } else if (evType === 'thinking' && typeof parsed.delta === 'string') {
-                  if (enableThinking) {
-                    setIsThinkingActive(true);
-                    accumulatedThinking += parsed.delta;
-                    scheduleFlush();
-                  }
-                } else if (evType === 'delta' && typeof parsed.delta === 'string') {
-                  setIsThinkingActive(false);
-                  accumulatedAnswer += parsed.delta;
-                  scheduleFlush();
-                } else if (evType === 'final' && typeof parsed.content === 'string') {
-                  accumulatedAnswer = sanitizeAiDisplayMarkdown(parsed.content);
-                } else if (evType === 'meta' && typeof parsed.model === 'string') {
-                  setActiveEngineLabel(`Qwen AI (${parsed.model})`);
-                } else if (evType === 'done') {
-                  if (typeof parsed.model === 'string') {
-                    setActiveEngineLabel(`Qwen AI (${parsed.model})`);
-                  }
-                  if (typeof parsed.totalDurationMs === 'number') {
-                    setStreamDurationMs(parsed.totalDurationMs);
-                  }
-                } else if (evType === 'error' && typeof parsed.message === 'string') {
-                  throw new Error(parsed.message);
-                }
-              } catch (parseErr) {
-                if (eventName === 'error' || (parseErr instanceof Error && parseErr.message && !parseErr.message.includes('JSON'))) {
-                  throw parseErr;
-                }
-              }
-            }
-          }
-
-          accumulatedAnswer = sanitizeAiDisplayMarkdown(accumulatedAnswer);
-          if (accumulatedAnswer.trim()) {
-            setThinkingText(accumulatedThinking);
-            setMarkdownAnswer(accumulatedAnswer);
-            setIsThinkingActive(false);
-            setStreamDurationMs((prev) => prev ?? Math.round(performance.now() - startedAt));
-            setStreamStatus('done');
-            liveSucceeded = true;
-          }
-        }
-      } catch (apiErr) {
-        if (controller.signal.aborted) throw apiErr;
-        // Try local WebGPU Qwen before surfacing error
-        if (aiState.activeProfile !== 'rule_only' && aiState.status === 'ready' && aiState.loadedModelId) {
-          setActiveEngineLabel(`Qwen trên thiết bị (${aiState.loadedModelId})`);
+      if (
+        (aiState.activeMode === 'webgpu_local' || aiState.activeMode === 'wasm_cpu') &&
+        aiState.status === 'ready' &&
+        aiState.loadedModelId &&
+        aiState.loadedRuntime
+      ) {
+        try {
+          setActiveEngineLabel(
+            aiState.loadedRuntime === 'webgpu'
+              ? `Chế độ 3 · WebGPU (${aiState.loadedModelId})`
+              : `Chế độ 2 · CPU/WASM (${aiState.loadedModelId})`,
+          );
           const userPrompt = buildInterpretUserPrompt(
             payload,
             ichingCitations,
@@ -578,9 +486,9 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
           );
           const res = await localAiManager.streamGenerate({
             systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
-            userPrompt: userPrompt.slice(0, 6200),
+            userPrompt: userPrompt.slice(0, 5200),
             temperature: 0.45,
-            maxTokens: 1600,
+            maxTokens: 1400,
             signal: controller.signal,
             onThinkingDelta: (d) => {
               if (!enableThinking) return;
@@ -594,23 +502,41 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
               scheduleFlush();
             },
           });
-          accumulatedAnswer = sanitizeAiDisplayMarkdown(res.content);
-          setThinkingText(accumulatedThinking);
-          setMarkdownAnswer(accumulatedAnswer);
-          setIsThinkingActive(false);
-          setStreamDurationMs(res.totalDurationMs);
-          setStreamStatus('done');
-          liveSucceeded = true;
-        } else {
-          throw apiErr;
+          const cleaned = sanitizeAiDisplayMarkdown(res.content);
+          if (cleaned.length >= 160) {
+            accumulatedAnswer = cleaned;
+            setThinkingText(accumulatedThinking);
+            setMarkdownAnswer(accumulatedAnswer);
+            setIsThinkingActive(false);
+            setStreamDurationMs(res.totalDurationMs);
+            setStreamStatus('done');
+            liveSucceeded = true;
+          }
+        } catch (localErr) {
+          if (controller.signal.aborted) throw localErr;
+          // Auto-fallback to Mode 1 seamlessly (zero error / zero HTTP 500)
         }
       }
 
       if (!liveSucceeded) {
-        setActiveEngineLabel('Chu Dịch Bản Nghĩa (Ngoại tuyến)');
-        accumulatedAnswer = sanitizeAiDisplayMarkdown(
+        setActiveEngineLabel('Chế độ 1 · Động cơ Offline RAG & Chu Dịch Bản Nghĩa (Miễn phí)');
+        if (enableThinking) {
+          accumulatedThinking = `${algoAnalysis.chuHy.ruleTitle}: ${algoAnalysis.chuHy.ruleExplanation}\n${algoAnalysis.dungThan.rationale}\n${algoAnalysis.dungThan.theLineSummary}`;
+          setThinkingText(accumulatedThinking);
+        }
+        const rawReading = sanitizeAiDisplayMarkdown(
           buildAlgorithmicMarkdownReading(payload, algoAnalysis, classicalCitations),
         );
+        // Smooth progressive reveal in browser
+        const blocks = rawReading.split('\n\n');
+        let acc = '';
+        for (let i = 0; i < blocks.length; i++) {
+          if (controller.signal.aborted) break;
+          acc = acc ? `${acc}\n\n${blocks[i]}` : blocks[i];
+          setMarkdownAnswer(acc);
+          if (i < blocks.length - 1) await new Promise((r) => setTimeout(r, 30));
+        }
+        accumulatedAnswer = rawReading;
         setMarkdownAnswer(accumulatedAnswer);
         setIsThinkingActive(false);
         setStreamDurationMs(Math.round(performance.now() - startedAt));

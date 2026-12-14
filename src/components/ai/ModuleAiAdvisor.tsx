@@ -2,12 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookmarkCheck,
+  Check,
+  Copy,
   Loader2,
+  MessageSquare,
   RefreshCw,
+  Send,
   Sparkles,
   Square,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import { runUnifiedAiInterpretation } from '@/lib/ai/unifiedAiClient';
 import type { UnifiedAiModuleMode } from '@/lib/ai/modulePrompts';
@@ -16,6 +21,7 @@ import {
   getCachedAiReading,
   subscribeDeviceCache,
 } from '@/lib/storage/deviceCache';
+import { zenAudioManager } from '@/lib/audio/zenAudioManager';
 import { cn } from '@/lib/utils';
 
 interface ModuleAiAdvisorProps {
@@ -32,6 +38,13 @@ interface ModuleAiAdvisorProps {
   userRequest: string;
   maxTokens?: number;
   className?: string;
+}
+
+interface FollowUpEntry {
+  id: string;
+  question: string;
+  answer: string;
+  createdAt: string;
 }
 
 export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
@@ -53,15 +66,27 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cachedMeta, setCachedMeta] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const [engineBadge, setEngineBadge] = useState<string | null>(null);
+  const [fallbackNote, setFallbackNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
+  // Follow-up contextual Q&A state
+  const [followUpInput, setFollowUpInput] = useState('');
+  const [followUps, setFollowUps] = useState<FollowUpEntry[]>([]);
+  const [followUpLoading, setFollowUpLoading] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
   const cacheKey = buildAiCacheKey({ scopeId, module: mode, subKey, targetYear });
+  const qaCacheKey = `${cacheKey}::qa`;
 
   // Hydrate instantly from IndexedDB device cache + stay synced across browser tabs
   useEffect(() => {
     let active = true;
     const loadFromCache = async () => {
-      const hit = await getCachedAiReading(cacheKey);
+      const [hit, qaHit] = await Promise.all([
+        getCachedAiReading(cacheKey),
+        getCachedAiReading(qaCacheKey),
+      ]);
       if (!active) return;
       if (hit?.content) {
         setContent(hit.content);
@@ -69,6 +94,16 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       } else {
         setContent('');
         setCachedMeta(null);
+      }
+      if (qaHit?.content) {
+        try {
+          const parsed = JSON.parse(qaHit.content) as FollowUpEntry[];
+          if (Array.isArray(parsed)) setFollowUps(parsed);
+        } catch {
+          setFollowUps([]);
+        }
+      } else {
+        setFollowUps([]);
       }
       setError(null);
     };
@@ -80,15 +115,17 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       active = false;
       unsub();
     };
-  }, [cacheKey]);
+  }, [cacheKey, qaCacheKey]);
 
   const handleRun = async (forceRefresh = false) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
+    zenAudioManager.playSfx('click');
     setLoading(true);
     setError(null);
+    setFallbackNote(null);
     if (forceRefresh) setContent('');
 
     try {
@@ -110,17 +147,20 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
         },
       });
       setContent(res.content);
+      setEngineBadge(res.engineLabel);
+      setFallbackNote(res.fallbackNotice ?? null);
       setCachedMeta(
         res.fromCache
           ? 'Đọc từ bộ nhớ đệm trên thiết bị'
           : `Đã tự động lưu trên thiết bị (${(res.durationMs / 1000).toFixed(1)}s)`,
       );
+      zenAudioManager.playSfx('complete');
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
         setError(
           err instanceof Error
             ? err.message
-            : 'Không thể kết nối máy chủ AI lúc này. Vui lòng thử lại.',
+            : 'Quá trình luận giải tạm gián đoạn. Vui lòng bấm Thử lại.',
         );
       }
     } finally {
@@ -131,98 +171,225 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
 
   const handleStop = () => {
     abortRef.current?.abort();
-    abortRef.current = null;
     setLoading(false);
   };
 
+  const handleCopyMarkdown = async () => {
+    if (!content.trim()) return;
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      zenAudioManager.playSfx('complete');
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  const handleAskFollowUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = followUpInput.trim();
+    if (!q || followUpLoading) return;
+
+    zenAudioManager.playSfx('click');
+    setFollowUpLoading(true);
+    setFollowUpInput('');
+
+    try {
+      const qaContext = `${buildContext()}\n\nBÀI LUẬN CHÍNH ĐANG MỞ:\n${content.slice(0, 1800)}`;
+      const res = await runUnifiedAiInterpretation({
+        mode: 'expert_chat',
+        scopeId: `${scopeId}_followup`,
+        subKey: `${subKey}_${Date.now()}`,
+        title: `Hỏi đáp: ${q.slice(0, 60)}`,
+        profileId,
+        chartId,
+        targetYear,
+        contextMarkdown: qaContext,
+        userRequest: q,
+        forceRefresh: true,
+      });
+
+      const entry: FollowUpEntry = {
+        id: `qa_${Date.now()}`,
+        question: q,
+        answer: res.content,
+        createdAt: new Date().toISOString(),
+      };
+      const next = [...followUps, entry];
+      setFollowUps(next);
+
+      const { saveCachedAiReading } = await import('@/lib/storage/deviceCache');
+      await saveCachedAiReading({
+        cacheKey: qaCacheKey,
+        profileId,
+        chartId,
+        module: 'expert_chat',
+        subKey: `${subKey}_qa`,
+        title: `Hỏi đáp mở rộng · ${title}`,
+        targetYear,
+        content: JSON.stringify(next),
+      });
+      zenAudioManager.playSfx('complete');
+    } finally {
+      setFollowUpLoading(false);
+    }
+  };
+
   return (
-    <section className={cn('oriental-card-gold space-y-3.5 p-5', className)}>
+    <section className={cn('oriental-card-gold space-y-4 p-4 sm:p-5', className)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 font-heading text-base font-bold text-foreground">
-              <Sparkles className="size-4 text-gold" aria-hidden="true" />
-              {title}
-            </span>
-            {cachedMeta && !loading && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border-gold bg-accent px-2.5 py-0.5 text-[11px] font-medium text-gold-soft">
+            <Sparkles className="size-4 shrink-0 text-gold" aria-hidden="true" />
+            <h3 className="m-0 font-heading text-base font-bold text-foreground">{title}</h3>
+            {cachedMeta && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-accent px-2.5 py-0.5 text-[11px] font-medium text-gold-soft">
                 <BookmarkCheck className="size-3" aria-hidden="true" />
                 {cachedMeta}
               </span>
             )}
           </div>
           {subtitle && (
-            <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{subtitle}</p>
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">{subtitle}</p>
+          )}
+          {engineBadge && (
+            <div className="text-[11px] font-medium text-gold-soft">{engineBadge}</div>
           )}
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {content && !loading && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleCopyMarkdown()}
+              className="min-h-[38px] text-xs"
+            >
+              {copied ? <Check className="mr-1.5 size-3.5 text-gold" /> : <Copy className="mr-1.5 size-3.5" />}
+              {copied ? 'Đã sao chép' : 'Sao chép'}
+            </Button>
+          )}
           {loading ? (
-            <Button size="sm" variant="destructive" onClick={handleStop} className="text-xs">
-              <Square className="mr-1.5 size-3" />
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={handleStop}
+              className="min-h-[38px] text-xs"
+            >
+              <Square className="mr-1.5 size-3.5" />
               Dừng
             </Button>
           ) : (
-            <>
-              <Button
-                size="sm"
-                onClick={() => void handleRun(Boolean(content))}
-                className="bg-primary text-xs font-semibold text-primary-foreground hover:opacity-92"
-              >
-                {content ? (
-                  <>
-                    <RefreshCw className="mr-1.5 size-3.5" />
-                    Luận giải lại
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="mr-1.5 size-3.5" />
-                    {buttonLabel}
-                  </>
-                )}
-              </Button>
-            </>
+            <Button
+              type="button"
+              size="sm"
+              variant={content ? 'outline' : 'default'}
+              onClick={() => void handleRun(Boolean(content))}
+              className="min-h-[38px] text-xs"
+            >
+              {content ? (
+                <>
+                  <RefreshCw className="mr-1.5 size-3.5" />
+                  Luận giải lại
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-1.5 size-3.5" />
+                  {buttonLabel}
+                </>
+              )}
+            </Button>
           )}
         </div>
       </div>
 
-      {loading && (
-        <div className="flex items-center gap-2 rounded-xl border border-border-gold bg-card px-3.5 py-2.5 text-xs text-foreground">
-          <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-          <span>AI đang tổng hợp dữ kiện và viết bài giải thích ngọn ngành...</span>
+      {fallbackNote && (
+        <div className="rounded-xl border border-gold/45 bg-accent/55 px-3.5 py-2 text-xs text-foreground">
+          {fallbackNote}
         </div>
       )}
 
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <div>
-              <div className="font-semibold">Chưa thể hoàn tất luận giải AI</div>
-              <p className="mt-0.5 mb-0">{error}</p>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cinnabar/45 bg-cinnabar-soft p-3 text-xs text-cinnabar-text">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>{error}</span>
           </div>
           <Button
+            type="button"
             size="sm"
             variant="outline"
             onClick={() => void handleRun(true)}
-            className="border-destructive/40 text-xs text-destructive hover:bg-destructive/15"
+            className="text-xs"
           >
-            <RefreshCw className="mr-1.5 size-3.5" />
             Thử lại
           </Button>
         </div>
       )}
 
+      {loading && (
+        <div className="ai-thinking-halo flex items-center gap-2 rounded-xl border border-gold/45 bg-card-soft/70 px-3.5 py-2.5 text-xs text-muted-foreground">
+          <Loader2 className="size-4 animate-spin text-primary" />
+          <span>AI miễn phí đang đối chiếu cổ thư 4/4 và biên soạn bài giải thích ngọn ngành...</span>
+        </div>
+      )}
+
       {content ? (
-        <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-          <MarkdownRenderer content={content} />
+        <div className="space-y-4">
+          <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+            <MarkdownRenderer content={content} streaming={loading} />
+          </div>
+
+          {/* Contextual Follow-up Q&A Box */}
+          <div className="space-y-3 rounded-xl border border-border-gold bg-card-soft/50 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+              <MessageSquare className="size-4 text-primary" aria-hidden="true" />
+              <span>Hỏi đáp tiếp nối theo đúng ngữ cảnh bài luận này</span>
+            </div>
+
+            {followUps.length > 0 && (
+              <div className="space-y-3">
+                {followUps.map((qa) => (
+                  <div key={qa.id} className="space-y-2 rounded-xl border border-border bg-card p-3.5 text-xs">
+                    <div className="font-semibold text-primary">Câu hỏi của bạn: “{qa.question}”</div>
+                    <MarkdownRenderer content={qa.answer} />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form onSubmit={(e) => void handleAskFollowUp(e)} className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                value={followUpInput}
+                onChange={(e) => setFollowUpInput(e.target.value)}
+                placeholder="Gõ câu hỏi riêng của bạn (VD: Năm nay tôi nên tập trung sự nghiệp hay tài chính?)..."
+                className="min-h-[44px] flex-1 bg-background text-xs sm:text-sm"
+                disabled={followUpLoading}
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={followUpLoading || !followUpInput.trim()}
+                className="min-h-[44px] shrink-0 px-4 text-xs"
+              >
+                {followUpLoading ? (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                ) : (
+                  <Send className="mr-1.5 size-3.5" />
+                )}
+                Hỏi tiếp
+              </Button>
+            </form>
+          </div>
         </div>
       ) : (
         !loading &&
         !error && (
-          <div className="rounded-xl border border-dashed border-border-gold bg-card/50 p-4 text-xs text-muted-foreground">
-            Nhấn <strong>{buttonLabel}</strong> để AI phân tích ngọn ngành theo mạch nhân – quả, giải nghĩa thuật ngữ sang ngôn ngữ đời thường và tự động lưu vào bộ nhớ thiết bị.
+          <div className="rounded-xl border border-dashed border-border-gold/70 bg-card-soft/40 p-4 text-xs leading-relaxed text-muted-foreground">
+            Nhấn <strong>{buttonLabel}</strong> để nhận bài giải thích 4 lớp dễ hiểu (bức tranh chính → dịch thuật ngữ đời thường → nguyên nhân–kết quả → lời khuyên hành động) và tự động lưu vào bộ nhớ thiết bị.
           </div>
         )
       )}
@@ -231,4 +398,3 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
 };
 
 export default ModuleAiAdvisor;
-

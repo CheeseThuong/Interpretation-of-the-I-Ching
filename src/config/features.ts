@@ -96,11 +96,11 @@ export function isLocalAiEnabled(override?: boolean): boolean {
 }
 
 export function isRemoteAiEnabled(override?: boolean): boolean {
-  return resolveFlag('FEATURE_REMOTE_AI_ENABLED', true, override);
+  return resolveFlag('FEATURE_REMOTE_AI_ENABLED', false, override);
 }
 
 export function isOllamaHttpEnabled(override?: boolean): boolean {
-  return resolveFlag('FEATURE_OLLAMA_HTTP_ENABLED', true, override);
+  return resolveFlag('FEATURE_OLLAMA_HTTP_ENABLED', false, override);
 }
 
 export function isOfflineModeEnabled(override?: boolean): boolean {

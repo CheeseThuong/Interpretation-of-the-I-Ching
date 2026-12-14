@@ -1,23 +1,34 @@
 import React from 'react';
 
 const Footer: React.FC = () => (
-  <footer className="border-t border-border bg-card/70 transition-colors">
-    <div className="mx-auto flex w-[min(var(--container),calc(100%-24px))] flex-col justify-between gap-4 py-10 text-xs leading-relaxed text-muted-foreground sm:w-[min(var(--container),calc(100%-32px))] md:flex-row md:items-center">
-      <div className="flex items-center gap-3">
-        <span className="seal-stamp size-7 shrink-0 text-xs" aria-hidden="true">
+  <footer className="border-t border-border bg-card/80 transition-colors pb-[env(safe-area-inset-bottom)]">
+    <div className="mx-auto flex w-[min(var(--container),calc(100%-24px))] flex-col justify-between gap-4 py-9 text-xs leading-relaxed text-muted-foreground sm:w-[min(var(--container),calc(100%-32px))] md:flex-row md:items-center">
+      <div className="flex items-start gap-3 sm:items-center">
+        <span className="seal-stamp size-8 shrink-0 text-xs" aria-hidden="true">
           易
         </span>
-        <div>
+        <div className="space-y-0.5">
           <div className="font-heading text-sm font-bold text-foreground">
             Chu Dịch Thư Viện
           </div>
           <div className="text-[11px] text-muted-foreground">
-            Tử Vi Đẩu Số · Bát Tự · Kinh Dịch Lục Hào · Cổ Thư RAG · Qwen Cloud AI
+            Tử Vi Đẩu Số · Bát Tự · Kinh Dịch · Lục Hào · Cổ Thư RAG · AI Miễn Phí Cục Bộ
+          </div>
+          <div className="pt-0.5 text-[11px]">
+            <a
+              href="https://www.nguyentrithuong.cv/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-gold-soft underline-offset-4 transition-colors duration-200 hover:text-primary hover:underline"
+            >
+              Thiết kế bởi Cheese Thuong
+            </a>
           </div>
         </div>
       </div>
-      <p className="m-0 max-w-[660px] text-xs leading-relaxed text-muted-foreground">
-        Nền tảng tra cứu văn hóa cổ điển, nghiên cứu thuật toán lịch pháp – mệnh lý và phản tư triết học.
+
+      <p className="m-0 max-w-[620px] text-xs leading-relaxed text-muted-foreground">
+        Nền tảng tra cứu văn hóa cổ điển, nghiên cứu thuật toán lịch pháp – mệnh lý và phản tư triết học chạy 100% phía trình duyệt.
         Nội dung mang tính tham khảo học thuật, không thay thế tư vấn chuyên môn về y tế, pháp lý hay tài chính.
       </p>
     </div>

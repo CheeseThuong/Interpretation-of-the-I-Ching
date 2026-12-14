@@ -74,6 +74,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('palace');
   const [lastAutoStarId, setLastAutoStarId] = useState<string | null>(null);
+  const [lastSyncedPalaceKey, setLastSyncedPalaceKey] = useState<PalaceKey>(selectedPalaceKey);
 
   // Explicitly separates active AI mode so Tổng quan lá số NEVER mixes with Luận cung Mệnh
   const [activeAiSpec, setActiveAiSpec] = useState<ActiveAiViewSpec>({
@@ -110,6 +111,26 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     () => evaluatePalaceStarInteractions(chart, selectedPalaceKey),
     [chart, selectedPalaceKey],
   );
+
+  // Keep activeAiSpec synchronized whenever user clicks a different palace on the 4×4 chart
+  if (selectedPalaceKey !== lastSyncedPalaceKey) {
+    setLastSyncedPalaceKey(selectedPalaceKey);
+    if (activeAiSpec.mode !== 'chart_overview' && activeAiSpec.mode !== 'star_focus') {
+      if (selectedPalaceKey === 'menh') {
+        setActiveAiSpec({
+          mode: 'menh_palace',
+          subKey: 'menh',
+          scopeTitle: 'Luận Chuyên Sâu Cung Mệnh',
+        });
+      } else {
+        setActiveAiSpec({
+          mode: 'palace_deep',
+          subKey: selectedPalaceKey,
+          scopeTitle: `Luận Chuyên Sâu Cung ${subgraph.target.palaceName}`,
+        });
+      }
+    }
+  }
 
   // Hydrate cached AI reading for the currently active AI scope from IndexedDB
   const activeCacheKey = buildAiCacheKey({

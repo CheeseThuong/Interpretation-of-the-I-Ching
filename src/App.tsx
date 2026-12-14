@@ -8,7 +8,9 @@ import { Skeleton } from './components/ui/skeleton';
 import { useScrollReveal } from './hooks/useScrollEffects';
 import { useTheme } from './hooks/useTheme';
 import { useFontScale } from './hooks/useFontScale';
+import { useMotionPrefs } from './hooks/useMotionPrefs';
 import { isTarotEnabled } from './config/features';
+import GoldenAmbientEffect from './components/effects/GoldenAmbientEffect';
 
 const ZiWeiWorkspacePage = lazy(() => import('./components/ziwei/ZiWeiWorkspacePage'));
 const KinhDichPage = lazy(() => import('./components/KinhDichPage'));
@@ -62,6 +64,7 @@ const App: React.FC = () => {
   useScrollReveal();
   const { theme, toggleTheme } = useTheme();
   const { fontScale, cycleFontScale } = useFontScale();
+  const { effectsEnabled, toggleEffects } = useMotionPrefs();
   const [initialNavigation] = useState(getInitialNavigation);
   const [activeTab, setActiveTab] = useState<TabType>(initialNavigation.activeTab);
   const [kinhDichMode, setKinhDichMode] = useState<'casting' | 'manual' | 'ai-reading'>(
@@ -112,6 +115,7 @@ const App: React.FC = () => {
 
   return (
     <TooltipProvider>
+      <GoldenAmbientEffect enabled={effectsEnabled} />
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -119,6 +123,8 @@ const App: React.FC = () => {
         onToggleTheme={toggleTheme}
         fontScale={fontScale}
         onCycleFontScale={cycleFontScale}
+        effectsEnabled={effectsEnabled}
+        onToggleEffects={toggleEffects}
       />
 
       <main id="main-content" className="min-h-[82dvh]">

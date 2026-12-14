@@ -1,105 +1,145 @@
 /**
- * Verified In-Browser Local Qwen Model Catalog & Adaptive Device Profiles
- * (Master Prompt V5 — Sections 16, 17, 19).
+ * Browser Hardware Capability Profiler & 3-Mode 100% Free Client-Side AI Catalog.
  *
- * Verified directly against `@mlc-ai/web-llm@0.2.89` (`prebuiltAppConfig`, Apache-2.0,
- * pinned WASM runtime `v0_2_87`). Zero Ollama blobs or unverified GGUF files.
+ * ZERO PAID APIs · ZERO API KEYS · ZERO SERVER HTTP 500:
+ *   Mode 1 (`offline_rag`)  — Smart Offline RAG Engine (0 MB download, works on all phones/tablets/no-GPU PCs/Offline)
+ *   Mode 2 (`wasm_cpu`)     — Lightweight ONNX/WASM LLM via `@huggingface/transformers` (for PCs without WebGPU, RAM >= 4-8GB)
+ *   Mode 3 (`webgpu_local`) — Local WebGPU LLM via `@mlc-ai/web-llm` (for PCs with WebGPU GPU, RAM >= 8GB)
  */
 
+export type FreeAiModeId = 'offline_rag' | 'wasm_cpu' | 'webgpu_local';
 export type AdaptiveDeviceProfileId = 'light' | 'balanced' | 'advanced' | 'rule_only';
+export type DeviceFormFactor = 'mobile' | 'tablet' | 'desktop';
 
 export interface LocalQwenModelSpec {
   id: string;
   /** Fallback model ID using f32 shaders when WebGPU adapter lacks `shader-f16` */
   f32FallbackId: string;
   label: string;
+  runtime: 'webgpu' | 'wasm';
   profile: Exclude<AdaptiveDeviceProfileId, 'rule_only'>;
   parameterCount: string;
   quantization: string;
-  format: 'MLC-WebGPU';
+  format: 'MLC-WebGPU' | 'ONNX-WASM';
   vramRequiredMB: number;
   approxDownloadMB: number;
   contextWindow: number;
   maxOutputTokens: number;
   license: 'Apache-2.0';
-  wasmPinnedRelease: 'v0_2_87';
+  wasmPinnedRelease: 'v0_2_87' | 'onnx-wasm-v3';
   recommendedFor: string;
 }
 
-export const LOCAL_QWEN_MODELS: readonly LocalQwenModelSpec[] = [
+export const WASM_CPU_MODELS: readonly LocalQwenModelSpec[] = [
   {
-    id: 'Qwen3-0.6B-q4f16_1-MLC',
-    f32FallbackId: 'Qwen3-0.6B-q4f32_1-MLC',
-    label: 'Qwen3 0.6B Ultra-Light (MLC q4f16)',
+    id: 'onnx-community/Qwen2.5-0.5B-Instruct',
+    f32FallbackId: 'onnx-community/Qwen2.5-0.5B-Instruct',
+    label: 'Qwen2.5 0.5B Instruct (CPU/WASM · q4)',
+    runtime: 'wasm',
     profile: 'light',
-    parameterCount: '0.6B',
-    quantization: 'q4f16_1 (f32 fallback)',
-    format: 'MLC-WebGPU',
-    vramRequiredMB: 1404,
-    approxDownloadMB: 410,
-    contextWindow: 4096,
+    parameterCount: '0.5B',
+    quantization: 'ONNX q4 (CPU/WASM)',
+    format: 'ONNX-WASM',
+    vramRequiredMB: 0,
+    approxDownloadMB: 360,
+    contextWindow: 2048,
     maxOutputTokens: 900,
     license: 'Apache-2.0',
-    wasmPinnedRelease: 'v0_2_87',
-    recommendedFor: 'Thiết bị VRAM thấp (~1.5 GB), khởi tạo nhanh, tra cứu sao & giải nghĩa ngắn offline.',
+    wasmPinnedRelease: 'onnx-wasm-v3',
+    recommendedFor:
+      'PC/Laptop không có GPU rời (chạy thuần CPU/WASM, RAM ≥ 4–8 GB), tự lưu vào Cache API để dùng ngoại tuyến.',
   },
   {
-    id: 'Qwen3-1.7B-q4f16_1-MLC',
-    f32FallbackId: 'Qwen3-1.7B-q4f32_1-MLC',
-    label: 'Qwen3 1.7B Lightweight (MLC q4f16)',
+    id: 'HuggingFaceTB/SmolLM2-360M-Instruct',
+    f32FallbackId: 'HuggingFaceTB/SmolLM2-360M-Instruct',
+    label: 'SmolLM2 360M Siêu Nhẹ (CPU/WASM · q4)',
+    runtime: 'wasm',
     profile: 'light',
-    parameterCount: '1.7B',
+    parameterCount: '360M',
+    quantization: 'ONNX q4 (CPU/WASM)',
+    format: 'ONNX-WASM',
+    vramRequiredMB: 0,
+    approxDownloadMB: 230,
+    contextWindow: 2048,
+    maxOutputTokens: 800,
+    license: 'Apache-2.0',
+    wasmPinnedRelease: 'onnx-wasm-v3',
+    recommendedFor:
+      'Máy văn phòng cấu hình nhẹ không GPU (RAM ≥ 4 GB), tải nhanh nhất trong các mô hình WASM.',
+  },
+] as const;
+
+export const LOCAL_QWEN_MODELS: readonly LocalQwenModelSpec[] = [
+  {
+    id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+    f32FallbackId: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC',
+    label: 'Qwen2.5 1.5B Instruct (WebGPU · q4f16)',
+    runtime: 'webgpu',
+    profile: 'light',
+    parameterCount: '1.5B',
     quantization: 'q4f16_1 (f32 fallback)',
     format: 'MLC-WebGPU',
-    vramRequiredMB: 2037,
-    approxDownloadMB: 1080,
+    vramRequiredMB: 1630,
+    approxDownloadMB: 980,
     contextWindow: 4096,
-    maxOutputTokens: 1100,
+    maxOutputTokens: 1400,
     license: 'Apache-2.0',
     wasmPinnedRelease: 'v0_2_87',
-    recommendedFor: 'Chế độ Nhẹ (Light Mode): laptop GPU tích hợp (~2 GB VRAM), hỏi đáp cung/sao mượt.',
+    recommendedFor:
+      'Laptop/PC có WebGPU cơ bản (RAM ≥ 8 GB, GPU tích hợp): khởi tạo nhanh, mượt mà và miễn phí 100%.',
+  },
+  {
+    id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
+    f32FallbackId: 'Qwen2.5-3B-Instruct-q4f32_1-MLC',
+    label: 'Qwen2.5 3B Instruct — Cân bằng (WebGPU · q4f16)',
+    runtime: 'webgpu',
+    profile: 'balanced',
+    parameterCount: '3B',
+    quantization: 'q4f16_1 (f32 fallback)',
+    format: 'MLC-WebGPU',
+    vramRequiredMB: 2505,
+    approxDownloadMB: 1750,
+    contextWindow: 4096,
+    maxOutputTokens: 1800,
+    license: 'Apache-2.0',
+    wasmPinnedRelease: 'v0_2_87',
+    recommendedFor:
+      'PC có WebGPU & RAM ≥ 8 GB: cân bằng tối ưu giữa tốc độ sinh chữ và chất lượng văn phong tiếng Việt.',
   },
   {
     id: 'Qwen3-4B-q4f16_1-MLC',
     f32FallbackId: 'Qwen3-4B-q4f32_1-MLC',
-    label: 'Qwen3 4B Balanced — Mặc định (MLC q4f16)',
-    profile: 'balanced',
+    label: 'Qwen3 4B Chuyên Sâu (WebGPU · q4f16)',
+    runtime: 'webgpu',
+    profile: 'advanced',
     parameterCount: '4B',
     quantization: 'q4f16_1 (f32 fallback)',
     format: 'MLC-WebGPU',
     vramRequiredMB: 3432,
     approxDownloadMB: 2350,
     contextWindow: 4096,
-    maxOutputTokens: 1350,
+    maxOutputTokens: 2048,
     license: 'Apache-2.0',
     wasmPinnedRelease: 'v0_2_87',
-    recommendedFor: 'Chế độ Cân Bằng (Mặc định): luận giải 12 cung, liên cung & dịch cổ thư tiếng Việt chuẩn xác.',
-  },
-  {
-    id: 'Qwen3-8B-q4f16_1-MLC',
-    f32FallbackId: 'Qwen3-8B-q4f32_1-MLC',
-    label: 'Qwen3 8B Advanced (MLC q4f16)',
-    profile: 'advanced',
-    parameterCount: '8B',
-    quantization: 'q4f16_1 (f32 fallback)',
-    format: 'MLC-WebGPU',
-    vramRequiredMB: 5696,
-    approxDownloadMB: 4650,
-    contextWindow: 4096,
-    maxOutputTokens: 1500,
-    license: 'Apache-2.0',
-    wasmPinnedRelease: 'v0_2_87',
-    recommendedFor: 'Chế độ Chuyên Sâu (GPU rời ≥ 6–8 GB VRAM): tổng hợp báo cáo đa chương & hội luận Tử Vi × Bát Tự.',
+    recommendedFor:
+      'PC có GPU rời ≥ 4–6 GB VRAM & RAM ≥ 16 GB: phân tích sâu đa chiều các tổ hợp sao và cổ thư.',
   },
 ] as const;
 
-export const DEFAULT_LOCAL_QWEN_MODEL_ID = 'Qwen3-4B-q4f16_1-MLC';
-export const LIGHTWEIGHT_LOCAL_QWEN_MODEL_ID = 'Qwen3-1.7B-q4f16_1-MLC';
-export const ADVANCED_LOCAL_QWEN_MODEL_ID = 'Qwen3-8B-q4f16_1-MLC';
+export const DEFAULT_WASM_MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
+export const DEFAULT_LOCAL_QWEN_MODEL_ID = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC';
+export const LIGHTWEIGHT_LOCAL_QWEN_MODEL_ID = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC';
+export const ADVANCED_LOCAL_QWEN_MODEL_ID = 'Qwen3-4B-q4f16_1-MLC';
 
 export interface DeviceAiCapabilities {
   checked: boolean;
+  deviceType: DeviceFormFactor;
+  deviceTypeLabel: string;
+  cpuCores: number | null;
+  deviceMemoryGB: number | null;
   webgpuAvailable: boolean;
+  webgl2Supported: boolean;
+  wasmSimdSupported: boolean;
   shaderF16Supported: boolean;
   maxBufferSizeMB: number;
   maxStorageBindingMB: number;
@@ -109,13 +149,15 @@ export interface DeviceAiCapabilities {
   storageFreeMB: number | null;
   isOnline: boolean;
   browserSummary: string;
+  recommendedMode: FreeAiModeId;
+  recommendationReason: string;
   recommendedProfile: AdaptiveDeviceProfileId;
   recommendedModelId: string | null;
   unsupportedReason: string | null;
 }
 
 export function getModelSpecById(modelId: string): LocalQwenModelSpec | undefined {
-  return LOCAL_QWEN_MODELS.find(
+  return [...LOCAL_QWEN_MODELS, ...WASM_CPU_MODELS].find(
     (m) => m.id === modelId || m.f32FallbackId === modelId,
   );
 }
@@ -127,7 +169,129 @@ export function resolveHardwareCompatibleModelId(
 ): string {
   const spec = getModelSpecById(requestedModelId);
   if (!spec) return requestedModelId;
+  if (spec.runtime === 'wasm') return spec.id;
   return shaderF16Supported ? spec.id : spec.f32FallbackId;
+}
+
+function detectFormFactor(ua: string): { type: DeviceFormFactor; label: string } {
+  const isTabletUa = /iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua);
+  const isMobileUa = /Mobi|Android.*Mobile|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const width = typeof window !== 'undefined' ? window.innerWidth : 1280;
+
+  if (isMobileUa || (width > 0 && width < 640)) {
+    return { type: 'mobile', label: 'Điện thoại (Mobile)' };
+  }
+  if (isTabletUa || (width >= 640 && width < 1024 && 'ontouchstart' in window)) {
+    return { type: 'tablet', label: 'Máy tính bảng (Tablet)' };
+  }
+  return { type: 'desktop', label: 'PC / Laptop' };
+}
+
+function detectWebGl2(): boolean {
+  try {
+    if (typeof document === 'undefined') return false;
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2'));
+  } catch {
+    return false;
+  }
+}
+
+function detectWasmSimd(): boolean {
+  try {
+    if (typeof WebAssembly === 'undefined' || typeof WebAssembly.validate !== 'function') {
+      return false;
+    }
+    // Standard 128-bit WASM SIMD feature probe bytecode
+    return WebAssembly.validate(
+      new Uint8Array([
+        0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7b,
+        0x03, 0x02, 0x01, 0x00, 0x0a, 0x0a, 0x01, 0x08, 0x00, 0x41, 0x00, 0xfd, 0x0f, 0x0b,
+      ]),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function resolveRecommendedMode(params: {
+  deviceType: DeviceFormFactor;
+  webgpuAvailable: boolean;
+  wasmSimdSupported: boolean;
+  deviceMemoryGB: number | null;
+  isOnline: boolean;
+  shaderF16Supported: boolean;
+  maxBufferSizeMB: number;
+  storageFreeMB: number | null;
+}): {
+  recommendedMode: FreeAiModeId;
+  recommendedProfile: AdaptiveDeviceProfileId;
+  recommendedModelId: string | null;
+  recommendationReason: string;
+} {
+  // Offline, mobile, tablet, or low-RAM (< 4GB) -> Always recommend Mode 1 (Instant Offline Smart RAG)
+  if (!params.isOnline) {
+    return {
+      recommendedMode: 'offline_rag',
+      recommendedProfile: 'rule_only',
+      recommendedModelId: null,
+      recommendationReason:
+        'Thiết bị đang ngoại tuyến (Offline). Chế độ 1 (Offline RAG) hoạt động tức thì 100% trên 4/4 gói cổ thư đã lưu mà không cần mạng hay GPU.',
+    };
+  }
+
+  if (params.deviceType === 'mobile' || params.deviceType === 'tablet') {
+    return {
+      recommendedMode: 'offline_rag',
+      recommendedProfile: 'rule_only',
+      recommendedModelId: null,
+      recommendationReason: `Thiết bị là ${params.deviceType === 'mobile' ? 'Điện thoại' : 'Tablet'}. Khuyên dùng Chế độ 1 (Offline RAG · 0 MB) để phản hồi tức thì, không tốn pin và không giật lag.`,
+    };
+  }
+
+  if (params.deviceMemoryGB !== null && params.deviceMemoryGB < 8 && !params.webgpuAvailable) {
+    return {
+      recommendedMode: 'offline_rag',
+      recommendedProfile: 'rule_only',
+      recommendedModelId: null,
+      recommendationReason: `PC/Laptop không có WebGPU và RAM ước tính ${params.deviceMemoryGB} GB (< 8 GB). Khuyên dùng Chế độ 1 (Offline RAG) để chạy mượt tức thì; có thể bật thêm Chế độ 2 (WASM) nếu muốn thử LLM nhỏ.`,
+    };
+  }
+
+  // Desktop WITH WebGPU and sufficient RAM (>= 8GB or browser hides deviceMemory)
+  if (params.webgpuAvailable && (params.deviceMemoryGB === null || params.deviceMemoryGB >= 8)) {
+    const baseModel =
+      params.maxBufferSizeMB >= 2048 && (params.storageFreeMB === null || params.storageFreeMB >= 4000)
+        ? 'Qwen2.5-3B-Instruct-q4f16_1-MLC'
+        : DEFAULT_LOCAL_QWEN_MODEL_ID;
+    return {
+      recommendedMode: 'webgpu_local',
+      recommendedProfile: baseModel.includes('3B') ? 'balanced' : 'light',
+      recommendedModelId: resolveHardwareCompatibleModelId(baseModel, params.shaderF16Supported),
+      recommendationReason:
+        'PC/Laptop có GPU hỗ trợ WebGPU và đủ bộ nhớ. Khuyên dùng Chế độ 3 (WebGPU Cục bộ 100% miễn phí) — trong lúc chưa tải model, hệ thống tự dùng Chế độ 1 tức thì.',
+    };
+  }
+
+  // Desktop WITHOUT WebGPU, with WASM SIMD and RAM >= 8GB -> Mode 1 is always safe, Mode 2 WASM is supported
+  if (!params.webgpuAvailable && params.wasmSimdSupported && params.deviceMemoryGB !== null && params.deviceMemoryGB >= 8) {
+    return {
+      recommendedMode: 'wasm_cpu',
+      recommendedProfile: 'light',
+      recommendedModelId: DEFAULT_WASM_MODEL_ID,
+      recommendationReason:
+        'PC/Laptop không có WebGPU nhưng có RAM ≥ 8 GB và hỗ trợ WASM SIMD. Bạn có thể dùng Chế độ 1 tức thì (0 MB) hoặc tải Chế độ 2 (CPU/WASM miễn phí) để chạy LLM ngay trên trình duyệt.',
+    };
+  }
+
+  // Safe default for no-GPU desktop with unknown/moderate RAM
+  return {
+    recommendedMode: 'offline_rag',
+    recommendedProfile: 'rule_only',
+    recommendedModelId: null,
+    recommendationReason:
+      'Thiết bị không có GPU WebGPU. Khuyên dùng Chế độ 1 (Offline Smart RAG · 0 MB) chạy tức thì, hoặc chọn Chế độ 2 (CPU/WASM siêu nhẹ) nếu máy có RAM ≥ 4–8 GB.',
+  };
 }
 
 export async function detectDeviceAiCapabilities(): Promise<DeviceAiCapabilities> {
@@ -135,16 +299,24 @@ export async function detectDeviceAiCapabilities(): Promise<DeviceAiCapabilities
   if (!isBrowser) {
     return {
       checked: true,
+      deviceType: 'desktop',
+      deviceTypeLabel: 'Node / SSR',
+      cpuCores: null,
+      deviceMemoryGB: null,
       webgpuAvailable: false,
+      webgl2Supported: false,
+      wasmSimdSupported: false,
       shaderF16Supported: false,
       maxBufferSizeMB: 0,
       maxStorageBindingMB: 0,
-      adapterDescription: 'SSR / Node test environment',
+      adapterDescription: 'Môi trường không phải trình duyệt',
       storageQuotaMB: null,
       storageUsedMB: null,
       storageFreeMB: null,
       isOnline: false,
       browserSummary: 'Node',
+      recommendedMode: 'offline_rag',
+      recommendationReason: 'Chế độ 1 (Offline Smart RAG) chạy độc lập không cần GPU hay API.',
       recommendedProfile: 'rule_only',
       recommendedModelId: null,
       unsupportedReason: 'Môi trường không phải trình duyệt.',
@@ -168,6 +340,14 @@ export async function detectDeviceAiCapabilities(): Promise<DeviceAiCapabilities
   }
 
   const ua = navigator.userAgent || '';
+  const formFactor = detectFormFactor(ua);
+  const cpuCores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : null;
+  const rawDeviceMem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+  const deviceMemoryGB = typeof rawDeviceMem === 'number' && Number.isFinite(rawDeviceMem) ? rawDeviceMem : null;
+  const webgl2Supported = detectWebGl2();
+  const wasmSimdSupported = detectWasmSimd();
+  const isOnline = navigator.onLine;
+
   const browserSummary = /Edg\//.test(ua)
     ? 'Microsoft Edge'
     : /Chrome\//.test(ua)
@@ -188,108 +368,76 @@ export async function detectDeviceAiCapabilities(): Promise<DeviceAiCapabilities
     };
   }).gpu;
 
+  let webgpuAvailable = false;
+  let shaderF16Supported = false;
+  let maxBufferSizeMB = 0;
+  let maxStorageBindingMB = 0;
+  let adapterDescription = 'Không có GPU WebGPU';
+  let unsupportedReason: string | null = null;
+
   if (!gpu || typeof gpu.requestAdapter !== 'function') {
-    return {
-      checked: true,
-      webgpuAvailable: false,
-      shaderF16Supported: false,
-      maxBufferSizeMB: 0,
-      maxStorageBindingMB: 0,
-      adapterDescription: 'Không có WebGPU API',
-      storageQuotaMB,
-      storageUsedMB,
-      storageFreeMB,
-      isOnline: navigator.onLine,
-      browserSummary,
-      recommendedProfile: 'rule_only',
-      recommendedModelId: null,
-      unsupportedReason:
-        'Trình duyệt hoặc thiết bị hiện tại chưa bật WebGPU. Hệ thống chuyển sang Chế độ Thuật Toán & Cổ Thư Cục Bộ (Rule-only Mode — không gọi AI đám mây).',
-    };
+    unsupportedReason =
+      'Thiết bị/trình duyệt chưa bật WebGPU. Hệ thống tự động dùng Chế độ 1 (Offline Smart RAG · 0 MB) chạy mượt tức thì hoặc Chế độ 2 (CPU/WASM).';
+  } else {
+    try {
+      const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) {
+        adapterDescription = 'Không tìm thấy WebGPU Adapter phần cứng';
+        unsupportedReason =
+          'Không khởi tạo được GPU WebGPU phần cứng. Chế độ 1 (Offline Smart RAG) và Chế độ 2 (CPU/WASM) vẫn hoạt động đầy đủ 100% miễn phí.';
+      } else {
+        webgpuAvailable = true;
+        shaderF16Supported = Boolean(adapter.features?.has?.('shader-f16'));
+        maxBufferSizeMB = Math.round((adapter.limits?.maxBufferSize ?? 0) / (1024 * 1024));
+        maxStorageBindingMB = Math.round(
+          (adapter.limits?.maxStorageBufferBindingSize ?? 0) / (1024 * 1024),
+        );
+        const infoParts = [
+          adapter.info?.vendor,
+          adapter.info?.architecture,
+          adapter.info?.description || adapter.info?.device,
+        ].filter(Boolean);
+        adapterDescription = infoParts.join(' · ') || 'WebGPU Compatible GPU';
+      }
+    } catch (err) {
+      adapterDescription = 'Không thể truy cập GPU WebGPU';
+      unsupportedReason = err instanceof Error ? err.message : 'Không thể khởi tạo WebGPU.';
+    }
   }
 
-  try {
-    const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!adapter) {
-      return {
-        checked: true,
-        webgpuAvailable: false,
-        shaderF16Supported: false,
-        maxBufferSizeMB: 0,
-        maxStorageBindingMB: 0,
-        adapterDescription: 'Không tìm thấy GPU Adapter',
-        storageQuotaMB,
-        storageUsedMB,
-        storageFreeMB,
-        isOnline: navigator.onLine,
-        browserSummary,
-        recommendedProfile: 'rule_only',
-        recommendedModelId: null,
-        unsupportedReason:
-          'Không khởi tạo được WebGPU Adapter phần cứng. Bạn vẫn sử dụng đầy đủ Lập Lá Số 108 Sao, Luận Giải Cấu Trúc A–N và Kho Cổ Thư Offline ở Rule-only Mode.',
-      };
-    }
+  const rec = resolveRecommendedMode({
+    deviceType: formFactor.type,
+    webgpuAvailable,
+    wasmSimdSupported,
+    deviceMemoryGB,
+    isOnline,
+    shaderF16Supported,
+    maxBufferSizeMB,
+    storageFreeMB,
+  });
 
-    const shaderF16Supported = Boolean(adapter.features?.has?.('shader-f16'));
-    const maxBufferSizeMB = Math.round((adapter.limits?.maxBufferSize ?? 0) / (1024 * 1024));
-    const maxStorageBindingMB = Math.round(
-      (adapter.limits?.maxStorageBufferBindingSize ?? 0) / (1024 * 1024),
-    );
-    const infoParts = [
-      adapter.info?.vendor,
-      adapter.info?.architecture,
-      adapter.info?.description || adapter.info?.device,
-    ].filter(Boolean);
-    const adapterDescription = infoParts.join(' · ') || 'WebGPU Compatible Adapter';
-
-    // Select Adaptive Profile using real WebGPU buffer limits & storage quota (not GPU marketing name)
-    let recommendedProfile: AdaptiveDeviceProfileId = 'balanced';
-    let baseModelId = DEFAULT_LOCAL_QWEN_MODEL_ID;
-
-    if (maxBufferSizeMB > 0 && maxBufferSizeMB < 512) {
-      recommendedProfile = 'light';
-      baseModelId = 'Qwen3-0.6B-q4f16_1-MLC';
-    } else if (maxStorageBindingMB >= 1024 && maxBufferSizeMB >= 2048 && (storageFreeMB === null || storageFreeMB >= 6000)) {
-      recommendedProfile = 'balanced';
-      baseModelId = DEFAULT_LOCAL_QWEN_MODEL_ID;
-    } else {
-      recommendedProfile = 'light';
-      baseModelId = LIGHTWEIGHT_LOCAL_QWEN_MODEL_ID;
-    }
-
-    return {
-      checked: true,
-      webgpuAvailable: true,
-      shaderF16Supported,
-      maxBufferSizeMB,
-      maxStorageBindingMB,
-      adapterDescription,
-      storageQuotaMB,
-      storageUsedMB,
-      storageFreeMB,
-      isOnline: navigator.onLine,
-      browserSummary,
-      recommendedProfile,
-      recommendedModelId: resolveHardwareCompatibleModelId(baseModelId, shaderF16Supported),
-      unsupportedReason: null,
-    };
-  } catch (err) {
-    return {
-      checked: true,
-      webgpuAvailable: false,
-      shaderF16Supported: false,
-      maxBufferSizeMB: 0,
-      maxStorageBindingMB: 0,
-      adapterDescription: 'Lỗi kiểm tra WebGPU',
-      storageQuotaMB,
-      storageUsedMB,
-      storageFreeMB,
-      isOnline: navigator.onLine,
-      browserSummary,
-      recommendedProfile: 'rule_only',
-      recommendedModelId: null,
-      unsupportedReason: err instanceof Error ? err.message : 'Không thể truy cập WebGPU.',
-    };
-  }
+  return {
+    checked: true,
+    deviceType: formFactor.type,
+    deviceTypeLabel: formFactor.label,
+    cpuCores,
+    deviceMemoryGB,
+    webgpuAvailable,
+    webgl2Supported,
+    wasmSimdSupported,
+    shaderF16Supported,
+    maxBufferSizeMB,
+    maxStorageBindingMB,
+    adapterDescription,
+    storageQuotaMB,
+    storageUsedMB,
+    storageFreeMB,
+    isOnline,
+    browserSummary,
+    recommendedMode: rec.recommendedMode,
+    recommendationReason: rec.recommendationReason,
+    recommendedProfile: rec.recommendedProfile,
+    recommendedModelId: rec.recommendedModelId,
+    unsupportedReason,
+  };
 }
-

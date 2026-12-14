@@ -234,6 +234,20 @@ const KnowledgeBaseExplorer: React.FC = () => {
     });
   };
 
+  const handleSyncAllFourPacks = async () => {
+    setPackBusyId('__all__');
+    setPackNotice(null);
+    try {
+      const count = await localRagEngine.installAllAvailablePacks();
+      setPackNotice(`Đã cài đặt & đồng bộ thành công ${count}/4 gói Cổ Thư vào IndexedDB (sẵn sàng chạy Offline 100%).`);
+      await runSearch({ p: 1 });
+    } catch (err) {
+      setPackNotice(`Không thể đồng bộ gói: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setPackBusyId(null);
+    }
+  };
+
   const handleInstallPack = async (packId: string) => {
     setPackBusyId(packId);
     setPackNotice(null);
@@ -405,7 +419,9 @@ const KnowledgeBaseExplorer: React.FC = () => {
             <div className="min-w-0 flex-1 space-y-2">
               <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                 <Database className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">Kho Cổ Thư Offline · IndexedDB Local RAG (0 HTTP API)</span>
+                <span className="truncate">
+                  Kho Cổ Thư Offline · {stats.installedPacks}/{stats.totalAvailablePacks || 4} Gói Sẵn Sàng · Clean Semantic RAG
+                </span>
               </div>
               <h1 className="m-0 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Thư Viện Cổ Thư &amp; Gói Tri Thức Cục Bộ
@@ -418,11 +434,26 @@ const KnowledgeBaseExplorer: React.FC = () => {
             <div className="flex shrink-0 flex-wrap gap-2">
               <button
                 type="button"
+                disabled={packBusyId === '__all__'}
+                onClick={() => void handleSyncAllFourPacks()}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-92 disabled:opacity-50"
+              >
+                {packBusyId === '__all__' ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ShieldCheck className="size-4" aria-hidden="true" />
+                )}
+                {stats.installedPacks >= (stats.totalAvailablePacks || 4)
+                  ? `${stats.installedPacks}/${stats.totalAvailablePacks || 4} Gói Sẵn Sàng`
+                  : `Tải đủ ${stats.totalAvailablePacks || 4}/4 Gói Offline`}
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowPackManager((v) => !v)}
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border-gold bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-card-soft"
               >
                 <Package className="size-4 text-gold" aria-hidden="true" />
-                {showPackManager ? 'Ẩn Quản Lý Gói Tri Thức' : `Quản Lý Gói (${stats.installedPacks}/${stats.totalAvailablePacks})`}
+                {showPackManager ? 'Ẩn Quản Lý Gói' : `Quản Lý Gói (${stats.installedPacks}/${stats.totalAvailablePacks})`}
               </button>
               <button
                 type="button"
@@ -430,7 +461,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:border-gold"
               >
                 <Cpu className="size-4 text-primary" aria-hidden="true" />
-                {localAi.status === 'ready' ? `Local Qwen: ${localAi.loadedModelId}` : 'Trung Tâm Local AI'}
+                {localAi.loadedModelId ? `AI Cục Bộ: ${localAi.loadedModelId}` : 'Trung Tâm AI Miễn Phí'}
               </button>
             </div>
           </div>
@@ -650,7 +681,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
             }}
             className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto]"
           >
-            <div className="relative min-w-0">
+            <div className="relative h-11 min-w-0 self-start">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"

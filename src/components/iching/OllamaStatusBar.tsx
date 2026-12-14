@@ -23,13 +23,18 @@ export const OllamaStatusBar: React.FC<OllamaStatusBarProps> = ({
 
   const ragReady = Boolean(health?.ragIndex?.ready);
   const ragCount = health?.ragIndex?.chunkCount ?? 0;
-  const isLocalQwenReady = localAi.status === 'ready' || localAi.status === 'generating';
+  const isLlmLoaded =
+    (localAi.activeMode === 'webgpu_local' || localAi.activeMode === 'wasm_cpu') &&
+    (localAi.status === 'ready' || localAi.status === 'generating') &&
+    Boolean(localAi.loadedModelId);
 
   const statusLabel = loading
     ? 'Đang khởi tạo kho cổ thư...'
-    : isLocalQwenReady
-      ? `Local Qwen WebGPU (${localAi.loadedModelId})`
-      : 'Chu Dịch Thuật Toán & Cổ Thư Offline';
+    : localAi.activeMode === 'webgpu_local' && isLlmLoaded
+      ? `Chế độ 3 · AI WebGPU (${localAi.loadedModelId})`
+      : localAi.activeMode === 'wasm_cpu' && isLlmLoaded
+        ? `Chế độ 2 · AI CPU/WASM (${localAi.loadedModelId})`
+        : 'Chế độ 1 · Động cơ Offline RAG (Miễn phí)';
 
   return (
     <>
@@ -40,11 +45,7 @@ export const OllamaStatusBar: React.FC<OllamaStatusBarProps> = ({
               <span
                 className={cn(
                   'inline-block size-2 rounded-full',
-                  loading
-                    ? 'animate-pulse bg-amber-500'
-                    : isLocalQwenReady
-                      ? 'bg-gold'
-                      : 'bg-gold',
+                  loading ? 'animate-pulse bg-amber-500' : 'bg-gold',
                 )}
               />
               {statusLabel}
@@ -70,7 +71,7 @@ export const OllamaStatusBar: React.FC<OllamaStatusBarProps> = ({
               className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-gold bg-background px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-card"
             >
               <Cpu className="size-3 text-primary" />
-              {isLocalQwenReady ? 'Quản lý Local AI' : 'Bật Qwen trên thiết bị'}
+              Trung tâm AI
             </button>
 
             <button

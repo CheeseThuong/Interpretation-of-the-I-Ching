@@ -13,7 +13,9 @@ import type { FontScale } from '../hooks/useFontScale';
 import { cn } from '@/lib/utils';
 import { getVisibleNavLinks, type TabType } from '@/config/navigation';
 import { useLocalAi } from '@/lib/local-ai';
+import { zenAudioManager } from '@/lib/audio/zenAudioManager';
 import LocalAiCenter from './local-ai/LocalAiCenter';
+import SoundControlBar from './audio/SoundControlBar';
 
 export type { TabType };
 
@@ -24,6 +26,8 @@ interface HeaderProps {
   onToggleTheme: () => void;
   fontScale: FontScale;
   onCycleFontScale: () => void;
+  effectsEnabled: boolean;
+  onToggleEffects: () => void;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -33,6 +37,8 @@ const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
   fontScale,
   onCycleFontScale,
+  effectsEnabled,
+  onToggleEffects,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [aiCenterOpen, setAiCenterOpen] = useState(false);
@@ -40,6 +46,7 @@ const Header: React.FC<HeaderProps> = ({
   const navLinks = getVisibleNavLinks();
 
   const goToTab = (id: TabType) => {
+    zenAudioManager.playSfx('click');
     setActiveTab(id);
     setMenuOpen(false);
 
@@ -60,13 +67,15 @@ const Header: React.FC<HeaderProps> = ({
           : 'bg-gold';
 
   const aiLabel =
-    localAi.status === 'ready' || localAi.status === 'generating'
-      ? 'AI Sẵn sàng'
-      : localAi.status === 'downloading'
-        ? `Tải ${Math.round(localAi.downloadProgress * 100)}%`
-        : localAi.status === 'initializing'
-          ? 'Đang nạp...'
-          : 'Trung tâm AI';
+    localAi.activeMode === 'webgpu_local' && localAi.loadedModelId
+      ? 'AI WebGPU'
+      : localAi.activeMode === 'wasm_cpu' && localAi.loadedModelId
+        ? 'AI CPU/WASM'
+        : localAi.status === 'downloading'
+          ? `Tải ${Math.round(localAi.downloadProgress * 100)}%`
+          : localAi.status === 'initializing'
+            ? 'Đang nạp...'
+            : 'Trung tâm AI';
 
   return (
     <>
@@ -122,13 +131,21 @@ const Header: React.FC<HeaderProps> = ({
             ))}
           </nav>
 
-          {/* Right Controls: On-Device Local AI Center + Font Size + Theme Toggle + Mobile Menu */}
+          {/* Right Controls: Sound/Effects + Free Local AI Center + Font Size + Theme Toggle + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <SoundControlBar
+              effectsEnabled={effectsEnabled}
+              onToggleEffects={onToggleEffects}
+            />
+
             <button
               type="button"
-              onClick={() => setAiCenterOpen(true)}
-              aria-label={`Mở Trung tâm Local Qwen AI (${aiLabel})`}
-              title="Trung tâm Local Qwen AI trên thiết bị (WebGPU + IndexedDB Offline)"
+              onClick={() => {
+                zenAudioManager.playSfx('click');
+                setAiCenterOpen(true);
+              }}
+              aria-label={`Mở Trung tâm AI Miễn Phí (${aiLabel})`}
+              title="Trung tâm AI 100% Miễn Phí & Chẩn đoán phần cứng thiết bị"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-gold sm:px-3"
             >
               <span className={cn('size-2 shrink-0 rounded-full', aiDotClass)} aria-hidden="true" />

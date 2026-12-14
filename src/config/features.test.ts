@@ -33,29 +33,29 @@ afterEach(() => {
   }
 });
 
-describe('Feature Flags: Production AI Enabled & Tarot Isolation', () => {
-  it('enforces defaults: Tarot OFF, Local AI ON, Remote AI ON, Ollama HTTP ON, Offline Mode ON', () => {
+describe('Feature Flags: Zero Paid API & Tarot Isolation', () => {
+  it('enforces defaults: Tarot OFF, Local AI ON, Remote AI OFF, Ollama HTTP OFF, Offline Mode ON', () => {
     if (envRef) {
       for (const k of SAVED_KEYS) delete envRef[k];
     }
     const flags = getFeatureFlags();
     expect(isTarotEnabled()).toBe(false);
     expect(isLocalAiEnabled()).toBe(true);
-    expect(isRemoteAiEnabled()).toBe(true);
-    expect(isOllamaHttpEnabled()).toBe(true);
+    expect(isRemoteAiEnabled()).toBe(false);
+    expect(isOllamaHttpEnabled()).toBe(false);
     expect(isOfflineModeEnabled()).toBe(true);
     expect(flags.tarotEnabled).toBe(false);
     expect(flags.localAiEnabled).toBe(true);
-    expect(flags.remoteAiEnabled).toBe(true);
-    expect(flags.ollamaHttpEnabled).toBe(true);
+    expect(flags.remoteAiEnabled).toBe(false);
+    expect(flags.ollamaHttpEnabled).toBe(false);
     expect(flags.offlineModeEnabled).toBe(true);
 
     if (envRef) {
-      envRef.FEATURE_REMOTE_AI_ENABLED = 'false';
-      envRef.FEATURE_OLLAMA_HTTP_ENABLED = 'false';
+      envRef.FEATURE_REMOTE_AI_ENABLED = 'true';
+      envRef.FEATURE_OLLAMA_HTTP_ENABLED = 'true';
     }
-    expect(isRemoteAiEnabled()).toBe(false);
-    expect(isOllamaHttpEnabled()).toBe(false);
+    expect(isRemoteAiEnabled()).toBe(true);
+    expect(isOllamaHttpEnabled()).toBe(true);
   });
 
   it('respects FEATURE_TAROT_ENABLED=true and explicit overrides', () => {

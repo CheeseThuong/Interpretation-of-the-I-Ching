@@ -453,6 +453,13 @@ export async function listCachedReadingsByChart(
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 }
 
+export async function appendDeviceHistory(entry: DeviceHistoryEntry): Promise<void> {
+  await ensureDeviceCacheReady();
+  memHistory.set(entry.id, entry);
+  await idbPut(STORE_HISTORY, entry);
+  broadcastChange('history');
+}
+
 export async function listDeviceHistory(limit = 50): Promise<DeviceHistoryEntry[]> {
   await ensureDeviceCacheReady();
   return [...memHistory.values()]

@@ -312,14 +312,16 @@ class BrowserLocalRagEngine {
       }
     }
 
-    // 3. Auto-install lightweight core packs (`autoInstall: true`) if missing and reachable
+    // 3. Auto-install ALL `autoInstall: true` packs (4/4 packs) if missing or outdated version
     if (this.manifest && typeof fetch === 'function' && typeof window !== 'undefined') {
       for (const entry of this.manifest.packs) {
-        if (entry.autoInstall && !this.installedPacks.has(entry.packId)) {
+        const existing = this.installedPacks.get(entry.packId);
+        const needsInstall = !existing || existing.version !== entry.version;
+        if (entry.autoInstall && needsInstall) {
           try {
             await this.installPackInternal(entry);
           } catch {
-            // Offline or interrupted — skip silently
+            // Offline or interrupted — keep any existing cached version silently
           }
         }
       }
@@ -494,6 +496,25 @@ class BrowserLocalRagEngine {
     this.rebuildBm25Index();
     this.notify();
     return stored;
+  }
+
+  /** Installs or refreshes ALL available packs in manifest (ensures 4/4 readiness in IndexedDB). */
+  async installAllAvailablePacks(): Promise<number> {
+    await this.ensureInitialized();
+    if (!this.manifest) return this.installedPacks.size;
+    for (const entry of this.manifest.packs) {
+      const existing = this.installedPacks.get(entry.packId);
+      if (!existing || existing.version !== entry.version || existing.sha256 !== entry.sha256) {
+        try {
+          await this.installPackInternal(entry);
+        } catch {
+          // Keep existing cached version when offline
+        }
+      }
+    }
+    this.rebuildBm25Index();
+    this.notify();
+    return this.installedPacks.size;
   }
 
   async exportInstalledPacksBundle(): Promise<string> {

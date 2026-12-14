@@ -11,6 +11,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  buildZiWeiEnrichmentChunks,
+  buildMeiHuaEnrichmentChunks,
+  buildQiMenEnrichmentChunks,
+  buildBaZiTrachNhatEnrichmentChunks,
+} from './metaphysics-enrichment.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -411,11 +417,14 @@ function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const rawCorpus = JSON.parse(fs.readFileSync(CORPUS_PATH, 'utf8'));
-  const ziweiMetaphysicsChunks = buildZiWeiMetaphysicsChunks();
+  const ziweiMetaphysicsChunks = [
+    ...buildZiWeiMetaphysicsChunks(),
+    ...buildZiWeiEnrichmentChunks(),
+  ];
 
-  const ichingChunks = [];
-  const confucianChunks = [];
-  const literaryChunks = [];
+  const ichingChunks = [...buildMeiHuaEnrichmentChunks()];
+  const confucianChunks = [...buildQiMenEnrichmentChunks()];
+  const literaryChunks = [...buildBaZiTrachNhatEnrichmentChunks()];
 
   const confucianSourceHints = new Set([
     '四书五经',
@@ -446,20 +455,20 @@ function main() {
     {
       packId: 'pack-ziwei-metaphysics',
       filename: 'pack-ziwei-metaphysics.json',
-      title: 'Cẩm Nang Quy Tắc Tử Vi Nam Phái & Ngũ Thuật',
-      subtitle: '14 Chính Tinh, Lục Cát/Sát, Tứ Hóa, Tuần/Triệt, 12 Cung, Cách Cục, Bát Tự, Mai Hoa, Kỳ Môn',
+      title: 'Gói 1 · Tử Vi Nam Phái (14 Chính Tinh, 100+ Phụ Tinh, Cách Cục & Tứ Hóa)',
+      subtitle: '14 Chính Tinh kèm độ sáng, Lục Cát/Sát, Vòng Thái Tuế/Bác Sĩ/Tràng Sinh, Tứ Hóa 3 tầng, Tuần/Triệt & Tam Phương Tứ Chính',
       tier: 'core',
       autoInstall: true,
       domains: ['ziwei', 'bazi', 'meihua', 'qimen'],
       evidenceRoleSummary: 'DIRECT_RULE_SOURCE',
-      license: 'Chu Dịch Thư Viện V5 Curated Metaphysics Rules',
+      license: 'Chu Dịch Thư Viện Curated Metaphysics Rules',
       chunks: ziweiMetaphysicsChunks,
     },
     {
       packId: 'pack-iching-core',
       filename: 'pack-iching-core.json',
-      title: 'Chu Dịch Kinh Văn & Tượng Truyện (64 Quẻ)',
-      subtitle: 'Quái từ, Thoán truyện, Đại tượng & 384 Hào từ song ngữ Hán – Việt',
+      title: 'Gói 2 · Kinh Dịch (64 Quẻ · 384 Hào Từ) & Mai Hoa Dịch Số',
+      subtitle: '64 Quẻ Kinh Dịch, 384 Hào từ song ngữ, Bát Quái loại tượng, Thể–Dụng & Vượng–Tướng–Hưu–Tù–Tử 4 mùa',
       tier: 'core',
       autoInstall: true,
       domains: ['iching', 'liuyao', 'meihua'],
@@ -470,25 +479,25 @@ function main() {
     {
       packId: 'pack-confucian-classics',
       filename: 'pack-confucian-classics.json',
-      title: 'Tứ Thư, Luận Ngữ & Gia Huấn Đạo Lý',
-      subtitle: 'Đại Học, Trung Dung, Mạnh Tử, Luận Ngữ, Chu Tử Gia Huấn, Tăng Quảng Hiền Văn, Đệ Tử Quy, Tam Tự Kinh',
-      tier: 'recommended',
+      title: 'Gói 3 · Kỳ Môn Độn Giáp (100 Khắc Ứng) & Tứ Thư Triết Lý',
+      subtitle: 'Cửu Cung, Bát Môn, Cửu Tinh, Bát Thần, đủ 100 tổ hợp Thập Thiên Can Khắc Ứng, Dụng Thần cùng Đại Học – Trung Dung – Luận Ngữ',
+      tier: 'core',
       autoInstall: true,
-      domains: ['confucian_classics', 'classical_philosophy', 'ethics', 'self_cultivation'],
-      evidenceRoleSummary: 'DOCTRINAL_SOURCE',
-      license: 'MIT / Public Domain (chinese-poetry b8594f81)',
+      domains: ['qimen', 'confucian_classics', 'classical_philosophy', 'ethics', 'self_cultivation'],
+      evidenceRoleSummary: 'DIRECT_RULE_SOURCE',
+      license: 'MIT / Public Domain + Curated Kỳ Môn Reference',
       chunks: confucianChunks,
     },
     {
       packId: 'pack-classical-prose-poetry',
       filename: 'pack-classical-prose-poetry.json',
-      title: 'Cổ Văn Quan Chỉ, Kinh Thi, Sở Từ & Thi Tuyển',
-      subtitle: 'Cổ Văn Quan Chỉ, U Mộng Ảnh, Ấu Học Quỳnh Lâm, Kinh Thi, Sở Từ, Đường Thi Tam Bách Thủ, Thiên Gia Thi',
-      tier: 'optional',
-      autoInstall: false,
-      domains: ['classical_prose', 'shijing', 'chuci', 'tang_poetry', 'cultural_reference'],
-      evidenceRoleSummary: 'CULTURAL_CONTEXT / ILLUSTRATIVE_REFERENCE',
-      license: 'MIT / Public Domain (chinese-poetry b8594f81)',
+      title: 'Gói 4 · Bát Tự Tứ Trụ (60 Hoa Giáp), Trạch Nhật (28 Tú) & Cổ Văn',
+      subtitle: '60 Hoa Giáp & Nạp Âm, Tàng Can, Thập Thần, 12 Trực, 28 Tú, Hoàng Đạo cùng Cổ Văn Quan Chỉ, Kinh Thi, Sở Từ & Đường Thi',
+      tier: 'core',
+      autoInstall: true,
+      domains: ['bazi', 'ziwei', 'classical_prose', 'shijing', 'chuci', 'tang_poetry', 'cultural_reference'],
+      evidenceRoleSummary: 'DOCTRINAL_SOURCE',
+      license: 'MIT / Public Domain + Curated Bát Tự & Trạch Nhật Reference',
       chunks: literaryChunks,
     },
   ];
@@ -499,7 +508,7 @@ function main() {
   for (const def of packDefinitions) {
     const packPayload = {
       packId: def.packId,
-      version: '5.0.0',
+      version: '6.0.0',
       generatedAt: new Date().toISOString(),
       title: def.title,
       subtitle: def.subtitle,
@@ -520,7 +529,7 @@ function main() {
 
     manifestPacks.push({
       packId: def.packId,
-      version: '5.0.0',
+      version: '6.0.0',
       url: `/knowledge-packs/${def.filename}`,
       title: def.title,
       subtitle: def.subtitle,
@@ -538,7 +547,7 @@ function main() {
   }
 
   const manifest = {
-    schemaVersion: '5.0.0',
+    schemaVersion: '6.0.0',
     generatedAt: new Date().toISOString(),
     retrievalEngine: 'Browser-Local IndexedDB + Okapi BM25 + CJK/Viet-Han Cross-Lingual Expansion',
     vectorMode: 'lexical_only_local',
