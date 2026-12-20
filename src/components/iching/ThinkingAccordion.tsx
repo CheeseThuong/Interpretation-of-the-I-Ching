@@ -44,8 +44,8 @@ export const ThinkingAccordion: React.FC<ThinkingAccordionProps> = ({
               />
               <span>
                 {isThinkingActive
-                  ? 'Quá trình suy luận nội tâm của AI (đang chiêm nghiệm tượng quẻ...)'
-                  : 'Quá trình suy luận của AI (<think>)'}
+                  ? 'Quá trình phân tích chi tiết (đang đối chiếu tượng quẻ...)'
+                  : 'Mạch phân tích tượng quẻ chi tiết'}
               </span>
             </span>
           </AccordionTrigger>

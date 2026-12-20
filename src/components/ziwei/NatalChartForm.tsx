@@ -278,7 +278,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           </h1>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">
             Hệ thống tính lịch Âm/Dương hai chiều, Can Chi và hiệu chỉnh Giờ Mặt Trời thật bằng thuật
-            toán độc lập — không sử dụng AI để an sao.
+            toán lịch pháp độc lập, chuẩn hóa theo Tử Vi Nam Phái.
           </p>
         </div>
 
@@ -611,7 +611,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
           >
             <span className="inline-flex items-center gap-2">
               <SlidersHorizontal className="size-4 text-gold-soft" />
-              Tùy chọn nâng cao (Năm luận giải, bối cảnh nghề nghiệp cho AI)
+              Tùy chọn nâng cao (Năm luận giải, quy tắc lịch pháp & bối cảnh)
             </span>
             <span className="text-xs text-muted-foreground">{showAdvanced ? 'Thu gọn' : 'Mở rộng'}</span>
           </button>
@@ -684,7 +684,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="zw-occ" className="mb-1 block text-xs text-muted-foreground">
-                    Nghề nghiệp hiện tại (chỉ cá nhân hóa diễn giải AI)
+                    Nghề nghiệp hiện tại (tham chiếu bối cảnh luận giải)
                   </label>
                   <Input
                     id="zw-occ"

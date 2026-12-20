@@ -61,6 +61,9 @@
     }
   ],
   "functions": {
+    "api/interpretation/*.ts": {
+      "maxDuration": 60
+    },
     "api/ai/*.ts": {
       "maxDuration": 60,
       "includeFiles": "data/rag/{corpus.json,documents.json,manifest.json}"

@@ -312,7 +312,7 @@ export const HexagramClassicalPanel: React.FC<HexagramClassicalPanelProps> = ({
               Kinh Văn Gốc · {state.primaryInfo.name}
             </h4>
             <p className="m-0 text-xs text-muted-foreground">
-              Thoán từ, Đại Tượng truyện & Hào từ Chu Dịch (hoạt động độc lập không cần AI)
+              Thoán từ, Đại Tượng truyện & Hào từ Chu Dịch nguyên bản
             </p>
           </div>
         </div>

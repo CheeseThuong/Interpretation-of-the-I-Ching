@@ -13,3 +13,5 @@ export * from './interpretationEngine';
 export * from './consistencyValidator';
 export * from './reportOrchestrator';
 export * from './temporalEngine';
+export * from './eightStepEngine';
+export * from './eightStepKnowledge';

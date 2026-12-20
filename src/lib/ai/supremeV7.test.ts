@@ -326,7 +326,7 @@ describe('Supreme V7 — 100% Free Client AI, 4/4 Packs, 12 Chapters, Mai Hoa/Qi
     );
     expect(footerSrc).toContain('Thiết kế bởi Cheese Thuong');
     expect(footerSrc).toContain('https://www.nguyentrithuong.cv/');
-    expect(footerSrc).toContain('Tử Vi Đẩu Số · Bát Tự · Kinh Dịch · Lục Hào · Cổ Thư RAG · AI Miễn Phí Cục Bộ');
+    expect(footerSrc).toContain('Tử Vi Đẩu Số · Bát Tự · Kinh Dịch · Lục Hào · Mai Hoa · Kỳ Môn · Cổ Thư');
     expect(footerSrc).not.toContain('Qwen Cloud AI');
   });
 });

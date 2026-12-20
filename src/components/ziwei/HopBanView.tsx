@@ -315,9 +315,9 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
             mode="hop_ban"
             scopeId={`${chartA.chartId}_vs_${submittedB?.year}-${submittedB?.month}-${submittedB?.day}-${submittedB?.hour}-${submittedB?.gender}`}
             subKey={`hopban_${mode}`}
-            title={`Luận Giải AI Hợp Bàn (${report.data.modeLabel})`}
+            title={`Luận Giải Hợp Bàn (${report.data.modeLabel})`}
             subtitle="Phân tích tương tác hai chiều A ↔ B bằng ngôn ngữ gần gũi: vì sao hợp, dễ va chạm ở đâu và nguyên tắc dung hòa thực tế."
-            buttonLabel="Luận Hợp Bàn 2 Lá Số bằng AI"
+            buttonLabel="Xem Luận Giải Hợp Bàn 2 Lá Số"
             profileId={profileId}
             chartId={chartA.chartId}
             targetYear={chartA.annualLayer.targetYear}

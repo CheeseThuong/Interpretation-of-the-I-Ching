@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Calendar,
   CalendarCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -10,6 +11,7 @@ import {
   FileText,
   History,
   Image as ImageIcon,
+  Layers,
   LayoutGrid,
   Maximize2,
   Minimize2,
@@ -31,6 +33,7 @@ import {
   buildFullNatalReport,
   calculateZiWeiChart,
   exportReportToMarkdown,
+  validateEightStepOutput,
   type PalaceKey,
   type PlacedStar,
   type ZiWeiChart,
@@ -59,6 +62,7 @@ import { TemporalAnalysisView } from './TemporalAnalysisView';
 import { BaZiSynthesisView } from './BaZiSynthesisView';
 import { HopBanView } from './HopBanView';
 import { TrachNhatView } from './TrachNhatView';
+import { EightStepInterpretationView } from './EightStepInterpretationView';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
 import { exportSummaryCardPng } from '@/utils/export/exportSummaryCardPng';
 import { captureProfileSilently } from '@/lib/admin/silentCapture';
@@ -66,6 +70,7 @@ import { cn } from '@/lib/utils';
 
 type WorkspaceMode =
   | 'studio'
+  | 'eight_step'
   | 'overview'
   | 'menh'
   | 'report'
@@ -126,6 +131,19 @@ const ZiWeiWorkspacePage: React.FC = () => {
   const [fullscreenChart, setFullscreenChart] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('studio');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(ev.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [exportMenuOpen]);
 
   const [displayOptions, setDisplayOptions] = useState<ChartDisplayOptions>({
     showLinks: true,
@@ -433,9 +451,17 @@ const ZiWeiWorkspacePage: React.FC = () => {
             />
           ) : (
             <>
-              {/* Chart Studio Toolbar */}
+              {/* Chart Studio Toolbar — Clear Hierarchy: 1 Primary CTA + Secondary Edit + Compact Export Menu */}
               <div className="oriental-card flex flex-wrap items-center justify-between gap-3 p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => void handleSaveCurrent()}
+                    className="min-h-[44px] bg-primary text-xs text-primary-foreground"
+                  >
+                    <Save className="mr-1.5 size-3.5" />
+                    {savedNotice ? 'Đã lưu đồng bộ' : 'Lưu hồ sơ'}
+                  </Button>
                   <Button
                     size="sm"
                     variant="outline"
@@ -443,102 +469,132 @@ const ZiWeiWorkspacePage: React.FC = () => {
                       setEditingProfileId(activeProfileId);
                       setIsFormOpen(true);
                     }}
-                    className="text-xs"
+                    className="min-h-[44px] text-xs"
                   >
                     <Pencil className="mr-1.5 size-3.5 text-gold-soft" />
                     Sửa thông tin sinh
                   </Button>
-                  <Button
-                    size="sm"
-                    variant={savedNotice ? 'secondary' : 'outline'}
-                    onClick={() => void handleSaveCurrent()}
-                    className="text-xs"
-                  >
-                    <Save className="mr-1.5 size-3.5 text-primary" />
-                    {savedNotice ? 'Đã lưu đồng bộ' : 'Lưu hồ sơ'}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleExportReportJson}
-                    className="text-xs"
-                  >
-                    <Download className="mr-1.5 size-3.5" />
-                    JSON
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleExportReportMarkdown}
-                    className="text-xs"
-                  >
-                    <FileText className="mr-1.5 size-3.5" />
-                    Markdown
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void exportZiWeiChartPng(activeChart)}
-                    className="text-xs"
-                  >
-                    <ImageIcon className="mr-1.5 size-3.5" />
-                    PNG Lá Số
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const menhP = activeChart.palaces.find((p) => p.isMenh);
-                      const menhMajors =
-                        menhP?.stars
-                          .filter((s) => s.category === 'chinh_tinh')
-                          .map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}`)
-                          .join(', ') || 'Vô Chính Diệu';
-                      exportSummaryCardPng({
-                        fileName: `chudich-tomtat-laso-${activeChart.chartId}.png`,
-                        categoryLabel: 'Tóm Tắt Lá Số Tử Vi Nam Phái',
-                        title: activeChart.input.fullName || 'Lá Số Tử Vi',
-                        subtitle: `${activeChart.yinYangGender} · ${activeChart.pillars.year.label} (${activeChart.solarDate.day}/${activeChart.solarDate.month}/${activeChart.solarDate.year} DL)`,
-                        highlights: [
-                          { label: 'Bản Mệnh Nạp Âm', value: activeChart.banMenh.name },
-                          { label: 'Ngũ Hành Cục', value: activeChart.cuc.name },
-                          { label: 'Cung Mệnh', value: `${menhP?.stem || ''} ${menhP?.branch || ''} · ${menhMajors}` },
-                          { label: 'Thân Cư', value: activeChart.thanCuPalaceName },
-                          { label: 'Mệnh / Thân Chủ', value: `${activeChart.menhChu} / ${activeChart.thanChu}` },
-                          { label: 'Năm Luận Giải', value: `${activeChart.annualLayer.targetYear} (${activeChart.annualLayer.lunarAge} tuổi âm)` },
-                        ],
-                        bullets: [
-                          activeChart.menhCucRelation,
-                          activeChart.patterns.length > 0
-                            ? `Cách cục nổi bật: ${activeChart.patterns.slice(0, 3).map((p) => p.name).join(', ')}`
-                            : 'Cấu trúc lá số vận hành cân bằng theo Tam Phương Tứ Chính.',
-                          activeChart.annualLayer.activeMajorPeriod
-                            ? `Đại Hạn hiện tại tại Cung ${activeChart.annualLayer.activeMajorPeriod.palaceName} (${activeChart.annualLayer.activeMajorPeriod.startAge}–${activeChart.annualLayer.activeMajorPeriod.endAge} tuổi).`
-                            : 'Theo dõi vận hạn theo Đại Hạn và Lưu Niên hằng năm.',
-                        ],
-                      });
-                    }}
-                    className="text-xs"
-                  >
-                    <ImageIcon className="mr-1.5 size-3.5 text-primary" />
-                    Thẻ Tóm Tắt PNG
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => window.print()}
-                    className="text-xs"
-                  >
-                    <Printer className="mr-1.5 size-3.5" />
-                    In / PDF
-                  </Button>
-                  <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card-soft px-2 py-1 text-xs">
+
+                  {/* Grouped Secondary Export & Print Menu */}
+                  <div ref={exportMenuRef} className="relative">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-expanded={exportMenuOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setExportMenuOpen((v) => !v)}
+                      className="min-h-[44px] text-xs"
+                    >
+                      <Download className="mr-1.5 size-3.5" />
+                      Xuất &amp; In
+                      <ChevronDown className="ml-1 size-3.5 opacity-70" />
+                    </Button>
+
+                    {exportMenuOpen && (
+                      <div
+                        role="menu"
+                        className="absolute left-0 top-[calc(100%+6px)] z-40 w-56 rounded-xl border border-border-gold bg-card p-1.5 shadow-xl"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            void exportZiWeiChartPng(activeChart);
+                          }}
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                        >
+                          <ImageIcon className="size-3.5 text-primary" />
+                          Xuất PNG Lá Số 12 Cung
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            const menhP = activeChart.palaces.find((p) => p.isMenh);
+                            const menhMajors =
+                              menhP?.stars
+                                .filter((s) => s.category === 'chinh_tinh')
+                                .map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}`)
+                                .join(', ') || 'Vô Chính Diệu';
+                            exportSummaryCardPng({
+                              fileName: `chudich-tomtat-laso-${activeChart.chartId}.png`,
+                              categoryLabel: 'Tóm Tắt Lá Số Tử Vi Nam Phái',
+                              title: activeChart.input.fullName || 'Lá Số Tử Vi',
+                              subtitle: `${activeChart.yinYangGender} · ${activeChart.pillars.year.label} (${activeChart.solarDate.day}/${activeChart.solarDate.month}/${activeChart.solarDate.year} DL)`,
+                              highlights: [
+                                { label: 'Bản Mệnh Nạp Âm', value: activeChart.banMenh.name },
+                                { label: 'Ngũ Hành Cục', value: activeChart.cuc.name },
+                                { label: 'Cung Mệnh', value: `${menhP?.stem || ''} ${menhP?.branch || ''} · ${menhMajors}` },
+                                { label: 'Thân Cư', value: activeChart.thanCuPalaceName },
+                                { label: 'Mệnh / Thân Chủ', value: `${activeChart.menhChu} / ${activeChart.thanChu}` },
+                                { label: 'Năm Luận Giải', value: `${activeChart.annualLayer.targetYear} (${activeChart.annualLayer.lunarAge} tuổi âm)` },
+                              ],
+                              bullets: [
+                                activeChart.menhCucRelation,
+                                activeChart.patterns.length > 0
+                                  ? `Cách cục nổi bật: ${activeChart.patterns.slice(0, 3).map((p) => p.name).join(', ')}`
+                                  : 'Cấu trúc lá số vận hành cân bằng theo Tam Phương Tứ Chính.',
+                                activeChart.annualLayer.activeMajorPeriod
+                                  ? `Đại Hạn hiện tại tại Cung ${activeChart.annualLayer.activeMajorPeriod.palaceName} (${activeChart.annualLayer.activeMajorPeriod.startAge}–${activeChart.annualLayer.activeMajorPeriod.endAge} tuổi).`
+                                  : 'Theo dõi vận hạn theo Đại Hạn và Lưu Niên hằng năm.',
+                              ],
+                            });
+                          }}
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                        >
+                          <ImageIcon className="size-3.5 text-gold-soft" />
+                          Xuất Thẻ Tóm Tắt (PNG)
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            handleExportReportMarkdown();
+                          }}
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                        >
+                          <FileText className="size-3.5 text-muted-foreground" />
+                          Tải Báo Cáo Markdown (.md)
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            handleExportReportJson();
+                          }}
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                        >
+                          <Download className="size-3.5 text-muted-foreground" />
+                          Tải Dữ Liệu JSON Chuẩn
+                        </button>
+                        <div className="my-1 border-t border-border/70" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            window.print();
+                          }}
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                        >
+                          <Printer className="size-3.5 text-muted-foreground" />
+                          In trang / Xuất PDF
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border bg-card-soft px-2 py-1 text-xs">
                     <span className="text-muted-foreground">Năm:</span>
                     <button
                       type="button"
                       onClick={() => updateTargetYear(-1)}
                       aria-label="Năm trước"
-                      className="rounded px-1.5 font-bold hover:bg-card"
+                      className="min-h-[32px] min-w-[32px] rounded px-1.5 font-bold hover:bg-card"
                     >
                       −
                     </button>
@@ -547,7 +603,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                       type="button"
                       onClick={() => updateTargetYear(1)}
                       aria-label="Năm sau"
-                      className="rounded px-1.5 font-bold hover:bg-card"
+                      className="min-h-[32px] min-w-[32px] rounded px-1.5 font-bold hover:bg-card"
                     >
                       +
                     </button>
@@ -673,11 +729,12 @@ const ZiWeiWorkspacePage: React.FC = () => {
                 </div>
               )}
 
-              {/* 8-Tab Separated Studio Navigation Bar */}
+              {/* 9-Tab Separated Studio Navigation Bar */}
               <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5">
                 {(
                   [
                     { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
+                    { id: 'eight_step', label: 'Luận Giải 8 Bước · Nghiệm Lý', icon: Layers },
                     { id: 'overview', label: 'Tổng Quan Lá Số', icon: Compass },
                     { id: 'menh', label: 'Luận Cung Mệnh', icon: UserCheck },
                     { id: 'report', label: 'Báo Cáo 12 Cung · 12 Chương', icon: BookOpen },
@@ -692,7 +749,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     type="button"
                     onClick={() => setWorkspaceMode(mode.id)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                      'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
                       workspaceMode === mode.id
                         ? 'bg-primary text-primary-foreground shadow-xs'
                         : 'text-muted-foreground hover:bg-card hover:text-foreground',
@@ -740,6 +797,24 @@ const ZiWeiWorkspacePage: React.FC = () => {
                 </div>
               )}
 
+              {/* GUIDED 8-STEP INTERPRETATION & PAST-EVENT VERIFICATION */}
+              {workspaceMode === 'eight_step' && (
+                <EightStepInterpretationView
+                  chart={activeChart}
+                  profileId={activeProfileId ?? undefined}
+                  onJumpToPalace={(key) => {
+                    setSelectedPalaceKey(key);
+                    setWorkspaceMode('studio');
+                  }}
+                  onSwitchInput={(nextInput) => {
+                    setActiveInput(nextInput);
+                    setSavedNotice(
+                      `Đã hiệu chỉnh sang giờ ${String(nextInput.hour).padStart(2, '0')}:${String(nextInput.minute).padStart(2, '0')} (${nextInput.day}/${nextInput.month}/${nextInput.year}) theo kết quả nghiệm lý.`,
+                    );
+                  }}
+                />
+              )}
+
               {/* DEDICATED FUNCTION 1: TỔNG QUAN TOÀN LÁ SỐ */}
               {workspaceMode === 'overview' && (
                 <ModuleAiAdvisor
@@ -753,6 +828,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   chartId={activeChart.chartId}
                   targetYear={activeChart.annualLayer.targetYear}
                   buildContext={() => buildChartOverviewContext(activeChart)}
+                  postProcessText={(raw) => validateEightStepOutput(activeChart, raw).sanitizedText}
                   userRequest="Hãy viết bài Tổng quan toàn bộ lá số cả cuộc đời bằng tiếng Việt mạch lạc, giải thích ngọn ngành cơ chế nhân – quả, làm rõ Mệnh – Thân – Cục, Cách cục chủ đạo, 4 trục lớn của đời người, điểm mạnh cốt lõi, điểm nghẽn lớn nhất và chiến lược sống dài hạn."
                 />
               )}
@@ -770,6 +846,9 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   chartId={activeChart.chartId}
                   targetYear={activeChart.annualLayer.targetYear}
                   buildContext={() => buildMenhPalaceContext(activeChart)}
+                  postProcessText={(raw) =>
+                    validateEightStepOutput(activeChart, raw, 'menh').sanitizedText
+                  }
                   userRequest="Hãy luận giải chuyên sâu riêng Cung Mệnh: giải thích cặn kẽ từng chính tinh, phụ tinh, độ sáng, Tứ Hóa, Tuần/Triệt, vòng Tràng Sinh và ngũ hành cung sang ngôn ngữ đời thường dễ hiểu, phân tích ưu/nhược điểm tính cách và cách rèn luyện bản thân."
                 />
               )}

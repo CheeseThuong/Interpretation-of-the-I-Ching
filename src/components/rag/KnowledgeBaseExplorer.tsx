@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Cpu,
   Database,
   Download,
   Filter,
@@ -23,7 +22,6 @@ import {
   localRagEngine,
   type KnowledgePackStatusView,
 } from '@/lib/rag-local/localRagEngine';
-import { localAiManager, useLocalAi } from '@/lib/local-ai';
 import { runUnifiedAiInterpretation } from '@/lib/ai/unifiedAiClient';
 import { sanitizeAiDisplayMarkdown } from '@/lib/ai/outputSanitizer';
 import {
@@ -31,7 +29,6 @@ import {
   getCachedAiReading,
   saveCachedAiReading,
 } from '@/lib/storage/deviceCache';
-import LocalAiCenter from '@/components/local-ai/LocalAiCenter';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import type {
   ClassicalRagChunk,
@@ -113,9 +110,6 @@ interface LocalExplainResult {
 }
 
 const KnowledgeBaseExplorer: React.FC = () => {
-  const localAi = useLocalAi();
-  const [aiCenterOpen, setAiCenterOpen] = useState(false);
-
   const [packs, setPacks] = useState<KnowledgePackStatusView[]>([]);
   const [stats, setStats] = useState(() => localRagEngine.getSummaryStats());
   const [packBusyId, setPackBusyId] = useState<string | null>(null);
@@ -352,7 +346,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
       setAiResult({
         chunkId: selectedChunk.id,
         mode,
-        modelId: 'Chu Dịch AI',
+        modelId: 'Thư Viện Cổ Thư',
         content: cleanContent,
         durationMs,
         aiGenerated: true,
@@ -368,37 +362,8 @@ const KnowledgeBaseExplorer: React.FC = () => {
         title: `${selectedChunk.title} (${mode})`,
         content: cleanContent,
       });
-    } catch (err) {
-      const st = localAiManager.getState();
-      if (st.activeProfile !== 'rule_only' && st.status === 'ready') {
-        try {
-          const excerpt = (selectedChunk.content_zh || selectedChunk.content_vi || '').slice(0, 1100);
-          const res = await localAiManager.streamGenerate({
-            systemPrompt:
-              'Bạn là học giả Hán Nôm và triết học phương Đông. Giải thích rõ ràng, mạch lạc bằng tiếng Việt, không kèm mã kỹ thuật.',
-            userPrompt: `${mode === 'translate' ? 'Phiên âm Hán Việt và dịch nghĩa' : 'Giải nghĩa chuyên sâu'} đoạn sau (${selectedChunk.source_book} · ${selectedChunk.title}):\n${excerpt}`,
-            temperature: 0.3,
-            maxTokens: 1200,
-          });
-          const clean = sanitizeAiDisplayMarkdown(res.content);
-          setAiResult({
-            chunkId: selectedChunk.id,
-            mode,
-            modelId: res.modelId,
-            content: clean,
-            durationMs: res.totalDurationMs,
-            aiGenerated: true,
-          });
-          return;
-        } catch {
-          // fall through to error
-        }
-      }
-      setAiError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể kết nối AI dịch/giải nghĩa cổ thư. Vui lòng bấm thử lại.',
-      );
+    } catch {
+      setAiError('Hệ thống đang tạm bận, vui lòng thử lại sau giây lát.');
     } finally {
       setAiLoading(false);
     }
@@ -420,7 +385,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
               <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                 <Database className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">
-                  Kho Cổ Thư Offline · {stats.installedPacks}/{stats.totalAvailablePacks || 4} Gói Sẵn Sàng · Clean Semantic RAG
+                  Kho Cổ Thư Đã Nạp · {stats.installedPacks}/{stats.totalAvailablePacks || 4} Gói Sẵn Sàng
                 </span>
               </div>
               <h1 className="m-0 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -454,14 +419,6 @@ const KnowledgeBaseExplorer: React.FC = () => {
               >
                 <Package className="size-4 text-gold" aria-hidden="true" />
                 {showPackManager ? 'Ẩn Quản Lý Gói' : `Quản Lý Gói (${stats.installedPacks}/${stats.totalAvailablePacks})`}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAiCenterOpen(true)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:border-gold"
-              >
-                <Cpu className="size-4 text-primary" aria-hidden="true" />
-                {localAi.loadedModelId ? `AI Cục Bộ: ${localAi.loadedModelId}` : 'Trung Tâm AI Miễn Phí'}
               </button>
             </div>
           </div>
@@ -901,9 +858,9 @@ const KnowledgeBaseExplorer: React.FC = () => {
               {!selectedChunk ? (
                 <div className="space-y-2 py-8 text-center text-xs text-muted-foreground">
                   <BookOpen className="mx-auto size-8 text-gold/70" />
-                  <div className="text-sm font-semibold text-foreground">Khung Đọc Cổ Thư &amp; Dịch Cục Bộ</div>
+                  <div className="text-sm font-semibold text-foreground">Khung Đọc Cổ Thư &amp; Chú Giải</div>
                   <p className="m-0">
-                    Bấm chọn bất kỳ trích đoạn nào bên trái để đọc nguyên văn Hán tự, bản giải thích tiếng Việt, truy vết nguồn gốc và dịch/giải nghĩa bằng Local Qwen.
+                    Bấm chọn bất kỳ trích đoạn nào bên trái để đọc nguyên văn Hán tự, bản giải thích tiếng Việt, truy vết nguồn gốc và dịch nghĩa chi tiết.
                   </p>
                 </div>
               ) : (
@@ -962,7 +919,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
                       >
                         {aiLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                        Dịch Hán Việt bằng AI
+                        Dịch Hán Việt &amp; Chú Giải
                       </button>
                       <button
                         type="button"
@@ -1034,10 +991,6 @@ const KnowledgeBaseExplorer: React.FC = () => {
           </aside>
         </div>
       </section>
-
-      {aiCenterOpen && (
-        <LocalAiCenter open={aiCenterOpen} onClose={() => setAiCenterOpen(false)} />
-      )}
     </>
   );
 };

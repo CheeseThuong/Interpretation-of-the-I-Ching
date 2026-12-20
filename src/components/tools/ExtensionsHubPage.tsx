@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarCheck,
+  CalendarDays,
   Compass,
   Hash,
   Phone,
+  Scissors,
   Sparkles,
   Star,
   Sun,
@@ -22,11 +24,16 @@ import { BatTrachCompassView } from './BatTrachCompassView';
 import { NumerologyView } from './NumerologyView';
 import { DailyEnergyCard } from './DailyEnergyCard';
 import { DailyOracleCard } from './DailyOracleCard';
+import { DailyQuoteCard } from './DailyQuoteCard';
+import { UpcomingEventsCard } from './UpcomingEventsCard';
+import { HaircutCalendarView } from './HaircutCalendarView';
 import { cn } from '@/lib/utils';
 
 export type ExtensionToolTab =
   | 'daily'
   | 'trachnhat'
+  | 'haircut'
+  | 'events'
   | 'numbers'
   | 'battrach'
   | 'numerology'
@@ -46,6 +53,8 @@ const TOOL_TABS: ReadonlyArray<{
 }> = [
   { id: 'daily', label: 'Vận Trình Hôm Nay', icon: Sun },
   { id: 'trachnhat', label: 'Ngày Giờ Đẹp (%)', icon: CalendarCheck },
+  { id: 'haircut', label: 'Ngày Đẹp Cắt Tóc (%)', icon: Scissors },
+  { id: 'events', label: 'Lễ Tết & Phật Giáo', icon: CalendarDays },
   { id: 'numbers', label: 'SĐT & Biển Số Xe', icon: Phone },
   { id: 'battrach', label: 'La Bàn Bát Trạch', icon: Compass },
   { id: 'numerology', label: 'Thần Số Học', icon: Hash },
@@ -188,7 +197,9 @@ export const ExtensionsHubPage: React.FC<ExtensionsHubPageProps> = ({
       {/* Tool Panels */}
       {activeTool === 'daily' && (
         <div className="space-y-5">
+          <DailyQuoteCard />
           <DailyEnergyCard chart={activeChart} onOpenFullCalendar={() => setActiveTool('trachnhat')} />
+          <UpcomingEventsCard compact onOpenFull={() => setActiveTool('events')} />
           <DailyOracleCard />
         </div>
       )}
@@ -196,6 +207,10 @@ export const ExtensionsHubPage: React.FC<ExtensionsHubPageProps> = ({
       {activeTool === 'trachnhat' && (
         <TrachNhatView chart={activeChart} profileId={activeProfile?.id} />
       )}
+
+      {activeTool === 'haircut' && <HaircutCalendarView chart={activeChart} />}
+
+      {activeTool === 'events' && <UpcomingEventsCard defaultWindowDays={90} />}
 
       {activeTool === 'numbers' && <FengShuiNumbersView chart={activeChart} />}
 

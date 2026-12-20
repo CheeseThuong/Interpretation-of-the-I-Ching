@@ -12,6 +12,7 @@ import type { QiMenBoardResult } from '../qimen/qimenEngine';
 import type { HopBanReport } from '../synastry/hopBanEngine';
 import {
   STAR_REGISTRY_BY_NAME,
+  ZIWEI_EIGHT_STEP_RAG_CHUNKS,
   evaluatePalaceStarInteractions,
   extractPalaceSubgraph,
   getContextualStarMeaning,
@@ -327,4 +328,62 @@ export function buildReportChapterContext(
     }
   }
   return sections.join('\n');
+}
+
+/** Luận giải tổng hợp theo Quy trình Chuẩn 8 Bước (Bước 0 → Bước 7). */
+export function buildEightStepSynthesisContext(chart: ZiWeiChart): string {
+  const es = chart.eightStepData;
+  if (!es) return buildChartOverviewContext(chart);
+
+  const lines: string[] = [
+    formatChartHeader(chart),
+    '',
+    'BƯỚC 0 — KIỂM TRA RANH GIỚI GIỜ SINH:',
+    `- ${es.step0Borderline.birthClockLabel} (Giờ ${es.step0Borderline.currentHourBranch}): ${es.step0Borderline.reason}`,
+    '',
+    'BƯỚC 1 — KHUNG NỀN LÁ SỐ:',
+    `- ${es.step1Foundation.amDuongLy} (${es.step1Foundation.majorDirection}): ${es.step1Foundation.amDuongNote}`,
+    `- Cục–Mệnh (${es.step1Foundation.cucMenhRelation.type}): ${es.step1Foundation.cucMenhRelation.summary}`,
+    `- Nạp Âm vs Chi Mệnh (${es.step1Foundation.napAmVsMenhBranch.relationLabel}): ${es.step1Foundation.napAmVsMenhBranch.summary}`,
+    `- Mệnh Chủ ${es.step1Foundation.menhChuDetail.starName}: ${es.step1Foundation.menhChuDetail.statusSummary}`,
+    `- Thân Chủ ${es.step1Foundation.thanChuDetail.starName}: ${es.step1Foundation.thanChuDetail.statusSummary}`,
+    `- Thân cư ${es.step1Foundation.thanPalace.palaceName} (${es.step1Foundation.thanPalace.branch}): ${es.step1Foundation.thanPalace.meaningSummary}`,
+    `- Tuần–Triệt: ${es.step1Foundation.tuanTrietSummary.tuanLabel} | ${es.step1Foundation.tuanTrietSummary.trietLabel}. ${es.step1Foundation.tuanTrietSummary.note}`,
+    '',
+    'BƯỚC 2 — CÁCH CỤC & KIỂM TRA PHÁ CÁCH:',
+    ...(es.step2ClassicalPatterns.length > 0
+      ? es.step2ClassicalPatterns.map(
+          (p) =>
+            `- ${p.name} (${p.statusLabel}${p.isBroken ? ` — Có yếu tố cản trở: ${p.breakReasons.join('; ')}` : ' — Giữ trọn cấu trúc'}): ${p.summary}`,
+        )
+      : ['- Lá số phối hợp linh hoạt đa cung thay vì một cách cục cố định.']),
+    '',
+    'BƯỚC 3 — 9 LĨNH VỰC ĐỜI SỐNG (CHỈ DẤU → XU HƯỚNG → ĐIỀU KIỆN → LỜI KHUYÊN):',
+    ...es.step3LifeDomains.map(
+      (d) =>
+        `- ${d.title} (trọng tâm ${d.primaryPalaceName}): ${d.plainSummary} | Chỉ dấu: ${d.fourPart.signals.join('; ')} | Khuyến nghị: ${d.fourPart.actionAdvice}`,
+    ),
+    '',
+    'BƯỚC 4 — MẠNG LƯỚI TỨ HÓA 3 TẦNG:',
+    ...es.step4TuHoaNetwork.birthYearTuHoa.map(
+      (t) => `- Sinh niên ${t.type} tại ${t.starName} (cung ${t.palaceName}): ${t.plainMeaning}`,
+    ),
+    ...(es.step4TuHoaNetwork.selfTransformations.length > 0
+      ? es.step4TuHoaNetwork.selfTransformations.slice(0, 6).map((sf) => `- ${sf.note}`)
+      : ['- Ít hiện tượng Tự Hóa đột biến trên các trục cung chính.']),
+    '',
+    `BƯỚC 5 — VẬN HẠN 3 TẦNG NĂM ${es.step5TemporalStack.targetYear} (${es.step5TemporalStack.lunarAge} tuổi âm):`,
+    `- Đại Hạn hiện tại: ${es.step5TemporalStack.activeMajorPeriod ? `Cung ${es.step5TemporalStack.activeMajorPeriod.palaceName} (${es.step5TemporalStack.activeMajorPeriod.startAge}–${es.step5TemporalStack.activeMajorPeriod.endAge} tuổi)` : 'Chưa vào Đại Hạn'}`,
+    `- Lưu Thái Tuế: ${es.step5TemporalStack.annualOverlay.luuThaiTuePalace} · Lưu Lộc Tồn: ${es.step5TemporalStack.annualOverlay.luuLocTonPalace} · Lưu Thiên Mã: ${es.step5TemporalStack.annualOverlay.luuThienMaPalace} · Tiểu Hạn: ${es.step5TemporalStack.tieuHanPalaceName}`,
+    ...(es.step5TemporalStack.resonanceTriggers.length > 0
+      ? es.step5TemporalStack.resonanceTriggers.map(
+          (r) => `- Điểm hội tụ (${r.nature}, ${r.layerCount} tầng): ${r.title} — ${r.detail} Gợi ý: ${r.advice}`,
+        )
+      : ['- Năm hiện tại vận hành tuần tự, chưa có xung kích đa tầng đột ngột.']),
+    '',
+    'NGUYÊN TẮC LUẬN GIẢI NAM PHÁI:',
+    ...ZIWEI_EIGHT_STEP_RAG_CHUNKS.map((c) => `- ${c.topic}: ${c.plain_language_mapping}`),
+  ];
+
+  return lines.join('\n');
 }

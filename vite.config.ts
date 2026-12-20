@@ -209,6 +209,13 @@ export default defineConfig(({ mode }) => {
             }),
           )
           server.middlewares.use(
+            '/api/interpretation/stream',
+            createSafeRawMiddleware(async () => {
+              const mod = await server.ssrLoadModule('/api/interpretation/stream.ts')
+              return mod.default as RawNodeHandler
+            }),
+          )
+          server.middlewares.use(
             '/api/global-config',
             createSafeRawMiddleware(async () => {
               const mod = await server.ssrLoadModule('/api/global-config.ts')

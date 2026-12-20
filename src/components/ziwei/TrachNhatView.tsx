@@ -616,7 +616,7 @@ export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart, profileId }
           targetYear={d.solarDate.year}
           title={`Luận Giải Ngày ${d.dayPillar.label} (${d.score}% · ${d.scoreTier})`}
           subtitle={`Giải thích sâu lý do ngày đạt ${d.score}% cho việc “${ELECTIONAL_PURPOSES[purpose].shortLabel}” và cách chọn giờ vàng thực tế.`}
-          buttonLabel="Luận Ngày Giờ Đẹp bằng AI"
+          buttonLabel="Xem Luận Giải Ngày Giờ Đẹp"
           buildContext={() =>
             `${buildTrachNhatContext(d, chart)}\n- Chỉ số Ngày Tốt: ${d.score}% (${d.scoreTier})\n- Nhị Thập Bát Tú: ${d.mansion28.name}\n- Nên làm: ${d.suitableTasks.join(', ')}\n- Nên tránh: ${d.avoidTasks.join(', ')}`
           }

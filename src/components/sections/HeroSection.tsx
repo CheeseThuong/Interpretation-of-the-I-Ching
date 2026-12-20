@@ -59,7 +59,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
       seal: '易',
       tag: 'Chiêm Nghiệm Cổ Điển',
       title: 'Kinh Dịch Lục Hào',
-      desc: 'Gieo 3 đồng xu cổ hoặc nhập 6 hào thực tế, tự động an Nạp Giáp, Dụng Thần, Tuần Không và luận Qwen AI.',
+      desc: 'Gieo 3 đồng xu cổ hoặc nhập 6 hào thực tế, tự động an Nạp Giáp, Dụng Thần, Tuần Không và luận giải theo cổ thư.',
       icon: Compass,
       action: onCastingClick,
     },
@@ -74,7 +74,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
     {
       seal: '典',
       tag: 'Kho Tri Thức Kiểm Chứng',
-      title: 'Thư Viện Cổ Thư RAG',
+      title: 'Thư Viện Cổ Thư',
       desc: 'Tra cứu xuyên ngôn ngữ Việt – Hán văn trên Chu Dịch, Tứ Thư, Kinh Thi, Sở Từ, Cổ Văn Quan Chỉ, Đường Thi.',
       icon: Database,
       action: onLibraryClick,
@@ -106,7 +106,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
               <strong className="font-semibold text-foreground">Bát Tự Tứ Trụ</strong>,{' '}
               <strong className="font-semibold text-foreground">Kinh Dịch Lục Hào</strong>,{' '}
               <strong className="font-semibold text-foreground">Kho Cổ Thư</strong> và{' '}
-              <strong className="font-semibold text-foreground">Trợ Lý Luận Giải AI Chuyên Sâu</strong> — minh bạch thuật toán,
+              <strong className="font-semibold text-foreground">Hệ Thống Luận Giải Chuyên Sâu</strong> — minh bạch thuật toán,
               giải thích ngọn ngành dễ hiểu và tự động đồng bộ hồ sơ ngay trên thiết bị của bạn.
             </p>
 

@@ -84,6 +84,15 @@ export const TU_HOA_TABLES: Record<
   ],
 };
 
+export function getTuHoaForStem(
+  stemIdx: number,
+  ruleConfig?: Partial<TuViRuleConfig>,
+): readonly [string, string, string, string] {
+  const variant = ruleConfig?.tuHoaTable ?? DEFAULT_TUVI_RULE_CONFIG.tuHoaTable;
+  const table = TU_HOA_TABLES[variant] ?? TU_HOA_TABLES.nam_phai_ttl;
+  return table[((stemIdx % 10) + 10) % 10];
+}
+
 /**
  * Thiên Khôi & Thiên Việt tables by Year Stem (0=Giáp .. 9=Quý) -> [Khôi branchIdx, Việt branchIdx].
  */

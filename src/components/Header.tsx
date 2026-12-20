@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Cpu, Menu, Moon, Sun, Type } from 'lucide-react';
+import { Menu, Moon, Sun, Type } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -12,9 +12,7 @@ import type { ThemeMode } from '../hooks/useTheme';
 import type { FontScale } from '../hooks/useFontScale';
 import { cn } from '@/lib/utils';
 import { getVisibleNavLinks, type TabType } from '@/config/navigation';
-import { useLocalAi } from '@/lib/local-ai';
-import { zenAudioManager } from '@/lib/audio/zenAudioManager';
-import LocalAiCenter from './local-ai/LocalAiCenter';
+import { useZenAudio } from '@/contexts/AudioContext';
 import SoundControlBar from './audio/SoundControlBar';
 
 export type { TabType };
@@ -41,12 +39,11 @@ const Header: React.FC<HeaderProps> = ({
   onToggleEffects,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [aiCenterOpen, setAiCenterOpen] = useState(false);
-  const localAi = useLocalAi();
+  const { playSfx } = useZenAudio();
   const navLinks = getVisibleNavLinks();
 
   const goToTab = (id: TabType) => {
-    zenAudioManager.playSfx('click');
+    playSfx('click');
     setActiveTab(id);
     setMenuOpen(false);
 
@@ -56,26 +53,6 @@ const Header: React.FC<HeaderProps> = ({
     window.history.pushState({}, '', newUrl.toString());
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const aiDotClass =
-    localAi.status === 'ready' || localAi.status === 'generating'
-      ? 'bg-gold'
-      : localAi.status === 'downloading' || localAi.status === 'initializing'
-        ? 'bg-cinnabar animate-pulse'
-        : localAi.status === 'cached'
-          ? 'bg-primary'
-          : 'bg-gold';
-
-  const aiLabel =
-    localAi.activeMode === 'webgpu_local' && localAi.loadedModelId
-      ? 'AI WebGPU'
-      : localAi.activeMode === 'wasm_cpu' && localAi.loadedModelId
-        ? 'AI CPU/WASM'
-        : localAi.status === 'downloading'
-          ? `Tải ${Math.round(localAi.downloadProgress * 100)}%`
-          : localAi.status === 'initializing'
-            ? 'Đang nạp...'
-            : 'Trung tâm AI';
 
   return (
     <>
@@ -109,8 +86,8 @@ const Header: React.FC<HeaderProps> = ({
             </div>
           </a>
 
-          {/* Desktop Nav (lg+ so 768px tablets never wrap or clip) */}
-          <nav aria-label="Điều hướng chính" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
+          {/* Desktop Nav */}
+          <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 lg:flex xl:gap-1.5">
             {navLinks.map((link) => (
               <a
                 key={link.id}
@@ -121,7 +98,7 @@ const Header: React.FC<HeaderProps> = ({
                   goToTab(link.id);
                 }}
                 className={cn(
-                  'whitespace-nowrap rounded-xl px-2 py-1.5 text-[0.8rem] font-medium text-muted-foreground transition-colors hover:bg-card-soft hover:text-foreground xl:px-2.5',
+                  'whitespace-nowrap rounded-xl px-2.5 py-2 text-[0.82rem] font-medium text-muted-foreground transition-colors hover:bg-card-soft hover:text-foreground xl:px-3',
                   activeTab === link.id &&
                     'border border-border-gold bg-card font-semibold text-foreground shadow-[0_2px_10px_rgba(32,46,41,0.06)]',
                 )}
@@ -131,7 +108,7 @@ const Header: React.FC<HeaderProps> = ({
             ))}
           </nav>
 
-          {/* Right Controls: Sound/Effects + Free Local AI Center + Font Size + Theme Toggle + Mobile Menu */}
+          {/* Right Controls: Sound/Effects + Font Size + Theme Toggle + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <SoundControlBar
               effectsEnabled={effectsEnabled}
@@ -140,26 +117,10 @@ const Header: React.FC<HeaderProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                zenAudioManager.playSfx('click');
-                setAiCenterOpen(true);
-              }}
-              aria-label={`Mở Trung tâm AI Miễn Phí (${aiLabel})`}
-              title="Trung tâm AI 100% Miễn Phí & Chẩn đoán phần cứng thiết bị"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-gold sm:px-3"
-            >
-              <span className={cn('size-2 shrink-0 rounded-full', aiDotClass)} aria-hidden="true" />
-              <Cpu className="size-3.5 text-primary" aria-hidden="true" />
-              <span className="hidden 2xl:inline">{aiLabel}</span>
-              <span className="hidden xl:inline 2xl:hidden">AI</span>
-            </button>
-
-            <button
-              type="button"
               onClick={onCycleFontScale}
               aria-label={`Thay đổi cỡ chữ (hiện tại: ${fontScale === 'sm' ? 'Nhỏ' : fontScale === 'lg' ? 'Lớn' : 'Chuẩn'})`}
               title="Thay đổi cỡ chữ hiển thị (Nhỏ / Chuẩn / Lớn)"
-              className="hidden h-10 items-center gap-1 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-gold sm:inline-flex"
+              className="hidden size-11 items-center justify-center gap-0.5 rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold sm:inline-flex"
             >
               <Type className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>{fontScale === 'sm' ? 'A-' : fontScale === 'lg' ? 'A+' : 'A'}</span>
@@ -178,7 +139,7 @@ const Header: React.FC<HeaderProps> = ({
                   ? 'Chuyển sang Giấy Cổ (Light Mode)'
                   : 'Chuyển sang Huyền Mặc (Dark Mode)'
               }
-              className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold"
+              className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold sm:size-11"
             >
               {theme === 'dark' ? (
                 <Sun className="size-4 text-gold" aria-hidden="true" />
@@ -234,20 +195,6 @@ const Header: React.FC<HeaderProps> = ({
                   <div className="mt-4 space-y-2 border-t border-border pt-4">
                     <button
                       type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setAiCenterOpen(true);
-                      }}
-                      className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-semibold text-foreground"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Cpu className="size-4 text-primary" aria-hidden="true" />
-                        Local Qwen AI ({aiLabel})
-                      </span>
-                      <span className={cn('size-2 rounded-full', aiDotClass)} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
                       onClick={onCycleFontScale}
                       className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-medium text-foreground"
                     >
@@ -266,10 +213,6 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </header>
-
-      {aiCenterOpen && (
-        <LocalAiCenter open={aiCenterOpen} onClose={() => setAiCenterOpen(false)} />
-      )}
     </>
   );
 };

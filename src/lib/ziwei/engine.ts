@@ -58,6 +58,7 @@ import {
   type StarRingId,
 } from './stars.registry';
 import { validateZiWeiChart } from './chartValidator';
+import { computeEightStepBundle } from './eightStepEngine';
 import type {
   AnnualLayerInfo,
   CalculationTraceStep,
@@ -771,6 +772,68 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     },
   };
 
+  draftChart.eightStepData = computeEightStepBundle(draftChart);
   draftChart.validationReport = validateZiWeiChart(draftChart);
   return draftChart;
+}
+
+/**
+ * Helper cho Bước 0 & Bước 6 (Nghiệm lý giờ sinh):
+ * Tạo 3 bộ lá số (Giờ trước -2h, Giờ hiện tại, Giờ sau +2h) có xử lý an toàn qua ranh giới nửa đêm / đổi ngày / đổi tháng / đổi năm.
+ */
+export interface AdjacentHourChartOption {
+  slot: 'prev' | 'current' | 'next';
+  label: string;
+  input: ZiWeiChartInput;
+  chart: ZiWeiChart;
+}
+
+function shiftInputByHours(input: ZiWeiChartInput, deltaHours: number): ZiWeiChartInput {
+  if (input.calendarType === 'solar') {
+    const dt = new Date(
+      Date.UTC(input.year, input.month - 1, input.day, input.hour, input.minute, 0),
+    );
+    dt.setUTCHours(dt.getUTCHours() + deltaHours);
+    return {
+      ...input,
+      year: dt.getUTCFullYear(),
+      month: dt.getUTCMonth() + 1,
+      day: dt.getUTCDate(),
+      hour: dt.getUTCHours(),
+      minute: dt.getUTCMinutes(),
+    };
+  }
+  // Lunar input: safely wrap hour within 0..23; adjust day if crossing midnight
+  let nextHour = input.hour + deltaHours;
+  let dayDelta = 0;
+  if (nextHour < 0) {
+    nextHour += 24;
+    dayDelta = -1;
+  } else if (nextHour >= 24) {
+    nextHour -= 24;
+    dayDelta = 1;
+  }
+  const safeDay = Math.max(1, Math.min(29, input.day + dayDelta));
+  return {
+    ...input,
+    day: safeDay,
+    hour: nextHour,
+  };
+}
+
+export function buildAdjacentHourCharts(input: ZiWeiChartInput): AdjacentHourChartOption[] {
+  const prevInput = shiftInputByHours(input, -2);
+  const nextInput = shiftInputByHours(input, 2);
+  const prevChart = calculateZiWeiChart(prevInput);
+  const currChart = calculateZiWeiChart(input);
+  const nextChart = calculateZiWeiChart(nextInput);
+
+  const fmt = (inp: ZiWeiChartInput, chart: ZiWeiChart) =>
+    `Giờ ${chart.pillars.hour.branch} (${String(inp.hour).padStart(2, '0')}:${String(inp.minute).padStart(2, '0')} · ${inp.day}/${inp.month}/${inp.year})`;
+
+  return [
+    { slot: 'prev', label: `Giờ liền trước — ${fmt(prevInput, prevChart)}`, input: prevInput, chart: prevChart },
+    { slot: 'current', label: `Giờ đang chọn — ${fmt(input, currChart)}`, input, chart: currChart },
+    { slot: 'next', label: `Giờ liền sau — ${fmt(nextInput, nextChart)}`, input: nextInput, chart: nextChart },
+  ];
 }

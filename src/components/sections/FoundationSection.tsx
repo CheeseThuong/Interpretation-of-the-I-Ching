@@ -181,7 +181,7 @@ const FoundationSection: React.FC = () => (
         <p className="eyebrow">Dữ liệu nền tảng</p>
         <h2>Hệ thống dữ liệu huyền học phương Đông</h2>
         <p>
-          Nền tảng dữ liệu có cấu trúc để AI luận giải thông minh hơn.
+          Nền tảng dữ liệu có cấu trúc phục vụ tra cứu và luận giải học thuật chính xác.
           Các module bên dưới sẽ được bổ sung thuật toán đầy đủ theo từng giai đoạn.
         </p>
       </div>

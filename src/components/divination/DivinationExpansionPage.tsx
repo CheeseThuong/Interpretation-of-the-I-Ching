@@ -352,7 +352,7 @@ const DivinationExpansionPage: React.FC = () => {
             Mai Hoa Dịch Số & Thời Gia Kỳ Môn Độn Giáp
           </h1>
           <p className="mt-1 mb-0 text-xs text-muted-foreground">
-            Khởi quẻ đa phương thức theo Thiệu Khang Tiết (Mai Hoa) và lập bàn Cửu Cung 3×3 Sách Bổ Chuyển Bàn (Kỳ Môn) kèm AI giải thích miễn phí 100%.
+            Khởi quẻ đa phương thức theo Thiệu Khang Tiết (Mai Hoa) và lập bàn Cửu Cung 3×3 Sách Bổ Chuyển Bàn (Kỳ Môn) kèm luận giải chi tiết.
           </p>
         </div>
 
@@ -726,9 +726,9 @@ const DivinationExpansionPage: React.FC = () => {
                 mode="meihua"
                 scopeId={`meihua_${mhResult.data.primary.no}_${mhResult.data.movingLine}_${year}-${month}-${day}-${hour}`}
                 subKey={`mh_${mhMethod}_${mhCastSeq}`}
-                title={`Luận Giải AI Mai Hoa Dịch Số — Quẻ ${mhResult.data.primary.name}`}
+                title={`Luận Giải Mai Hoa Dịch Số — Quẻ ${mhResult.data.primary.name}`}
                 subtitle="Giải thích rõ Quẻ Chủ – Quẻ Hỗ – Quẻ Biến, cơ chế sinh khắc Thể – Dụng theo 4 mùa và lời khuyên hành động thực tế."
-                buttonLabel="Luận Quẻ Mai Hoa bằng AI"
+                buttonLabel="Xem Luận Giải Mai Hoa"
                 targetYear={year}
                 buildContext={() => buildMeiHuaContext(mhResult.data!, `${mhTopic}: ${mhQuestion}`)}
                 userRequest={`Hãy luận giải ngọn ngành quẻ Mai Hoa ${mhResult.data.primary.name} (động hào ${mhResult.data.movingLine}, biến ${mhResult.data.changed.name}) cho chủ đề ${mhTopic}, câu hỏi: "${mhQuestion.trim() || 'Chiêm nghiệm diễn biến sự việc hiện tại'}".`}
@@ -986,9 +986,9 @@ const DivinationExpansionPage: React.FC = () => {
                 mode="qimen"
                 scopeId={`qimen_${year}-${month}-${day}-${hour}_${qmResult.data.dunType}_${qmResult.data.juNumber}_${qmTopicId}`}
                 subKey={`qimen_${qmCastSeq}`}
-                title={`Luận Giải AI Kỳ Môn Độn Giáp — ${qmResult.data.dunType} Cục ${qmResult.data.juNumber}`}
+                title={`Luận Giải Kỳ Môn Độn Giáp — ${qmResult.data.dunType} Cục ${qmResult.data.juNumber}`}
                 subtitle={`Dụng Thần trọng tâm: ${selectedQmTopic.label} (${selectedQmTopic.dungThanHint}). Bấm vào từng cung trên bàn 3×3 để đối chiếu chi tiết.`}
-                buttonLabel="Luận Bàn Kỳ Môn bằng AI"
+                buttonLabel="Xem Luận Giải Kỳ Môn"
                 targetYear={year}
                 buildContext={() =>
                   `${buildQiMenContext(qmResult.data!, `${selectedQmTopic.label}: ${qmQuestion}`)}\n- Dụng Thần ưu tiên: ${selectedQmTopic.dungThanHint}\n- Tuần Không: ${qmKhongVong.branches} (Cung ${qmKhongVong.palaces.join(', ')}) | Dịch Mã: ${qmDichMa.branch} (Cung ${qmDichMa.palace})`

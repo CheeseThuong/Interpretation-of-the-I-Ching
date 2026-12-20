@@ -14,6 +14,7 @@ import type { TuViRuleConfig } from './config';
 import type { NatalChartJsonV1 } from './schema';
 import type { ChartValidationReport } from './chartValidator';
 import type { StarGroupId, StarNature, StarRingId } from './stars.registry';
+import type { ZiWeiEightStepBundle } from './eightStepEngine';
 
 export type ZiWeiSchoolId = 'nam_phai_vn_v1';
 
@@ -322,4 +323,5 @@ export interface ZiWeiChart {
   ruleConfig: TuViRuleConfig;
   canonicalJson: NatalChartJsonV1;
   validationReport: ChartValidationReport;
+  eightStepData?: ZiWeiEightStepBundle;
 }

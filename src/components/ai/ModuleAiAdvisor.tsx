@@ -37,6 +37,7 @@ interface ModuleAiAdvisorProps {
   buildContext: () => string;
   userRequest: string;
   maxTokens?: number;
+  postProcessText?: (raw: string) => string;
   className?: string;
 }
 
@@ -53,21 +54,20 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
   subKey = 'default',
   title,
   subtitle,
-  buttonLabel = 'Luận giải AI chuyên sâu',
+  buttonLabel = 'Xem luận giải chuyên sâu',
   profileId,
   chartId,
   targetYear,
   buildContext,
   userRequest,
   maxTokens = 4096,
+  postProcessText,
   className,
 }) => {
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cachedMeta, setCachedMeta] = useState<string | null>(null);
-  const [engineBadge, setEngineBadge] = useState<string | null>(null);
-  const [fallbackNote, setFallbackNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   // Follow-up contextual Q&A state
@@ -76,6 +76,10 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
   const [followUpLoading, setFollowUpLoading] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const postProcessRef = useRef(postProcessText);
+  useEffect(() => {
+    postProcessRef.current = postProcessText;
+  }, [postProcessText]);
   const cacheKey = buildAiCacheKey({ scopeId, module: mode, subKey, targetYear });
   const qaCacheKey = `${cacheKey}::qa`;
 
@@ -89,7 +93,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       ]);
       if (!active) return;
       if (hit?.content) {
-        setContent(hit.content);
+        setContent(postProcessRef.current ? postProcessRef.current(hit.content) : hit.content);
         setCachedMeta(`Đã lưu trên thiết bị · ${new Date(hit.updatedAt).toLocaleString('vi-VN')}`);
       } else {
         setContent('');
@@ -125,7 +129,6 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
     zenAudioManager.playSfx('click');
     setLoading(true);
     setError(null);
-    setFallbackNote(null);
     if (forceRefresh) setContent('');
 
     try {
@@ -143,25 +146,19 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
         forceRefresh,
         signal: ctrl.signal,
         onDelta: (cleanFull) => {
-          setContent(cleanFull);
+          setContent(postProcessText ? postProcessText(cleanFull) : cleanFull);
         },
       });
-      setContent(res.content);
-      setEngineBadge(res.engineLabel);
-      setFallbackNote(res.fallbackNotice ?? null);
+      setContent(postProcessText ? postProcessText(res.content) : res.content);
       setCachedMeta(
         res.fromCache
-          ? 'Đọc từ bộ nhớ đệm trên thiết bị'
+          ? 'Đã lưu trên thiết bị'
           : `Đã tự động lưu trên thiết bị (${(res.durationMs / 1000).toFixed(1)}s)`,
       );
       zenAudioManager.playSfx('complete');
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Quá trình luận giải tạm gián đoạn. Vui lòng bấm Thử lại.',
-        );
+        setError('Hệ thống đang tạm bận, vui lòng thử lại sau giây lát.');
       }
     } finally {
       setLoading(false);
@@ -253,9 +250,6 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
           {subtitle && (
             <p className="m-0 text-xs leading-relaxed text-muted-foreground">{subtitle}</p>
           )}
-          {engineBadge && (
-            <div className="text-[11px] font-medium text-gold-soft">{engineBadge}</div>
-          )}
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -306,12 +300,6 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
         </div>
       </div>
 
-      {fallbackNote && (
-        <div className="rounded-xl border border-gold/45 bg-accent/55 px-3.5 py-2 text-xs text-foreground">
-          {fallbackNote}
-        </div>
-      )}
-
       {error && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cinnabar/45 bg-cinnabar-soft p-3 text-xs text-cinnabar-text">
           <div className="flex items-center gap-2">
@@ -323,7 +311,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
             size="sm"
             variant="outline"
             onClick={() => void handleRun(true)}
-            className="text-xs"
+            className="min-h-[38px] text-xs"
           >
             Thử lại
           </Button>
@@ -333,7 +321,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       {loading && (
         <div className="ai-thinking-halo flex items-center gap-2 rounded-xl border border-gold/45 bg-card-soft/70 px-3.5 py-2.5 text-xs text-muted-foreground">
           <Loader2 className="size-4 animate-spin text-primary" />
-          <span>AI miễn phí đang đối chiếu cổ thư 4/4 và biên soạn bài giải thích ngọn ngành...</span>
+          <span>Đang tổng hợp luận giải và đối chiếu cổ thư...</span>
         </div>
       )}
 

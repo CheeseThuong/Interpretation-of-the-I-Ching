@@ -24,10 +24,10 @@ export const ClassicalCitationsPanel: React.FC<ClassicalCitationsPanelProps> = (
           <span className="seal-stamp size-7 text-xs">典</span>
           <div>
             <h4 className="m-0 font-heading text-base font-bold text-foreground">
-              Nguồn Cổ Thư Tham Chiếu (RAG)
+              Nguồn Cổ Thư Tham Chiếu
             </h4>
             <p className="m-0 text-xs text-muted-foreground">
-              Trích xuất ngữ nghĩa trực tiếp từ kho Tứ Thư · Kinh Thi · Sở Từ · Mông Học (`chinese-poetry`)
+              Trích xuất trực tiếp từ kho Tứ Thư · Kinh Thi · Sở Từ · Mông Học cổ điển
             </p>
           </div>
         </div>

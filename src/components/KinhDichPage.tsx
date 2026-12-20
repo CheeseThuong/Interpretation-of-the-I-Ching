@@ -36,7 +36,6 @@ import {
   buildAiCacheKey,
   saveCachedAiReading,
 } from '../lib/storage/deviceCache';
-import { localAiManager } from '../lib/local-ai';
 import { localRagEngine } from '../lib/rag-local/localRagEngine';
 import CoinFlip from './ui/CoinFlip';
 import HexagramSvg from './ui/HexagramSvg';
@@ -135,26 +134,17 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
       // Offline with cached packs
     }
     const ragStats = localRagEngine.getSummaryStats();
-    const aiState = localAiManager.getState();
-    const isLlmLoaded =
-      (aiState.activeMode === 'webgpu_local' || aiState.activeMode === 'wasm_cpu') &&
-      aiState.status === 'ready' &&
-      Boolean(aiState.loadedModelId);
 
     return {
       snapshot: {
         online: true,
         mode: 'algorithmic-rag',
-        baseUrl: 'browser://free-client-ai',
-        configuredChatModel: isLlmLoaded
-          ? (aiState.loadedModelId as string)
-          : 'Động cơ Offline RAG (Miễn phí · 0 MB)',
-        configuredEmbedModel: 'clean-semantic-local-rag',
+        baseUrl: 'local://classical-library',
+        configuredChatModel: 'Chu Dịch Bản Nghĩa & Thư Viện Cổ Thư',
+        configuredEmbedModel: 'classical-index',
         numCtx: 4096,
-        models: isLlmLoaded
-          ? [{ name: aiState.loadedModelId as string, size: 0, isEmbedding: false }]
-          : [],
-        chatModels: isLlmLoaded ? [aiState.loadedModelId as string] : [],
+        models: [],
+        chatModels: [],
         embedModels: [],
         hasConfiguredChatModel: true,
         hasConfiguredEmbedModel: false,
@@ -463,64 +453,73 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
         voidBranches: payload.voidBranches,
       });
 
-      const aiState = localAiManager.getState();
-
-      // 3. 100% Free Client-Side AI (Mode 3 WebGPU / Mode 2 CPU-WASM if loaded -> Mode 1 Offline Smart RAG zero-failure!)
+      // 3. Server-side interpretation proxy (all devices) -> seamless deterministic fallback
       let liveSucceeded = false;
-      if (
-        (aiState.activeMode === 'webgpu_local' || aiState.activeMode === 'wasm_cpu') &&
-        aiState.status === 'ready' &&
-        aiState.loadedModelId &&
-        aiState.loadedRuntime
-      ) {
+      if (typeof window !== 'undefined' && navigator.onLine !== false) {
         try {
-          setActiveEngineLabel(
-            aiState.loadedRuntime === 'webgpu'
-              ? `Chế độ 3 · WebGPU (${aiState.loadedModelId})`
-              : `Chế độ 2 · CPU/WASM (${aiState.loadedModelId})`,
-          );
+          setActiveEngineLabel('Tổng hợp luận giải Chu Dịch & Cổ Thư');
           const userPrompt = buildInterpretUserPrompt(
             payload,
             ichingCitations,
             classicalCitations,
             algoAnalysis,
           );
-          const res = await localAiManager.streamGenerate({
-            systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
-            userPrompt: userPrompt.slice(0, 5200),
-            temperature: 0.45,
-            maxTokens: 1400,
+          const proxyResp = await fetch('/api/interpretation/stream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
             signal: controller.signal,
-            onThinkingDelta: (d) => {
-              if (!enableThinking) return;
-              setIsThinkingActive(true);
-              accumulatedThinking += d;
-              scheduleFlush();
-            },
-            onDraftDelta: (d) => {
-              setIsThinkingActive(false);
-              accumulatedAnswer += d;
-              scheduleFlush();
-            },
+            body: JSON.stringify({
+              systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
+              userPrompt: userPrompt.slice(0, 6200),
+              maxTokens: 1600,
+            }),
           });
-          const cleaned = sanitizeAiDisplayMarkdown(res.content);
-          if (cleaned.length >= 160) {
-            accumulatedAnswer = cleaned;
-            setThinkingText(accumulatedThinking);
-            setMarkdownAnswer(accumulatedAnswer);
-            setIsThinkingActive(false);
-            setStreamDurationMs(res.totalDurationMs);
-            setStreamStatus('done');
-            liveSucceeded = true;
+          const ct = proxyResp.headers.get('content-type') || '';
+          if (proxyResp.ok && ct.includes('text/event-stream') && proxyResp.body) {
+            const reader = proxyResp.body.getReader();
+            const decoder = new TextDecoder();
+            let buf = '';
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buf += decoder.decode(value, { stream: true });
+              const lines = buf.split('\n');
+              buf = lines.pop() ?? '';
+              for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line.startsWith('data:')) continue;
+                const dataStr = line.slice(5).trim();
+                if (dataStr === '[DONE]') continue;
+                try {
+                  const parsed = JSON.parse(dataStr) as { delta?: string };
+                  if (parsed.delta) {
+                    accumulatedAnswer += parsed.delta;
+                    scheduleFlush();
+                  }
+                } catch {
+                  // ignore partial chunk
+                }
+              }
+            }
+            const cleaned = sanitizeAiDisplayMarkdown(accumulatedAnswer);
+            if (cleaned.length >= 160) {
+              accumulatedAnswer = cleaned;
+              setMarkdownAnswer(accumulatedAnswer);
+              setIsThinkingActive(false);
+              setStreamDurationMs(Math.round(performance.now() - startedAt));
+              setStreamStatus('done');
+              liveSucceeded = true;
+            }
           }
-        } catch (localErr) {
-          if (controller.signal.aborted) throw localErr;
-          // Auto-fallback to Mode 1 seamlessly (zero error / zero HTTP 500)
+        } catch (proxyErr) {
+          if (controller.signal.aborted) throw proxyErr;
+          // Auto-fallback smoothly to deterministic synthesis
         }
       }
 
       if (!liveSucceeded) {
-        setActiveEngineLabel('Chế độ 1 · Động cơ Offline RAG & Chu Dịch Bản Nghĩa (Miễn phí)');
+        setActiveEngineLabel('Luận giải chuẩn Chu Dịch Bản Nghĩa & Lục Hào');
         if (enableThinking) {
           accumulatedThinking = `${algoAnalysis.chuHy.ruleTitle}: ${algoAnalysis.chuHy.ruleExplanation}\n${algoAnalysis.dungThan.rationale}\n${algoAnalysis.dungThan.theLineSummary}`;
           setThinkingText(accumulatedThinking);
@@ -607,17 +606,14 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
           },
         });
       }
-    } catch (err) {
+    } catch {
       setIsThinkingActive(false);
       if (controller.signal.aborted) {
         setStreamStatus(accumulatedAnswer ? 'done' : 'idle');
       } else {
         setStreamError({
-          message:
-            err instanceof Error
-              ? err.message
-              : 'Mất kết nối tạm thời khi đang nhận luồng luận giải.',
-          guideLine: 'Mở Trung tâm Local AI để kiểm tra WebGPU hoặc dùng chế độ Thuật toán Chu Dịch Offline.',
+          message: 'Hệ thống đang tạm bận, vui lòng thử lại sau giây lát.',
+          guideLine: 'Bạn vẫn có thể xem đầy đủ phần Quẻ Từ, Tượng Truyện và phân tích Lục Hào ở bên trên.',
         });
         setStreamStatus(accumulatedAnswer ? 'done' : 'error');
       }
@@ -1133,8 +1129,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                           Không Gian Luận Giải Chuyên Sâu & Cổ Thư
                         </h2>
                         <p className="m-0 text-xs text-muted-foreground">
-                          Kết hợp định trục Dụng Thần Lục Hào, mô hình{' '}
-                          <strong className="text-foreground">{selectedModel}</strong> và kho trích dẫn RAG song ngữ
+                          Kết hợp định trục Dụng Thần Lục Hào và kho trích dẫn điển tịch Chu Dịch song ngữ
                         </p>
                       </div>
                     </div>
@@ -1171,7 +1166,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                             onChange={(e) => setEnableThinking(e.target.checked)}
                             className="size-3.5 rounded accent-[var(--gold)]"
                           />
-                          <span>Suy luận sâu (&lt;think&gt;)</span>
+                          <span>Hiển thị mạch phân tích chi tiết</span>
                         </label>
 
                         {streamStatus === 'streaming' ? (
@@ -1197,7 +1192,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                               ? 'Luận giải lại'
                               : streamStatus === 'error'
                                 ? 'Thử lại'
-                                : 'Luận giải bằng AI'}
+                                : 'Xem luận giải chuyên sâu'}
                           </Button>
                         )}
                       </div>
@@ -1211,7 +1206,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                         Sẵn sàng đối chiếu Kinh Văn & Luận Giải 4 Phần
                       </p>
                       <p className="mx-auto mt-1.5 mb-0 max-w-[480px] text-xs leading-relaxed text-muted-foreground">
-                        Nhấn <strong>“Luận giải bằng AI”</strong> để hệ thống truy xuất điển tịch
+                        Nhấn <strong>“Xem luận giải chuyên sâu”</strong> để hệ thống truy xuất điển tịch
                         từ Tứ Thư · Kinh Thi · Sở Từ và phân tích chi tiết theo câu hỏi của bạn.
                       </p>
                     </div>
@@ -1222,7 +1217,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                     <div className="mt-5 space-y-2.5 rounded-xl border border-cinnabar/40 bg-cinnabar-soft p-4 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold text-cinnabar-text">
-                          Luồng AI tạm thời gián đoạn
+                          Hệ thống đang tạm bận
                         </span>
                         <Button
                           type="button"
@@ -1259,7 +1254,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                     <div className="mt-5 space-y-2.5 rounded-xl border border-border bg-background/60 p-5">
                       <div className="flex items-center gap-2 text-xs font-medium text-gold-soft">
                         <Sparkles className="size-3.5 animate-spin motion-reduce:animate-none" />
-                        <span>Đang khởi tạo luồng Qwen &amp; đối chiếu điển tịch RAG...</span>
+                        <span>Đang tổng hợp luận giải &amp; đối chiếu điển tịch cổ thư...</span>
                       </div>
                       <Skeleton className="h-4 w-3/4" />
                       <Skeleton className="h-4 w-full" />

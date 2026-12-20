@@ -43,7 +43,7 @@ const Footer: React.FC<FooterProps> = ({ onOpenAdminChart }) => {
                 Chu Dịch Thư Viện
               </div>
               <div className="text-[11px] text-muted-foreground">
-                Tử Vi Đẩu Số · Bát Tự · Kinh Dịch · Lục Hào · Cổ Thư RAG · AI Miễn Phí Cục Bộ
+                Tử Vi Đẩu Số · Bát Tự · Kinh Dịch · Lục Hào · Mai Hoa · Kỳ Môn · Cổ Thư
               </div>
               <div className="pt-0.5 text-[11px]">
                 <a

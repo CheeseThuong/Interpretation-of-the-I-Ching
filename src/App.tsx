@@ -13,6 +13,7 @@ import { useTheme } from './hooks/useTheme';
 import { useFontScale } from './hooks/useFontScale';
 import { useMotionPrefs } from './hooks/useMotionPrefs';
 import { useGlobalConfig } from './hooks/useGlobalConfig';
+import { AudioProvider } from './contexts/AudioContext';
 import { isTarotEnabled } from './config/features';
 import GoldenAmbientEffect from './components/effects/GoldenAmbientEffect';
 
@@ -80,7 +81,12 @@ const App: React.FC = () => {
   );
   const [extensionTool, setExtensionTool] = useState<ExtensionToolTab>(() => {
     const t = new URLSearchParams(window.location.search).get('tool') as ExtensionToolTab | null;
-    if (t && ['daily', 'trachnhat', 'numbers', 'battrach', 'numerology', 'oracle'].includes(t)) {
+    if (
+      t &&
+      ['daily', 'trachnhat', 'haircut', 'events', 'numbers', 'battrach', 'numerology', 'oracle'].includes(
+        t,
+      )
+    ) {
       return t;
     }
     return 'trachnhat';
@@ -144,6 +150,7 @@ const App: React.FC = () => {
   };
 
   return (
+    <AudioProvider>
     <TooltipProvider>
       <GoldenAmbientEffect enabled={effectsEnabled} />
       <Header
@@ -238,6 +245,7 @@ const App: React.FC = () => {
 
       <Footer onOpenAdminChart={handleOpenChartFromAdmin} />
     </TooltipProvider>
+    </AudioProvider>
   );
 };
 

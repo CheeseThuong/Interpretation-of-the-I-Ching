@@ -5,8 +5,8 @@ const DataSection: React.FC = () => (
   <section className="section dark-section section-anchor" id="data">
     <div className="container">
       <div className="section-title reveal">
-        <p className="eyebrow">AI data layer</p>
-        <h2>Nguồn dữ liệu để AI luận quẻ thông minh hơn</h2>
+        <p className="eyebrow">Cấu trúc học thuật</p>
+        <h2>Nguồn dữ liệu cho hệ thống luận giải kinh điển</h2>
         <p>
           Nên tách dữ liệu thành nhiều lớp: cổ bản, bản dịch hợp lệ, ontology 64 quẻ,
           384 hào động, tình huống hiện đại và feedback người dùng.

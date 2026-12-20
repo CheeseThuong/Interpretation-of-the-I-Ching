@@ -221,7 +221,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     setAiError('');
     setCachedLabel(null);
     if (params.forceRefresh) setAiContent('');
-    setStageLabel(`AI đang phân tích ${params.scopeTitle.toLowerCase()}...`);
+    setStageLabel(`Đang tổng hợp luận giải ${params.scopeTitle.toLowerCase()}...`);
 
     try {
       const res = await runUnifiedAiInterpretation({
@@ -254,11 +254,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
       );
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
-        setAiError(
-          err instanceof Error
-            ? err.message
-            : 'Không thể kết nối AI lúc này. Vui lòng bấm Thử lại.',
-        );
+        setAiError('Hệ thống đang tạm bận, vui lòng thử lại sau giây lát.');
         setStageLabel('');
       }
     } finally {
@@ -358,7 +354,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             { id: 'star', label: 'Chi Tiết Sao' },
             { id: 'patterns', label: `Cách Cục (${chart.patterns.length})` },
             { id: 'sources', label: `Cổ Thư (${localCitations.length})` },
-            { id: 'ai', label: 'Luận Giải AI' },
+            { id: 'ai', label: 'Luận Giải Chuyên Sâu' },
           ] as const
         ).map((t) => (
           <button
@@ -400,7 +396,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   className="shrink-0 bg-primary text-xs text-primary-foreground"
                 >
                   <Sparkles className="mr-1.5 size-3.5" />
-                  Luận AI cung {target.palaceName}
+                  Luận giải cung {target.palaceName}
                 </Button>
               </div>
             </div>
@@ -605,7 +601,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     className="shrink-0 bg-primary text-[11px] text-primary-foreground"
                   >
                     <Sparkles className="mr-1 size-3" />
-                    Luận sao bằng AI
+                    Luận sao chuyên sâu
                   </Button>
                 </div>
 
@@ -822,7 +818,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                 <div className="flex items-start gap-2">
                   <AlertCircle className="mt-0.5 size-4 shrink-0" />
                   <div>
-                    <div className="font-semibold">Không thể nạp luận giải AI</div>
+                    <div className="font-semibold">Hệ thống đang tạm bận</div>
                     <p className="mt-0.5 mb-0">{aiError}</p>
                   </div>
                 </div>
@@ -880,7 +876,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     setChatQuestion('');
                     triggerExpertQuestion(q, true);
                   }}
-                  aria-label="Gửi câu hỏi tới AI"
+                  aria-label="Gửi câu hỏi chiêm nghiệm"
                   className="h-auto shrink-0 bg-primary px-3 text-primary-foreground"
                 >
                   <Send className="size-4" />

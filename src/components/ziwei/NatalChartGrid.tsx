@@ -893,7 +893,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
               onClick={() => setMobileSheetPalaceKey(null)}
               className="h-11 w-full rounded-xl text-xs font-semibold"
             >
-              Xem phân tích chuyên sâu &amp; Luận giải AI Cung {p.palaceName}
+              Xem phân tích &amp; Luận giải chuyên sâu Cung {p.palaceName}
             </Button>
           </div>
         </div>

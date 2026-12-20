@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, Compass, Hash, Phone } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Compass, Hash, Phone, Scissors } from 'lucide-react';
 import { calculateZiWeiChart, type ZiWeiChart } from '@/lib/ziwei';
 import {
   ensureDeviceCacheReady,
@@ -9,6 +9,8 @@ import {
   type StoredProfileRecord,
 } from '@/lib/storage/deviceCache';
 import { DailyEnergyCard } from '@/components/tools/DailyEnergyCard';
+import { DailyQuoteCard } from '@/components/tools/DailyQuoteCard';
+import { UpcomingEventsCard } from '@/components/tools/UpcomingEventsCard';
 import { DailyOracleCard } from '@/components/tools/DailyOracleCard';
 import type { ExtensionToolTab } from '@/components/tools/ExtensionsHubPage';
 
@@ -68,6 +70,18 @@ export const HomeDailySection: React.FC<HomeDailySectionProps> = ({
       icon: CalendarCheck,
     },
     {
+      id: 'haircut',
+      title: 'Ngày Đẹp Cắt Tóc (%)',
+      desc: 'Chấm điểm 0–100% theo lịch 30 ngày ÂL, Trực & tuổi',
+      icon: Scissors,
+    },
+    {
+      id: 'events',
+      title: 'Lễ Tết & Ngày Phật Giáo',
+      desc: 'Đếm ngược 30–90 ngày tới, Mùng 1, Rằm & Lục/Thập Trai',
+      icon: CalendarDays,
+    },
+    {
       id: 'numbers',
       title: 'SĐT & Biển Số Xe',
       desc: 'Chấm điểm Sim & Biển số 4/5 số đồng bộ lá số',
@@ -89,12 +103,20 @@ export const HomeDailySection: React.FC<HomeDailySectionProps> = ({
 
   return (
     <section className="mx-auto w-[min(var(--container),calc(100%-24px))] max-w-full space-y-6 py-4 sm:w-[min(var(--container),calc(100%-32px))] sm:py-6">
+      <DailyQuoteCard />
+
       <DailyEnergyCard
         chart={activeChart}
         onOpenFullCalendar={() => onOpenExtensionTool('trachnhat')}
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <UpcomingEventsCard
+        compact
+        defaultWindowDays={60}
+        onOpenFull={() => onOpenExtensionTool('events')}
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {quickTools.map(({ id, title, desc, icon: Icon }) => (
           <button
             key={id}
