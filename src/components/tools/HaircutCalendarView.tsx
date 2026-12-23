@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Award,
   Calendar,
   Clock,
   RotateCcw,
   Scissors,
-  Sparkles,
   Star,
   UserCheck,
 } from 'lucide-react';
@@ -121,7 +121,7 @@ export const HaircutCalendarView: React.FC<HaircutCalendarViewProps> = ({ chart 
               onChange={(e) => {
                 if (e.target.value) setSelectedIso(e.target.value);
               }}
-              className="h-10 w-full rounded-xl border border-input bg-background px-3 font-mono text-xs font-semibold text-foreground"
+              className="h-11 w-full rounded-xl border border-input bg-background px-3 font-mono text-xs font-semibold text-foreground"
             />
           </div>
 
@@ -132,7 +132,7 @@ export const HaircutCalendarView: React.FC<HaircutCalendarViewProps> = ({ chart 
                 : 'Năm sinh người xem (tùy chọn, 1900–2100)'}
             </label>
             {chart && !useManualYear ? (
-              <div className="flex h-10 items-center gap-1.5 rounded-xl border border-border-gold bg-card px-3 font-semibold text-foreground">
+              <div className="flex h-11 items-center gap-1.5 rounded-xl border border-border-gold bg-card px-3 font-semibold text-foreground">
                 <UserCheck className="size-3.5 text-primary" />
                 <span>
                   {chart.input.fullName || 'Mệnh chủ'} · {chart.pillars.year.label} ({chart.banMenh.name})
@@ -147,7 +147,7 @@ export const HaircutCalendarView: React.FC<HaircutCalendarViewProps> = ({ chart 
                 placeholder="Để trống hoặc nhập YYYY"
                 value={manualBirthYear}
                 onChange={(e) => setManualBirthYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                className="h-10 w-full rounded-xl border border-input bg-background px-3 font-mono text-xs font-semibold text-foreground"
+                className="h-11 w-full rounded-xl border border-input bg-background px-3 font-mono text-xs font-semibold text-foreground"
               />
             )}
           </div>
@@ -162,7 +162,7 @@ export const HaircutCalendarView: React.FC<HaircutCalendarViewProps> = ({ chart 
                   `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
                 )
               }
-              className="h-10 text-xs"
+              className="h-11 text-xs"
             >
               <Calendar className="mr-1.5 size-3.5" />
               Hôm nay
@@ -174,7 +174,7 @@ export const HaircutCalendarView: React.FC<HaircutCalendarViewProps> = ({ chart 
                 variant="ghost"
                 onClick={() => setManualBirthYear('')}
                 aria-label="Xóa năm sinh"
-                className="h-10 px-2.5 text-xs"
+                className="h-11 min-w-[44px] px-2.5 text-xs"
               >
                 <RotateCcw className="size-3.5" />
               </Button>
@@ -347,7 +347,7 @@ export const HaircutCalendarView: React.FC<HaircutCalendarViewProps> = ({ chart 
           </div>
 
           <div className="rounded-xl border border-border bg-card/80 p-3 text-[11px] leading-relaxed text-muted-foreground">
-            <Sparkles className="mr-1 inline size-3.5 text-gold" />
+            <Award className="mr-1 inline size-3.5 text-gold" aria-hidden="true" />
             Thang điểm: <strong>≥ 80% Rất tốt</strong> · <strong>65–79% Khá tốt</strong> ·{' '}
             <strong>45–64% Trung bình</strong> · <strong>&lt; 45% Nên cân nhắc</strong>.
           </div>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   getUpcomingCalendarEvents,
@@ -67,7 +67,7 @@ export const UpcomingEventsCard: React.FC<UpcomingEventsCardProps> = ({
                 playSfx('click');
               }}
               className={cn(
-                'min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
+                'min-h-[44px] rounded-lg border px-3 text-xs font-semibold transition-colors sm:min-h-[36px] sm:px-2.5 sm:text-[11px]',
                 windowDays === days
                   ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border bg-card text-muted-foreground hover:border-gold',
@@ -101,7 +101,7 @@ export const UpcomingEventsCard: React.FC<UpcomingEventsCardProps> = ({
                 playSfx('click');
               }}
               className={cn(
-                'min-h-[36px] rounded-xl border px-3 text-xs font-semibold transition-colors',
+                'min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition-colors sm:min-h-[38px]',
                 filter === tab.id
                   ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border bg-card-soft/60 text-muted-foreground hover:border-gold hover:text-foreground',
@@ -118,7 +118,7 @@ export const UpcomingEventsCard: React.FC<UpcomingEventsCardProps> = ({
             aria-label="Chọn lịch ăn chay Lục Trai hoặc Thập Trai"
             value={fastingMode}
             onChange={(e) => setFastingMode(e.target.value as FastingCalendarMode)}
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold text-foreground"
+            className="h-11 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold text-foreground sm:h-9"
           >
             <option value="none">Ẩn ngày chay định kỳ</option>
             <option value="luc_trai">Lục Trai (6 ngày/tháng)</option>
@@ -204,10 +204,10 @@ export const UpcomingEventsCard: React.FC<UpcomingEventsCardProps> = ({
           <button
             type="button"
             onClick={onOpenFull}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border-gold bg-accent/45 px-3.5 text-xs font-semibold text-foreground hover:border-primary"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border-gold bg-accent/45 px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary"
           >
-            <Sparkles className="size-3.5 text-primary" />
-            Xem đủ {events.length} sự kiện &amp; Lịch ăn chay →
+            <span>Xem đủ {events.length} sự kiện &amp; Lịch ăn chay</span>
+            <ArrowRight className="size-3.5 text-primary" aria-hidden="true" />
           </button>
         </div>
       )}

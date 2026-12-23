@@ -243,6 +243,37 @@ describe('4. Upcoming Calendar Events (Vietnam Holidays + Buddhist Calendar)', (
     expect(events.some((e) => e.group === 'holiday')).toBe(true);
   });
 
+  it('covers all major Buddhist Vía days (Phật Đản, Vu Lan, Quán Thế Âm, A Di Đà, Thành Đạo) and Thập Trai across a year', () => {
+    const allYear = [
+      ...getUpcomingCalendarEvents({
+        fromDate: new Date('2026-02-01T03:00:00Z'),
+        windowDays: 180,
+        filter: 'buddhist',
+      }),
+      ...getUpcomingCalendarEvents({
+        fromDate: new Date('2026-08-01T03:00:00Z'),
+        windowDays: 180,
+        filter: 'buddhist',
+      }),
+    ];
+    const titles = allYear.map((e) => e.title);
+    expect(titles.some((t) => t.includes('Phật Đản'))).toBe(true);
+    expect(titles.some((t) => t.includes('Vu Lan'))).toBe(true);
+    expect(titles.some((t) => t.includes('Quán Thế Âm Đản Sanh'))).toBe(true);
+    expect(titles.some((t) => t.includes('Quán Thế Âm Thành Đạo'))).toBe(true);
+    expect(titles.some((t) => t.includes('Quán Thế Âm Xuất Gia'))).toBe(true);
+    expect(titles.some((t) => t.includes('A Di Đà'))).toBe(true);
+    expect(titles.some((t) => t.includes('Thành Đạo (8/12'))).toBe(true);
+
+    const thapTrai = getUpcomingCalendarEvents({
+      fromDate: new Date('2026-06-01T03:00:00Z'),
+      windowDays: 30,
+      filter: 'fasting',
+      fastingMode: 'thap_trai',
+    });
+    expect(thapTrai.length).toBeGreaterThanOrEqual(8);
+  });
+
   it('toggles optional Lục Trai & Thập Trai fasting days cleanly', () => {
     const base = getUpcomingCalendarEvents({
       fromDate: new Date('2026-06-01T03:00:00Z'),
@@ -289,6 +320,43 @@ describe('5. Haircut Auspicious Day Calendar (0–100% Deterministic)', () => {
     });
     expect(withClash.totalScore).toBeLessThan(base.totalScore);
     expect(withClash.ageNote).toContain('Lục Xung');
+  });
+
+  it('enforces 45/25/30 weight caps, Nguyệt Kỵ/Tam Nương penalties, and breakdown sum invariant across 30 days', () => {
+    const startUtc = Date.UTC(2026, 5, 1);
+    let sawNguyetKy = false;
+    let sawTamNuong = false;
+    let sawMung1 = false;
+    let sawRam = false;
+
+    for (let offset = 0; offset < 30; offset++) {
+      const dt = new Date(startUtc + offset * 86_400_000);
+      const ev = evaluateHaircutDay({
+        year: dt.getUTCFullYear(),
+        month: dt.getUTCMonth() + 1,
+        day: dt.getUTCDate(),
+      });
+      const sum = ev.breakdown.reduce((acc, b) => acc + b.score, 0);
+      expect(sum).toBe(ev.totalScore);
+      expect(ev.breakdown.map((b) => b.maxScore)).toEqual([45, 25, 30]);
+      if ([5, 14, 23].includes(ev.lunarDate.day)) {
+        sawNguyetKy = true;
+        expect(ev.tabooWarnings.some((w) => w.includes('Nguyệt Kỵ'))).toBe(true);
+      }
+      if ([3, 7, 13, 18, 22, 27].includes(ev.lunarDate.day)) {
+        sawTamNuong = true;
+        expect(ev.tabooWarnings.some((w) => w.includes('Tam Nương'))).toBe(true);
+      }
+      if (ev.lunarDate.day === 1) {
+        sawMung1 = true;
+        expect(ev.breakdown[0].score).toBeLessThanOrEqual(10);
+      }
+      if (ev.lunarDate.day === 15) {
+        sawRam = true;
+        expect(ev.breakdown[0].score).toBeGreaterThanOrEqual(44);
+      }
+    }
+    expect(sawNguyetKy && sawTamNuong && sawMung1 && sawRam).toBe(true);
   });
 
   it('returns Top 5 highest-scoring haircut days in the next 30 days sorted descending', () => {

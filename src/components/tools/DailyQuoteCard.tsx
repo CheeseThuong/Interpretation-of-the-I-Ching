@@ -92,7 +92,7 @@ export const DailyQuoteCard: React.FC<{ className?: string }> = ({ className }) 
                   handleSwapQuote(cat.id);
                 }}
                 className={cn(
-                  'min-h-[30px] rounded-lg px-2.5 text-[11px] font-medium transition-colors',
+                  'min-h-[44px] rounded-lg px-3 text-xs font-medium transition-colors sm:min-h-[34px] sm:px-2.5 sm:text-[11px]',
                   activeCategory === cat.id
                     ? 'bg-primary text-primary-foreground font-semibold'
                     : 'text-muted-foreground hover:bg-card hover:text-foreground',
@@ -126,7 +126,7 @@ export const DailyQuoteCard: React.FC<{ className?: string }> = ({ className }) 
               size="sm"
               variant="outline"
               onClick={() => handleSwapQuote(activeCategory)}
-              className="min-h-[40px] text-xs"
+              className="min-h-[44px] text-xs"
             >
               <RefreshCw className="mr-1.5 size-3.5 text-primary" />
               Đổi câu khác
@@ -136,7 +136,7 @@ export const DailyQuoteCard: React.FC<{ className?: string }> = ({ className }) 
               size="sm"
               variant="outline"
               onClick={() => void handleCopy()}
-              className="min-h-[40px] text-xs"
+              className="min-h-[44px] text-xs"
             >
               {copied ? (
                 <Check className="mr-1.5 size-3.5 text-gold" />

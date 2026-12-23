@@ -307,6 +307,28 @@ export function evaluateHaircutDay(params: {
   };
 }
 
+function getVietnamDateStart(baseDate: Date): { year: number; month: number; day: number } {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const [y, m, d] = fmt.format(baseDate).split('-').map(Number);
+    if (Number.isInteger(y) && Number.isInteger(m) && Number.isInteger(d)) {
+      return { year: y, month: m, day: d };
+    }
+  } catch {
+    // fallback below
+  }
+  return {
+    year: baseDate.getFullYear(),
+    month: baseDate.getMonth() + 1,
+    day: baseDate.getDate(),
+  };
+}
+
 /**
  * Scans the next 30 calendar days and returns the Top 5 highest-scoring haircut days.
  */
@@ -317,7 +339,8 @@ export function getTopHaircutDaysInNext30Days(params?: {
 }): HaircutDayEvaluation[] {
   const from = params?.fromDate ?? new Date();
   const limit = params?.limit ?? 5;
-  const startUtc = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const vnStart = getVietnamDateStart(from);
+  const startUtc = Date.UTC(vnStart.year, vnStart.month - 1, vnStart.day);
   const all: HaircutDayEvaluation[] = [];
 
   for (let offset = 0; offset < 30; offset++) {
