@@ -50,3 +50,12 @@ data/rag/expanded/
 
 # Isolated UI/UX reference repositories (never commit or import directly)
 _ui_references/
+
+# Agent tool generated outputs & local caches (Graphify, Python, etc.)
+graphify-out/
+.graphify*
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+

@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '.claude/**', 'data_sources/**', '_ui_references/**']),
+  globalIgnores(['dist', '.claude/**', '.agents/**', 'graphify-out/**', 'data_sources/**', '_ui_references/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
