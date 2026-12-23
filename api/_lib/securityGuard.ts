@@ -183,6 +183,31 @@ export function sendSecureJson(
   res.end(JSON.stringify(data));
 }
 
+/**
+ * Sends a cacheable public read-only JSON response with CDN SWR headers
+ * (`Cache-Control: public, s-maxage=300, stale-while-revalidate=600`).
+ */
+export function sendCacheableJson(
+  res: ServerResponse,
+  statusCode: number,
+  data: unknown,
+  cacheControl = 'public, s-maxage=300, stale-while-revalidate=600',
+): void {
+  if (typeof res.removeHeader === 'function') {
+    res.removeHeader('Pragma');
+    res.removeHeader('Expires');
+  }
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('CDN-Cache-Control', cacheControl);
+  res.setHeader('Cloudflare-CDN-Cache-Control', cacheControl);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.end(JSON.stringify(data));
+}
+
 export function safeTimingEqual(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a, 'utf-8').digest();
   const hashB = crypto.createHash('sha256').update(b, 'utf-8').digest();

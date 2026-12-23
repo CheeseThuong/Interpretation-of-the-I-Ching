@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient, parseConnectionString } from '@vercel/global-config';
-import { enforceApiSecurityGuard, sendSecureJson } from './_lib/securityGuard';
+import {
+  enforceApiSecurityGuard,
+  sendCacheableJson,
+  sendSecureJson,
+} from './_lib/securityGuard.js';
 
 const PRIVATE_KEY_PATTERNS = [/password/i, /secret/i, /token/i, /^admin_/i];
 
@@ -22,7 +26,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   const connStr = (process.env.GLOBAL_CONFIG || process.env.EDGE_CONFIG || '').trim();
   if (!connStr) {
-    sendSecureJson(res, 200, {
+    sendCacheableJson(res, 200, {
       ok: true,
       connected: false,
       storeId: null,
@@ -57,7 +61,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           ? publicItems.banner
           : null;
 
-    sendSecureJson(res, 200, {
+    sendCacheableJson(res, 200, {
       ok: true,
       connected: true,
       storeId: parsed?.id ?? null,

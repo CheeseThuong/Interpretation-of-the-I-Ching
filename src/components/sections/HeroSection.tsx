@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { computeManualHexagramState } from '../../utils/hexagram';
 import { computeDivinationCalendar } from '../../utils/lunarCalendar';
-import { getHexagramFull } from '../../data/hexagramsFull';
 import { trigrams } from '../../data/trigrams';
 import HexagramSvg from '../ui/HexagramSvg';
 import { Button } from '@/components/ui/button';
@@ -19,6 +18,14 @@ import { BlurFade } from '../ui/BlurFade';
 import { SplitTextReveal } from '../ui/SplitTextReveal';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { RoyalCornerFiligree } from '../ui/RoyalWatermarks';
+
+const HERO_SAMPLE_HEXAGRAM_11 = {
+  chineseName: '地天泰',
+  pinyin: 'Dì Tiān Tài',
+  imageZh: '天地交，泰；后以財成天地之道，輔相天地之宜，以左右民。',
+  image:
+    'Trời đất giao hòa là quẻ Thái; bậc quân vương thuận theo đạo trời đất mà điều hòa giúp đỡ muôn dân.',
+} as const;
 
 interface HeroSectionProps {
   onTuViClick?: () => void;
@@ -46,7 +53,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
       ),
     [calendarToday.dayStem],
   );
-  const sampleFull = getHexagramFull(sampleState.primaryInfo.no);
+  const sampleFull = HERO_SAMPLE_HEXAGRAM_11;
 
   const scholarModules = [
     {

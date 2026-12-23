@@ -11,15 +11,15 @@ import {
   STEMS,
   type BranchName,
   type StemName,
-} from '../calendar';
+} from '../calendar/index.js';
 import {
   getFlankingBranches,
   getOppositeBranch,
   getSixHarmonyBranch,
   getTrineBranches,
-} from './relationships';
-import type { FiveElement } from '../../types';
-import { getTuHoaForStem } from './config';
+} from './relationships.js';
+import type { FiveElement } from '../../types/index.js';
+import { getTuHoaForStem } from './config.js';
 import type {
   BorrowedStarRef,
   MajorPeriodInfo,
@@ -28,7 +28,7 @@ import type {
   PatternEvaluation,
   TransformationType,
   ZiWeiChart,
-} from './types';
+} from './types.js';
 
 const MALEFIC_NAMES = new Set([
   'Kình Dương',

@@ -5,8 +5,8 @@
  * (Trung Châu, Bắc Phái Phi Tinh) never silently overwrite or mix rules.
  */
 
-import type { FiveElement } from '../../types';
-import type { PalaceKey, StarBrightness, TransformationType, ZiWeiRuleProfile } from './types';
+import type { FiveElement } from '../../types/index.js';
+import type { PalaceKey, StarBrightness, TransformationType, ZiWeiRuleProfile } from './types.js';
 
 export const ZIWEI_ENGINE_VERSION = '1.0.0-namphai';
 

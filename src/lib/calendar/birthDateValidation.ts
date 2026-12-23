@@ -1,4 +1,4 @@
-import { SUPPORTED_YEAR_MAX, SUPPORTED_YEAR_MIN } from './lunar';
+import { SUPPORTED_YEAR_MAX, SUPPORTED_YEAR_MIN } from './lunar.js';
 
 export function getDaysInSolarMonth(year: number, month: number): number {
   if (month === 2) {

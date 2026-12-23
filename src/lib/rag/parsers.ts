@@ -9,11 +9,11 @@ import type {
   EvidenceRole,
   RagDomain,
   RagSourceAlias,
-} from '../../types/rag.ts';
+} from '../../types/rag.js';
 import {
   normalizeClassicalText,
   stripBomAndNormalizeUnicode,
-} from './normalize.ts';
+} from './normalize.js';
 
 export const PARSER_VERSION = '2.0.0';
 export const CHUNKING_VERSION = '2.0.0';

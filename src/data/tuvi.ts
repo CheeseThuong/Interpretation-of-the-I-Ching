@@ -1,4 +1,4 @@
-import type { TuViStar, TuViPalace } from '../types';
+import type { TuViStar, TuViPalace } from '../types/index.js';
 
 /**
  * 14 major stars (Chính tinh) in Purple Star Astrology.

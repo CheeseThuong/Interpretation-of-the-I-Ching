@@ -1,16 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.js';
 import {
   isRunningOnVercel,
   resolveCloudAiConfig,
   streamCloudQwen,
-} from '../../src/lib/ai/cloudProvider.ts';
+} from '../../src/lib/ai/cloudProvider.js';
 import {
   getSystemPromptForMode,
   type UnifiedAiModuleMode,
-} from '../../src/lib/ai/modulePrompts.ts';
-import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.ts';
-import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
+} from '../../src/lib/ai/modulePrompts.js';
+import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.js';
+import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.js';
 
 interface ModuleAiPayload {
   mode: UnifiedAiModuleMode;

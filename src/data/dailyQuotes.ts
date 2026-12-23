@@ -4,7 +4,7 @@
  * in Asia/Ho_Chi_Minh timezone with Lunar holiday/Rằm/Mùng 1 occasion matching.
  */
 
-import { solarToLunar } from '@/lib/calendar';
+import { solarToLunar } from '@/lib/calendar/lunar.js';
 
 export type QuoteCategory = 'thi_ca' | 'ca_dao' | 'kinh_ke';
 export type QuoteOccasionTag = 'ram' | 'mung1' | 'tet' | 'vulan' | 'phatdan' | 'trungthu';

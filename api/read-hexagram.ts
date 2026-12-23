@@ -1,4 +1,4 @@
-import { isRemoteAiEnabled } from '../src/config/features.ts';
+import { isRemoteAiEnabled } from '../src/config/features.js';
 import { buildKinhDichReadingPrompt, buildAIFinalizerPrompt } from '../src/lib/ai/prompts.js';
 import { buildKinhDichContextBundle, validateContextBundle, generateDeterministicFallback } from '../src/lib/ai/contextBundle.js';
 import type { UnifiedAIReadingResponse } from '../src/types/ai.js';

@@ -13,10 +13,10 @@
  * Strictly avoids medical diagnosis, investment predictions, or ungrounded numeric scores.
  */
 
-import { extractPalaceSubgraph } from './relationships';
-import { getContextualStarMeaning } from './starKnowledge';
-import { evaluatePalaceStarInteractions, type StarInteractionFinding } from './starInteractions';
-import type { PalaceData, PalaceKey, PatternEvaluation, ZiWeiChart } from './types';
+import { extractPalaceSubgraph } from './relationships.js';
+import { getContextualStarMeaning } from './starKnowledge.js';
+import { evaluatePalaceStarInteractions, type StarInteractionFinding } from './starInteractions.js';
+import type { PalaceData, PalaceKey, PatternEvaluation, ZiWeiChart } from './types.js';
 
 export interface PalaceDomainMeta {
   role: string;

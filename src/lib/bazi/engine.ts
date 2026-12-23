@@ -8,7 +8,7 @@
  * Never determines Dụng Thần merely by counting Five Element occurrences!
  */
 
-import type { FiveElement } from '../../types';
+import type { FiveElement } from '../../types/index.js';
 import {
   buildPillar,
   computeBaZiPillarsFromUtc,
@@ -22,7 +22,7 @@ import {
   type BranchName,
   type SexagenaryPillar,
   type TimeStandard,
-} from '../calendar';
+} from '../calendar/index.js';
 import {
   BRANCH_CLASH_PAIRS,
   BRANCH_HARM_PAIRS,
@@ -35,7 +35,7 @@ import {
   getElementGeneratedBy,
   getElementGenerating,
   type TenGodName,
-} from './constants';
+} from './constants.js';
 
 export interface BaZiInput {
   gender: 'male' | 'female';

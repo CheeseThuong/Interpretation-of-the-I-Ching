@@ -2,8 +2,6 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Bell, X } from 'lucide-react';
 import Header, { type TabType } from './components/Header';
 import HeroSection from './components/sections/HeroSection';
-import HomeDailySection from './components/sections/HomeDailySection';
-import GallerySection from './components/sections/GallerySection';
 import Footer from './components/Footer';
 import type { ExtensionToolTab } from './components/tools/ExtensionsHubPage';
 import { TooltipProvider } from './components/ui/tooltip';
@@ -18,6 +16,8 @@ import { isTarotEnabled } from './config/features';
 import GoldenAmbientEffect from './components/effects/GoldenAmbientEffect';
 import { RoyalPageBackdropWatermark } from './components/ui/RoyalWatermarks';
 
+const HomeDailySection = lazy(() => import('./components/sections/HomeDailySection'));
+const GallerySection = lazy(() => import('./components/sections/GallerySection'));
 const ZiWeiWorkspacePage = lazy(() => import('./components/ziwei/ZiWeiWorkspacePage'));
 const KinhDichPage = lazy(() => import('./components/KinhDichPage'));
 const DivinationExpansionPage = lazy(
@@ -206,8 +206,10 @@ const App: React.FC = () => {
               onLibraryClick={handleLibraryClick}
               onChiemNghiemClick={handleChiemNghiemClick}
             />
-            <HomeDailySection onOpenExtensionTool={handleOpenExtensionTool} />
-            <GallerySection />
+            <Suspense fallback={<PageFallback />}>
+              <HomeDailySection onOpenExtensionTool={handleOpenExtensionTool} />
+              <GallerySection />
+            </Suspense>
           </div>
         )}
 

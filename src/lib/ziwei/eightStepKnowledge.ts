@@ -3,8 +3,8 @@
  * Past-Event Birth-Hour Verification Scorer (Step 6) & Output Guardrail Validator (Step 7).
  */
 
-import { STARS_REGISTRY } from './stars.registry';
-import type { PalaceKey, ZiWeiChart } from './types';
+import { STARS_REGISTRY } from './stars.registry.js';
+import type { PalaceKey, ZiWeiChart } from './types.js';
 
 export interface ZiWeiGlossaryEntry {
   term: string;

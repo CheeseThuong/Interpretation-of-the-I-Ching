@@ -6,8 +6,8 @@
  * - Separates timezone offset, longitude correction, and Equation of Time (never double-applies).
  */
 
-import { equationOfTimeMinutes, julianDateFromUtcMs } from './astronomy';
-import { BRANCHES, hourToBranchIndex, type BranchName } from './sexagenary';
+import { equationOfTimeMinutes, julianDateFromUtcMs } from './astronomy.js';
+import { BRANCHES, hourToBranchIndex, type BranchName } from './sexagenary.js';
 
 export type TimeStandard = 'local_clock' | 'mean_solar' | 'true_solar';
 

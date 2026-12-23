@@ -550,6 +550,8 @@ describe('7. SSR Clean-Start & Zero AI Trace Rendering', () => {
     expect(watermarkMarkup).toContain('pointer-events-none');
     expect(watermarkMarkup).toContain('aria-hidden="true"');
     expect(watermarkMarkup).toContain('royal-jali-lattice');
+    expect(watermarkMarkup).toContain('contain:layout paint');
+    expect(watermarkMarkup).toContain('<use href="#');
 
     const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
     expect(indexHtml).not.toMatch(/\b(LLM|RAG|Ollama|WebGPU|Qwen|Groq)\b/i);

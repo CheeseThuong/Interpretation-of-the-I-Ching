@@ -1,6 +1,6 @@
 import { buildTarotReadingPrompt, buildAIFinalizerPrompt } from '../src/lib/ai/prompts.js';
-import { prepareTarotReferenceContext } from '../src/lib/ai/tarotReference.js';
-import { prepareZodiacReferenceContext } from '../src/lib/astrology/zodiacReference.js';
+import { prepareTarotReferenceContext } from './_lib/references/tarotReference.js';
+import { prepareZodiacReferenceContext } from './_lib/references/zodiacReference.js';
 import { buildTarotContextBundle, validateContextBundle, generateDeterministicFallback } from '../src/lib/ai/contextBundle.js';
 import type { ContextTarotCard } from '../src/lib/ai/contextBundle.js';
 import type { UnifiedAIReadingResponse } from '../src/types/ai.js';
@@ -344,13 +344,14 @@ export default async function handler(req: TarotApiRequest, res: ApiResponse) {
       return res.status(500).json({ error: 'Server is missing GROQ_API_KEY environment variable' });
     }
 
-    // Reference Contexts
+    // Reference Contexts (async + singleton Promise cached)
     const cardNames: string[] = (data.drawnCards || []).map(c => c.name || c.card?.name || '').filter(Boolean);
-    const referenceContext = prepareTarotReferenceContext(cardNames, 3);
-    let zodiacReferenceContext = '';
-    if (data.zodiacLens?.sign) {
-      zodiacReferenceContext = prepareZodiacReferenceContext(data.zodiacLens.sign, undefined, 2);
-    }
+    const [referenceContext, zodiacReferenceContext] = await Promise.all([
+      prepareTarotReferenceContext(cardNames, 3),
+      data.zodiacLens?.sign
+        ? prepareZodiacReferenceContext(data.zodiacLens.sign, undefined, 2)
+        : Promise.resolve(''),
+    ]);
 
     // Build Context Bundle
     contextInput.tarotReferenceContext = referenceContext;

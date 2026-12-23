@@ -1,4 +1,4 @@
-import type { LineType, LineDetail } from '../../types';
+import type { LineType, LineDetail } from '../../types/index.js';
 
 // ============================================================
 // XML ESCAPE

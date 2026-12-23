@@ -1,4 +1,4 @@
-export * from './constants';
-export * from './engine';
-export * from './synthesis';
+export * from './constants.js';
+export * from './engine.js';
+export * from './synthesis.js';
 

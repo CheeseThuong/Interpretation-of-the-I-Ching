@@ -11,8 +11,8 @@
  * complementary climate/favorable elements) WITHOUT inventing compatibility percentages or fatalistic verdicts.
  */
 
-import { calculateZiWeiChart, TRANSFORMATION_TYPES, TU_HOA_BY_STEM, type PalaceKey, type TransformationType, type ZiWeiChart, type ZiWeiChartInput } from '../ziwei';
-import { calculateBaZiChart, BRANCH_CLASH_PAIRS, BRANCH_SIX_HARMONY_PAIRS, type BaZiChartResult } from '../bazi';
+import { calculateZiWeiChart, TRANSFORMATION_TYPES, TU_HOA_BY_STEM, type PalaceKey, type TransformationType, type ZiWeiChart, type ZiWeiChartInput } from '../ziwei/index.js';
+import { calculateBaZiChart, BRANCH_CLASH_PAIRS, BRANCH_SIX_HARMONY_PAIRS, type BaZiChartResult } from '../bazi/index.js';
 
 export type HopBanMode = 'HON_NHAN' | 'HOP_TAC' | 'CHA_ME_CON_CAI';
 

@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.ts';
-import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
-import { getRagIndexStatus } from '../../src/lib/rag/retriever.ts';
-import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.ts';
-import type { OllamaHealthResponse, OllamaModelInfo } from '../../src/types/rag.ts';
+import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.js';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.js';
+import { getRagIndexStatus } from '../../src/lib/rag/retriever.js';
+import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.js';
+import type { OllamaHealthResponse, OllamaModelInfo } from '../../src/types/rag.js';
 
 interface OllamaTagsPayload {
   models?: Array<{

@@ -282,6 +282,56 @@ export default defineConfig(({ mode }) => {
         '@': path.resolve(__dirname, './src'),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 40,
+              },
+              {
+                name: 'ui-vendor',
+                test: /[\\/]node_modules[\\/](@base-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'schema-vendor',
+                test: /[\\/]node_modules[\\/]zod[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'ziwei-engine',
+                test: /[\\/]src[\\/]lib[\\/](ziwei|bazi|synastry)[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'calendar-electional',
+                test: /[\\/]src[\\/]lib[\\/](calendar|electional)[\\/]/,
+                priority: 22,
+              },
+              {
+                name: 'iching-corpus',
+                test: /[\\/]src[\\/]data[\\/](iching64|hexagramsFull)\./,
+                priority: 20,
+              },
+              {
+                name: 'daily-corpus',
+                test: /[\\/]src[\\/]data[\\/]dailyQuotes\./,
+                priority: 18,
+              },
+              {
+                name: 'tarot-corpus',
+                test: /[\\/]src[\\/](data[\\/]tarot|lib[\\/]astrology)/,
+                priority: 16,
+              },
+            ],
+          },
+        },
+      },
+    },
     test: {
       include: ['src/**/*.test.{ts,tsx}'],
       exclude: ['node_modules/**', 'dist/**', '_ui_references/**', 'data_sources/**'],

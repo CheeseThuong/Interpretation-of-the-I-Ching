@@ -6,7 +6,7 @@
  * if a single section fails.
  */
 
-import type { PalaceKey, ZiWeiChart } from './types';
+import type { PalaceKey, ZiWeiChart } from './types.js';
 
 export type ReportSectionStatus = 'idle' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 

@@ -58,12 +58,28 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/api/(global-config|rag/stats)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, s-maxage=300, stale-while-revalidate=600"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, s-maxage=300, stale-while-revalidate=600"
+        },
+        {
+          "key": "Cloudflare-CDN-Cache-Control",
+          "value": "public, s-maxage=300, stale-while-revalidate=600"
+        }
+      ]
     }
   ],
   "functions": {
     "api/interpretation/*.ts": {
-      "maxDuration": 60,
-      "includeFiles": "data/rag/{corpus.json,documents.json,manifest.json}"
+      "maxDuration": 60
     },
     "api/ai/*.ts": {
       "maxDuration": 60,

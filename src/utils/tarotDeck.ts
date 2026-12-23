@@ -3,7 +3,7 @@
  * Full 78-card Rider-Waite-Smith deck + safe shuffle/draw helpers.
  * Fixes: deck was only 9 cards; shuffle used biased .sort(Math.random).
  */
-import type { TarotCard, DrawnCard, TarotSpread } from '../types/tarot';
+import type { TarotCard, DrawnCard, TarotSpread } from '../types/tarot.js';
 
 // ─── Crypto-safe random [0, 1) ───────────────────────────────────────────────
 function secureRandom(): number {

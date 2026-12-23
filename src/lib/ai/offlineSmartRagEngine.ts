@@ -15,10 +15,10 @@
  * - ZERO echoed commands, ZERO truncation, ZERO external API dependency.
  */
 
-import type { UnifiedAiModuleMode } from './modulePrompts';
-import { sanitizeAiDisplayMarkdown } from './outputSanitizer';
-import { localRagEngine } from '../rag-local/localRagEngine';
-import type { ClassicalRagChunk, RagDomain } from '../../types/rag';
+import type { UnifiedAiModuleMode } from './modulePrompts.js';
+import { sanitizeAiDisplayMarkdown } from './outputSanitizer.js';
+import { localRagEngine } from '../rag-local/localRagEngine.js';
+import type { ClassicalRagChunk, RagDomain } from '../../types/rag.js';
 
 /* ============================================================================
    PLAIN-LANGUAGE TRANSLATION GLOSSARIES (ZERO UNEXPLAINED JARGON)

@@ -1,6 +1,6 @@
-import type { ScoredChoice, RiskLevel, UrgencyLevel } from '../types';
-import { decisionKeywords } from '../data/shared';
-import { hashText } from './hexagram';
+import type { ScoredChoice, RiskLevel, UrgencyLevel } from '../types/index.js';
+import { decisionKeywords } from '../data/shared.js';
+import { hashText } from './hexagram.js';
 
 function clamp(v: number, min = 5, max = 98): number {
   return Math.max(min, Math.min(max, Math.round(v)));

@@ -4,10 +4,10 @@
  * (or a custom Ollama / Cloudflare Tunnel URL) even when the frontend is hosted on Vercel!
  */
 
-import type { InterpretHexagramPayload, RagCitation } from '../../types/rag';
-import { computeFullAlgorithmicAnalysis } from '../../utils/ichingDeterministic';
-import { buildInterpretUserPrompt, ICHING_OLLAMA_SYSTEM_PROMPT } from './ichingPrompt';
-import { ThinkTagStreamParser } from './thinkParser';
+import type { InterpretHexagramPayload, RagCitation } from '../../types/rag.js';
+import { computeFullAlgorithmicAnalysis } from '../../utils/ichingDeterministic.js';
+import { buildInterpretUserPrompt, ICHING_OLLAMA_SYSTEM_PROMPT } from './ichingPrompt.js';
+import { ThinkTagStreamParser } from './thinkParser.js';
 
 const CUSTOM_URL_STORAGE_KEY = 'kinhdich_ollama_custom_url';
 

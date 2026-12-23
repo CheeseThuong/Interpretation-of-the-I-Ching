@@ -13,7 +13,7 @@ import {
   safeTimingEqual,
   sendSecureJson,
   verifyTurnstileToken,
-} from '../_lib/securityGuard';
+} from '../_lib/securityGuard.js';
 
 const SESSION_COOKIE = 'cdtv_admin_session';
 const SESSION_TTL_SEC = 60 * 60 * 8; // 8 hours

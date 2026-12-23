@@ -21,7 +21,7 @@ import {
   computeBaZiPillarsFromUtc,
   resolveLocalWallClock,
   type StemName,
-} from '../calendar';
+} from '../calendar/index.js';
 
 export const QIMEN_RULE_PROFILE = {
   id: 'qimen_chaibu_zhuanpan_v1',

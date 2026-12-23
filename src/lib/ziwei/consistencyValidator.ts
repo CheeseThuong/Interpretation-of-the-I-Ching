@@ -7,9 +7,9 @@
  * 3. Semantic Consistency (forbidden ungrounded scores/percentages, medical/financial absolutes, Mệnh/Thân/Bát Tự conflation)
  */
 
-import type { FullNatalInterpretationReport } from './interpretationEngine';
-import { extractPalaceSubgraph } from './relationships';
-import type { PalaceKey, ZiWeiChart } from './types';
+import type { FullNatalInterpretationReport } from './interpretationEngine.js';
+import { extractPalaceSubgraph } from './relationships.js';
+import type { PalaceKey, ZiWeiChart } from './types.js';
 
 export interface ValidationCheckItem {
   checkId: string;

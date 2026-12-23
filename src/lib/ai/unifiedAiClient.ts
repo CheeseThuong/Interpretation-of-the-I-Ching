@@ -14,14 +14,14 @@
  *    using natural scholarly Vietnamese — zero technical errors or AI traces ever shown to users.
  */
 
-import { getSystemPromptForMode, type UnifiedAiModuleMode } from './modulePrompts';
-import { looksTruncated, sanitizeAiDisplayMarkdown } from './outputSanitizer';
-import { runOfflineSmartRagSynthesis } from './offlineSmartRagEngine';
+import { getSystemPromptForMode, type UnifiedAiModuleMode } from './modulePrompts.js';
+import { looksTruncated, sanitizeAiDisplayMarkdown } from './outputSanitizer.js';
+import { runOfflineSmartRagSynthesis } from './offlineSmartRagEngine.js';
 import {
   buildAiCacheKey,
   getCachedAiReading,
   saveCachedAiReading,
-} from '../storage/deviceCache';
+} from '../storage/deviceCache.js';
 
 export interface RunUnifiedAiParams {
   mode: UnifiedAiModuleMode;

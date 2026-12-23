@@ -32,6 +32,7 @@ function makeMockRes() {
   return {
     res,
     getStatus: () => res.statusCode,
+    getHeader: (name: string) => headers[name.toLowerCase()],
     getJson: () => JSON.parse(body) as Record<string, unknown>,
   };
 }
@@ -48,19 +49,23 @@ describe('GET /api/global-config', () => {
     else process.env.EDGE_CONFIG = originalEdgeConfig;
   });
 
-  it('rejects non-GET methods with 405', async () => {
-    const { res, getStatus, getJson } = makeMockRes();
+  it('rejects non-GET methods with 405 and no-store cache headers', async () => {
+    const { res, getStatus, getHeader, getJson } = makeMockRes();
     await handler({ method: 'POST' } as IncomingMessage, res);
     expect(getStatus()).toBe(405);
     expect(getJson().ok).toBe(false);
+    expect(getHeader('cache-control')).toContain('no-store');
   });
 
-  it('returns connected:false gracefully when GLOBAL_CONFIG is unset', async () => {
+  it('returns connected:false gracefully with public SWR cache headers when GLOBAL_CONFIG is unset', async () => {
     delete process.env.GLOBAL_CONFIG;
     delete process.env.EDGE_CONFIG;
-    const { res, getStatus, getJson } = makeMockRes();
+    const { res, getStatus, getHeader, getJson } = makeMockRes();
     await handler({ method: 'GET' } as IncomingMessage, res);
     expect(getStatus()).toBe(200);
+    expect(getHeader('cache-control')).toBe(
+      'public, s-maxage=300, stale-while-revalidate=600',
+    );
     const json = getJson();
     expect(json.ok).toBe(true);
     expect(json.connected).toBe(false);

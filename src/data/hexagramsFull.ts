@@ -1,5 +1,5 @@
-import type { HexagramFull } from '../types';
-import { ICHING_64_COMPENDIUM } from './iching64';
+import type { HexagramFull } from '../types/index.js';
+import { ICHING_64_COMPENDIUM } from './iching64.js';
 
 /**
  * Dữ liệu diễn giải đầy đủ cho 64 quẻ Kinh Dịch (Chu Dịch — King Wen sequence 1..64).

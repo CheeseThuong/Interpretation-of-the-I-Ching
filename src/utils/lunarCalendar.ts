@@ -3,7 +3,7 @@
  * Exact Julian Day Number (JDN) calculation + Ngũ Hổ Độn / Ngũ Thử Độn + Không Vong.
  */
 
-import type { FiveElement } from '../types';
+import type { FiveElement } from '../types/index.js';
 
 export const STEMS = [
   'Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý',

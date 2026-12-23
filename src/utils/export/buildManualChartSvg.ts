@@ -1,6 +1,6 @@
-import type { ManualHexagramState } from '../../types';
-import { escapeXml, svgHexagram, svgTable } from './svgElements';
-import { downloadFile } from './downloadFile';
+import type { ManualHexagramState } from '../../types/index.js';
+import { escapeXml, svgHexagram, svgTable } from './svgElements.js';
+import { downloadFile } from './downloadFile.js';
 
 // ============================================================
 // BUILD SVG STRING

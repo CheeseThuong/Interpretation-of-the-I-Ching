@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   CalendarCheck,
   CalendarDays,
@@ -9,7 +9,7 @@ import {
   Star,
   Sun,
 } from 'lucide-react';
-import { calculateZiWeiChart, type ZiWeiChart } from '@/lib/ziwei';
+import type { ZiWeiChart } from '@/lib/ziwei';
 import {
   ensureDeviceCacheReady,
   listProfiles,
@@ -17,16 +17,30 @@ import {
   subscribeDeviceCache,
   type StoredProfileRecord,
 } from '@/lib/storage/deviceCache';
-import { TrachNhatView } from '@/components/ziwei/TrachNhatView';
-import { FengShuiNumbersView } from './FengShuiNumbersView';
-import { BatTrachCompassView } from './BatTrachCompassView';
-import { NumerologyView } from './NumerologyView';
-import { DailyEnergyCard } from './DailyEnergyCard';
-import { DailyOracleCard } from './DailyOracleCard';
-import { DailyQuoteCard } from './DailyQuoteCard';
-import { UpcomingEventsCard } from './UpcomingEventsCard';
-import { HaircutCalendarView } from './HaircutCalendarView';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+
+const TrachNhatView = lazy(() =>
+  import('@/components/ziwei/TrachNhatView').then((m) => ({ default: m.TrachNhatView })),
+);
+const FengShuiNumbersView = lazy(() => import('./FengShuiNumbersView'));
+const BatTrachCompassView = lazy(() => import('./BatTrachCompassView'));
+const NumerologyView = lazy(() => import('./NumerologyView'));
+const DailyEnergyCard = lazy(() => import('./DailyEnergyCard'));
+const DailyOracleCard = lazy(() => import('./DailyOracleCard'));
+const DailyQuoteCard = lazy(() => import('./DailyQuoteCard'));
+const UpcomingEventsCard = lazy(() => import('./UpcomingEventsCard'));
+const HaircutCalendarView = lazy(() => import('./HaircutCalendarView'));
+
+function ToolPanelFallback() {
+  return (
+    <div className="oriental-card space-y-4 p-5">
+      <Skeleton className="h-7 w-60" />
+      <Skeleton className="h-4 w-80 max-w-full" />
+      <Skeleton className="h-56 rounded-xl" />
+    </div>
+  );
+}
 
 export type ExtensionToolTab =
   | 'daily'
@@ -108,14 +122,35 @@ export const ExtensionsHubPage: React.FC<ExtensionsHubPageProps> = ({
     [profiles, selectedProfileId],
   );
 
-  const activeChart: ZiWeiChart | null = useMemo(() => {
-    if (!activeProfile) return null;
-    try {
-      return calculateZiWeiChart(activeProfile.input);
-    } catch {
-      return null;
-    }
+  const [loadedChart, setLoadedChart] = useState<{ profileId: string; chart: ZiWeiChart } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!activeProfile) return;
+    let cancelled = false;
+    void import('@/lib/ziwei')
+      .then(({ calculateZiWeiChart }) => {
+        if (cancelled) return;
+        try {
+          setLoadedChart({
+            profileId: activeProfile.id,
+            chart: calculateZiWeiChart(activeProfile.input),
+          });
+        } catch {
+          setLoadedChart(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedChart(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [activeProfile]);
+
+  const activeChart: ZiWeiChart | null =
+    activeProfile && loadedChart?.profileId === activeProfile.id ? loadedChart.chart : null;
 
   return (
     <div className="mx-auto w-[min(var(--container),calc(100%-24px))] max-w-full space-y-5 py-6 sm:w-[min(var(--container),calc(100%-32px))] sm:py-8">
@@ -194,30 +229,32 @@ export const ExtensionsHubPage: React.FC<ExtensionsHubPageProps> = ({
       </div>
 
       {/* Tool Panels */}
-      {activeTool === 'daily' && (
-        <div className="space-y-5">
-          <DailyQuoteCard />
-          <DailyEnergyCard chart={activeChart} onOpenFullCalendar={() => setActiveTool('trachnhat')} />
-          <UpcomingEventsCard compact onOpenFull={() => setActiveTool('events')} />
-          <DailyOracleCard />
-        </div>
-      )}
+      <Suspense fallback={<ToolPanelFallback />}>
+        {activeTool === 'daily' && (
+          <div className="space-y-5">
+            <DailyQuoteCard />
+            <DailyEnergyCard chart={activeChart} onOpenFullCalendar={() => setActiveTool('trachnhat')} />
+            <UpcomingEventsCard compact onOpenFull={() => setActiveTool('events')} />
+            <DailyOracleCard />
+          </div>
+        )}
 
-      {activeTool === 'trachnhat' && (
-        <TrachNhatView chart={activeChart} profileId={activeProfile?.id} />
-      )}
+        {activeTool === 'trachnhat' && (
+          <TrachNhatView chart={activeChart} profileId={activeProfile?.id} />
+        )}
 
-      {activeTool === 'haircut' && <HaircutCalendarView chart={activeChart} />}
+        {activeTool === 'haircut' && <HaircutCalendarView chart={activeChart} />}
 
-      {activeTool === 'events' && <UpcomingEventsCard defaultWindowDays={90} />}
+        {activeTool === 'events' && <UpcomingEventsCard defaultWindowDays={90} />}
 
-      {activeTool === 'numbers' && <FengShuiNumbersView chart={activeChart} />}
+        {activeTool === 'numbers' && <FengShuiNumbersView chart={activeChart} />}
 
-      {activeTool === 'battrach' && <BatTrachCompassView chart={activeChart} />}
+        {activeTool === 'battrach' && <BatTrachCompassView chart={activeChart} />}
 
-      {activeTool === 'numerology' && <NumerologyView chart={activeChart} />}
+        {activeTool === 'numerology' && <NumerologyView chart={activeChart} />}
 
-      {activeTool === 'oracle' && <DailyOracleCard />}
+        {activeTool === 'oracle' && <DailyOracleCard />}
+      </Suspense>
     </div>
   );
 };

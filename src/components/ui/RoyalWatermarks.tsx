@@ -1,18 +1,23 @@
-import React from 'react';
+import React, { memo, useId } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
  * South Asian Ancient Royal SVG Vector Watermarks (Mandala, Stylized Lotus, Filigree, Jali Lattice).
  *
- * Design rules:
+ * Design & Performance rules:
  * - Strict opacity 4%–6% so text legibility is never compromised in Light or Dark mode.
  * - Pure inline SVG using semantic `currentColor`, `pointer-events-none`, `aria-hidden="true"`, zero external assets.
+ * - Reuses `<defs>` / `<use>` and isolates repaints with CSS `contain: layout paint` + `React.memo`.
  */
 
-/** Page-level geometric Jali lattice + subtle Mandala backdrop mounted once at App Root. */
-export const RoyalPageBackdropWatermark: React.FC = () => (
+const OUTER_PETAL_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330] as const;
+const INNER_PETAL_ANGLES = [15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345] as const;
+
+/** Page-level geometric Jali lattice backdrop mounted once at App Root. */
+export const RoyalPageBackdropWatermark: React.FC = memo(() => (
   <div
     aria-hidden="true"
+    style={{ contain: 'layout paint' }}
     className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none text-gold opacity-[0.045] dark:opacity-[0.055]"
   >
     <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
@@ -46,50 +51,56 @@ export const RoyalPageBackdropWatermark: React.FC = () => (
       <rect width="100%" height="100%" fill="url(#royal-jali-lattice)" />
     </svg>
   </div>
-);
+));
+RoyalPageBackdropWatermark.displayName = 'RoyalPageBackdropWatermark';
 
-/** Symmetric 16-petal Royal Mandala + Stylized Lotus centered behind the ZiWei Thiên Bàn panel. */
-export const ThienBanMandalaWatermark: React.FC<{ className?: string }> = ({ className }) => {
-  const petalAngles = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
-  const innerAngles = [15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345];
+/** Symmetric 12-petal Royal Mandala + Stylized Lotus centered behind the ZiWei Thiên Bàn panel. */
+export const ThienBanMandalaWatermark: React.FC<{ className?: string }> = memo(({ className }) => {
+  const uid = useId();
+  const outerPetalId = `${uid}-outer-petal`;
+  const innerPetalId = `${uid}-inner-petal`;
 
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 320 320"
+      style={{ contain: 'layout paint' }}
       className={cn(
         'pointer-events-none absolute top-1/2 left-1/2 h-[88%] w-[88%] max-w-[340px] -translate-x-1/2 -translate-y-1/2 select-none text-gold opacity-[0.055] dark:opacity-[0.06]',
         className,
       )}
     >
+      <defs>
+        <path
+          id={outerPetalId}
+          d="M160 18 C173 46 173 74 160 98 C147 74 147 46 160 18 Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1"
+        />
+        <path
+          id={innerPetalId}
+          d="M160 58 C170 76 170 94 160 112 C150 94 150 76 160 58 Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="0.85"
+        />
+      </defs>
+
       <circle cx="160" cy="160" r="146" fill="none" stroke="currentColor" strokeWidth="1.2" />
       <circle cx="160" cy="160" r="138" fill="none" stroke="currentColor" strokeWidth="0.7" strokeDasharray="4 4" />
       <circle cx="160" cy="160" r="102" fill="none" stroke="currentColor" strokeWidth="1" />
       <circle cx="160" cy="160" r="64" fill="none" stroke="currentColor" strokeWidth="0.9" />
       <circle cx="160" cy="160" r="24" fill="none" stroke="currentColor" strokeWidth="1" />
 
-      {/* Outer stylized lotus petals */}
-      {petalAngles.map((deg) => (
-        <path
-          key={`outer-${deg}`}
-          d="M160 18 C173 46 173 74 160 98 C147 74 147 46 160 18 Z"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1"
-          transform={`rotate(${deg} 160 160)`}
-        />
+      {/* Outer stylized lotus petals via reusable <defs>/<use> */}
+      {OUTER_PETAL_ANGLES.map((deg) => (
+        <use key={`outer-${deg}`} href={`#${outerPetalId}`} transform={`rotate(${deg} 160 160)`} />
       ))}
 
-      {/* Inner interlaced royal filigree petals */}
-      {innerAngles.map((deg) => (
-        <path
-          key={`inner-${deg}`}
-          d="M160 58 C170 76 170 94 160 112 C150 94 150 76 160 58 Z"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.85"
-          transform={`rotate(${deg} 160 160)`}
-        />
+      {/* Inner interlaced royal filigree petals via reusable <defs>/<use> */}
+      {INNER_PETAL_ANGLES.map((deg) => (
+        <use key={`inner-${deg}`} href={`#${innerPetalId}`} transform={`rotate(${deg} 160 160)`} />
       ))}
 
       {/* Eight-pointed royal star center */}
@@ -108,13 +119,14 @@ export const ThienBanMandalaWatermark: React.FC<{ className?: string }> = ({ cla
       />
     </svg>
   );
-};
+});
+ThienBanMandalaWatermark.displayName = 'ThienBanMandalaWatermark';
 
 /** Delicate corner Filigree + Lotus flourish for editorial cards (opacity 5%, pointer-events-none). */
 export const RoyalCornerFiligree: React.FC<{
   position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left';
   className?: string;
-}> = ({ position = 'top-right', className }) => {
+}> = memo(({ position = 'top-right', className }) => {
   const posClass =
     position === 'top-right'
       ? 'top-0 right-0'
@@ -128,6 +140,7 @@ export const RoyalCornerFiligree: React.FC<{
     <svg
       aria-hidden="true"
       viewBox="0 0 120 120"
+      style={{ contain: 'layout paint' }}
       className={cn(
         'pointer-events-none absolute size-24 select-none text-gold opacity-[0.055] dark:opacity-[0.06]',
         posClass,
@@ -163,4 +176,5 @@ export const RoyalCornerFiligree: React.FC<{
       />
     </svg>
   );
-};
+});
+RoyalCornerFiligree.displayName = 'RoyalCornerFiligree';

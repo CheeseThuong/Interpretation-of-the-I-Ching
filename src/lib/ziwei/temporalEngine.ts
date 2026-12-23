@@ -18,10 +18,10 @@ import {
   lunarToSolar,
   type BranchName,
   type SexagenaryPillar,
-} from '../calendar';
-import { TRANSFORMATION_TYPES } from './constants';
-import { TU_HOA_TABLES } from './config';
-import { calculateZiWeiChart } from './engine';
+} from '../calendar/index.js';
+import { TRANSFORMATION_TYPES } from './constants.js';
+import { TU_HOA_TABLES } from './config.js';
+import { calculateZiWeiChart } from './engine.js';
 import type {
   MajorPeriodInfo,
   PalaceData,
@@ -29,7 +29,7 @@ import type {
   TransformationType,
   ZiWeiChart,
   ZiWeiChartInput,
-} from './types';
+} from './types.js';
 
 function mod12(n: number): number {
   return ((n % 12) + 12) % 12;

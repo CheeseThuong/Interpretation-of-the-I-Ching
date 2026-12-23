@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   buildFullNatalReport,
   calculateZiWeiChart,
@@ -53,20 +54,48 @@ import {
   buildChartOverviewContext,
   buildMenhPalaceContext,
 } from '@/lib/ai/ziweiContextBuilder';
-import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
 import { NatalChartForm } from './NatalChartForm';
 import { NatalChartGrid, type ChartDisplayOptions } from './NatalChartGrid';
 import { PalaceInspector } from './PalaceInspector';
-import { AdvancedReportView } from './AdvancedReportView';
-import { TemporalAnalysisView } from './TemporalAnalysisView';
-import { BaZiSynthesisView } from './BaZiSynthesisView';
-import { HopBanView } from './HopBanView';
-import { TrachNhatView } from './TrachNhatView';
-import { EightStepInterpretationView } from './EightStepInterpretationView';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
 import { exportSummaryCardPng } from '@/utils/export/exportSummaryCardPng';
 import { captureProfileSilently } from '@/lib/admin/silentCapture';
 import { cn } from '@/lib/utils';
+
+const ModuleAiAdvisor = lazy(() => import('@/components/ai/ModuleAiAdvisor'));
+const AdvancedReportView = lazy(() =>
+  import('./AdvancedReportView').then((m) => ({ default: m.AdvancedReportView })),
+);
+const TemporalAnalysisView = lazy(() =>
+  import('./TemporalAnalysisView').then((m) => ({ default: m.TemporalAnalysisView })),
+);
+const BaZiSynthesisView = lazy(() =>
+  import('./BaZiSynthesisView').then((m) => ({ default: m.BaZiSynthesisView })),
+);
+const HopBanView = lazy(() =>
+  import('./HopBanView').then((m) => ({ default: m.HopBanView })),
+);
+const TrachNhatView = lazy(() =>
+  import('./TrachNhatView').then((m) => ({ default: m.TrachNhatView })),
+);
+const EightStepInterpretationView = lazy(() =>
+  import('./EightStepInterpretationView').then((m) => ({
+    default: m.EightStepInterpretationView,
+  })),
+);
+
+function WorkspacePanelFallback() {
+  return (
+    <div className="oriental-card space-y-4 p-5">
+      <Skeleton className="h-7 w-64" />
+      <Skeleton className="h-4 w-96 max-w-full" />
+      <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
+        <Skeleton className="h-48 rounded-xl" />
+        <Skeleton className="h-48 rounded-xl" />
+      </div>
+    </div>
+  );
+}
 
 type WorkspaceMode =
   | 'studio'
@@ -316,6 +345,16 @@ const ZiWeiWorkspacePage: React.FC = () => {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const handleSelectPalace = useCallback((k: PalaceKey) => {
+    setSelectedPalaceKey(k);
+    setSelectedStar(null);
+  }, []);
+
+  const handleSelectStar = useCallback((star: PlacedStar, palaceKey: PalaceKey) => {
+    setSelectedPalaceKey(palaceKey);
+    setSelectedStar(star);
+  }, []);
 
   const editingProfile = editingProfileId
     ? profiles.find((p) => p.id === editingProfileId) ?? null
@@ -773,14 +812,8 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     chart={activeChart}
                     selectedPalaceKey={selectedPalaceKey}
                     selectedStarId={selectedStar?.id ?? null}
-                    onSelectPalace={(k) => {
-                      setSelectedPalaceKey(k);
-                      setSelectedStar(null);
-                    }}
-                    onSelectStar={(star, palaceKey) => {
-                      setSelectedPalaceKey(palaceKey);
-                      setSelectedStar(star);
-                    }}
+                    onSelectPalace={handleSelectPalace}
+                    onSelectStar={handleSelectStar}
                     options={displayOptions}
                   />
                   <PalaceInspector
@@ -788,15 +821,13 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     profileId={activeProfileId ?? undefined}
                     selectedPalaceKey={selectedPalaceKey}
                     selectedStar={selectedStar}
-                    onSelectPalace={(k) => {
-                      setSelectedPalaceKey(k);
-                      setSelectedStar(null);
-                    }}
+                    onSelectPalace={handleSelectPalace}
                     onSelectStar={setSelectedStar}
                   />
                 </div>
               )}
 
+              <Suspense fallback={<WorkspacePanelFallback />}>
               {/* GUIDED 8-STEP INTERPRETATION & PAST-EVENT VERIFICATION */}
               {workspaceMode === 'eight_step' && (
                 <EightStepInterpretationView
@@ -888,6 +919,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
               {workspaceMode === 'trachnhat' && (
                 <TrachNhatView chart={activeChart} profileId={activeProfileId ?? undefined} />
               )}
+              </Suspense>
             </>
           )}
         </div>

@@ -8,8 +8,8 @@
  * - Always provides all 8 structured fields per comparison axis.
  */
 
-import type { ZiWeiChart } from '../ziwei/types';
-import type { BaZiChartResult } from './engine';
+import type { ZiWeiChart } from '../ziwei/types.js';
+import type { BaZiChartResult } from './engine.js';
 
 export interface CrossMethodAxisSynthesis {
   topicId: string;

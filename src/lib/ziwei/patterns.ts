@@ -11,7 +11,7 @@
  * - Source references, school profile, and temporal scope
  */
 
-import type { PalaceData, PatternEvaluation, PlacedStar, ZiWeiSchoolId } from './types';
+import type { PalaceData, PatternEvaluation, PlacedStar, ZiWeiSchoolId } from './types.js';
 
 interface TamPhuongContext {
   menh: PalaceData;

@@ -3,9 +3,9 @@
  * for Tử Vi Đẩu Số & Bát Tự (Sections 20.4, 20.8, 20.9, 23).
  */
 
-import type { ZiWeiChart } from '../ziwei/types';
-import type { PalaceSubgraph } from '../ziwei/relationships';
-import type { RagCitation } from '../../types/rag';
+import type { ZiWeiChart } from '../ziwei/types.js';
+import type { PalaceSubgraph } from '../ziwei/relationships.js';
+import type { RagCitation } from '../../types/rag.js';
 
 export const ZIWEI_PROMPT_VERSION = '2.0.0-namphai';
 

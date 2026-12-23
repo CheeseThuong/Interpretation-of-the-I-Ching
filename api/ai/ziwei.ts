@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.js';
 import { calculateZiWeiChart, extractPalaceSubgraph } from '../../src/lib/ziwei/index.js';
 import type { PalaceKey, ZiWeiChartInput } from '../../src/lib/ziwei/types.js';
 import {
@@ -8,22 +8,22 @@ import {
   validateZiWeiOutput,
   type ZiWeiGenerationMode,
 } from '../../src/lib/ai/ziweiPrompt.js';
-import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
+import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.js';
 import {
   isRunningOnVercel,
   resolveCloudAiConfig,
   streamCloudQwen,
-} from '../../src/lib/ai/cloudProvider.ts';
-import { getSystemPromptForMode, type UnifiedAiModuleMode } from '../../src/lib/ai/modulePrompts.ts';
-import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.ts';
+} from '../../src/lib/ai/cloudProvider.js';
+import { getSystemPromptForMode, type UnifiedAiModuleMode } from '../../src/lib/ai/modulePrompts.js';
+import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.js';
 import {
   buildChartOverviewContext,
   buildMenhPalaceContext,
   buildPalaceDeepContext,
-} from '../../src/lib/ai/ziweiContextBuilder.ts';
-import { retrieveMultiHop } from '../../src/lib/rag/retriever.ts';
-import { validateRagCitations } from '../../src/lib/rag/citationValidator.ts';
-import type { RagCitation } from '../../src/types/rag.ts';
+} from '../../src/lib/ai/ziweiContextBuilder.js';
+import { retrieveMultiHop } from '../../src/lib/rag/retriever.js';
+import { validateRagCitations } from '../../src/lib/rag/citationValidator.js';
+import type { RagCitation } from '../../src/types/rag.js';
 
 interface ZiWeiApiPayload {
   input: ZiWeiChartInput;

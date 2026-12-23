@@ -1,4 +1,4 @@
-import type { CoinLineOption, DataSource, GalleryProject } from '../types';
+import type { CoinLineOption, DataSource, GalleryProject } from '../types/index.js';
 
 // ============================================================
 // COIN LINE OPTIONS (Lục Hào Coin Values)

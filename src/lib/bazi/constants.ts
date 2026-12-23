@@ -2,8 +2,8 @@
  * Canonical Bát Tự (Tứ Trụ / Tử Bình) Tables (Phase 09 — Section 19).
  */
 
-import type { FiveElement } from '../../types';
-import type { BranchName, StemName } from '../calendar';
+import type { FiveElement } from '../../types/index.js';
+import type { BranchName, StemName } from '../calendar/index.js';
 
 export type TenGodName =
   | 'Tỷ Kiên'

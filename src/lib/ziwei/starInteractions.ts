@@ -12,7 +12,7 @@
  * `ruleId`, `conditions`, `source`, `scope`, and qualitative polarity.
  */
 
-import type { PalaceData, PalaceKey, ZiWeiChart } from './types';
+import type { PalaceData, PalaceKey, ZiWeiChart } from './types.js';
 
 export type StarInteractionType =
   | 'dong_cung'

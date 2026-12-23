@@ -9,15 +9,15 @@
  * - Phương vị Hậu Thiên Bát Quái & ghi nhận Ngoại Ứng
  */
 
-import { HEXAGRAMS } from '../../data/hexagrams';
-import { getHexagramFull } from '../../data/hexagramsFull';
-import type { FiveElement } from '../../types';
+import { HEXAGRAMS } from '../../data/hexagrams.js';
+import { getHexagramFull } from '../../data/hexagramsFull.js';
+import type { FiveElement } from '../../types/index.js';
 import {
   BRANCHES,
   computeZiWeiPillars,
   hourToBranchIndex,
   solarToLunar,
-} from '../calendar';
+} from '../calendar/index.js';
 
 export interface TrigramMeta {
   number: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;

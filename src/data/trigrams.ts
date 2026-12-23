@@ -1,4 +1,4 @@
-import type { Trigram } from '../types';
+import type { Trigram } from '../types/index.js';
 
 /**
  * 8 trigrams (Bát Quái) indexed by their 3-bit binary string.

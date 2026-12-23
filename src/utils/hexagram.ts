@@ -1,12 +1,12 @@
-import type { LineType, Trigram, Hexagram, LineDetail, ManualHexagramState, CoinLineOption } from '../types';
-import { DEFAULT_SELF_RESPONSE } from '../types';
-import { trigramByBits } from '../data/trigrams';
-import { HEXAGRAMS, palaceSequences, palaceElements, palaceStageNames, selfResponseByStage, najia } from '../data/hexagrams';
-import { branchElements, beastOrder, beastStartByDayStem } from '../data/canchi';
-import { coinLineOptions } from '../data/shared';
+import type { LineType, Trigram, Hexagram, LineDetail, ManualHexagramState, CoinLineOption } from '../types/index.js';
+import { DEFAULT_SELF_RESPONSE } from '../types/index.js';
+import { trigramByBits } from '../data/trigrams.js';
+import { HEXAGRAMS, palaceSequences, palaceElements, palaceStageNames, selfResponseByStage, najia } from '../data/hexagrams.js';
+import { branchElements, beastOrder, beastStartByDayStem } from '../data/canchi.js';
+import { coinLineOptions } from '../data/shared.js';
 
 // Re-export download/SVG helpers so existing imports don't break (Phase 6)
-export { buildManualChartSvg, downloadFile, downloadSvg, downloadPng } from './export/index';
+export { buildManualChartSvg, downloadFile, downloadSvg, downloadPng } from './export/index.js';
 
 // ============================================================
 // INDEX LOOKUPS

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient, parseConnectionString } from '@vercel/global-config';
-import { verifyAdminSessionCookie } from './auth';
+import { verifyAdminSessionCookie } from './auth.js';
 import {
   decryptSensitiveField,
   encryptSensitiveField,
@@ -9,7 +9,7 @@ import {
   readBoundedJsonBody,
   sanitizeServerString,
   sendSecureJson,
-} from '../_lib/securityGuard';
+} from '../_lib/securityGuard.js';
 
 const REDIS_LIST_KEY = 'cdtv:admin:records:v1';
 const GLOBAL_CONFIG_RECORDS_KEY = 'admin_records';

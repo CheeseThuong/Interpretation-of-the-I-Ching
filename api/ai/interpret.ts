@@ -1,17 +1,17 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.js';
 import { retrieveForHexagramReading } from '../../src/lib/rag/retriever.js';
 import {
   buildInterpretUserPrompt,
   ICHING_OLLAMA_SYSTEM_PROMPT,
 } from '../../src/lib/ai/ichingPrompt.js';
-import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
+import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.js';
 import {
   isRunningOnVercel,
   resolveCloudAiConfig,
   streamCloudQwen,
-} from '../../src/lib/ai/cloudProvider.ts';
-import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.ts';
+} from '../../src/lib/ai/cloudProvider.js';
+import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.js';
 import {
   buildAlgorithmicMarkdownReading,
   computeFullAlgorithmicAnalysis,

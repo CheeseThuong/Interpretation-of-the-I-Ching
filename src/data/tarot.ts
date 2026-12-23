@@ -1,4 +1,4 @@
-import type { TarotCard, TarotSpread } from '../types/tarot';
+import type { TarotCard, TarotSpread } from '../types/tarot.js';
 
 export const SPREADS: TarotSpread[] = [
   {

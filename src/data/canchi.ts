@@ -1,4 +1,4 @@
-import type { FiveElementData, HeavenlyStem, EarthlyBranch } from '../types';
+import type { FiveElementData, HeavenlyStem, EarthlyBranch } from '../types/index.js';
 
 // ============================================================
 // NGŨ HÀNH (Five Elements)

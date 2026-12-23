@@ -5,8 +5,8 @@
  * 3. Deterministic 4-Part Scholarly Markdown Synthesis (used for AI prompt grounding + zero-downtime offline engine)
  */
 
-import type { FiveElement } from '../types';
-import type { InterpretHexagramPayload, RagCitation } from '../types/rag';
+import type { FiveElement } from '../types/index.js';
+import type { InterpretHexagramPayload, RagCitation } from '../types/rag.js';
 
 export type LucThanType = 'Phụ Mẫu' | 'Huynh Đệ' | 'Tử Tôn' | 'Thê Tài' | 'Quan Quỷ';
 

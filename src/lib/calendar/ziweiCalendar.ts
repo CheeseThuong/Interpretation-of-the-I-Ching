@@ -15,8 +15,8 @@ import {
   jdFromDate,
   jdToDate,
   julianDateFromUtcMs,
-} from './astronomy';
-import { lunarToSolar, solarToLunar, type LunarDate, type SolarDate } from './lunar';
+} from './astronomy.js';
+import { lunarToSolar, solarToLunar, type LunarDate, type SolarDate } from './lunar.js';
 import {
   getDayPillarFromJdn,
   getHourPillar,
@@ -24,9 +24,9 @@ import {
   getYearPillar,
   hourToBranchIndex,
   type SexagenaryPillar,
-} from './sexagenary';
-import { computeSolarTime, type SolarTimeBreakdown, type TimeStandard } from './solarTime';
-import type { LeapMonthRule, TyHourMode, YearBoundaryRule } from '../ziwei/config';
+} from './sexagenary.js';
+import { computeSolarTime, type SolarTimeBreakdown, type TimeStandard } from './solarTime.js';
+import type { LeapMonthRule, TyHourMode, YearBoundaryRule } from '../ziwei/config.js';
 
 export interface ZiWeiCalendarRequest {
   calendarType: 'solar' | 'lunar';

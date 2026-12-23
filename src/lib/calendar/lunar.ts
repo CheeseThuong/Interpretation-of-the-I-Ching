@@ -6,7 +6,7 @@
  * Sóc (day 1) / Vọng (day 15) detection, and configurable calendar timezone (default UTC+7 for VN).
  */
 
-import { jdFromDate, jdToDate, newMoonJd, sunLongitudeHnd } from './astronomy';
+import { jdFromDate, jdToDate, newMoonJd, sunLongitudeHnd } from './astronomy.js';
 
 const PI = Math.PI;
 const INT = Math.floor;

@@ -2,7 +2,7 @@
  * Master Prompt V4 — Sections 07, 22, 23:
  * Qwen Context Builder (separated by Evidence Role) & Backend Citation Validation.
  */
-import type { EvidenceRole, RagCitation } from '../../types/rag.ts';
+import type { EvidenceRole, RagCitation } from '../../types/rag.js';
 
 export interface StructuredRagContext {
   directRuleSources: RagCitation[];

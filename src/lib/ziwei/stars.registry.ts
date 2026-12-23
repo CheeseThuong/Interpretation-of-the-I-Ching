@@ -9,10 +9,10 @@
  * brightness lookup (where applicable), and explicit rule reference.
  */
 
-import type { FiveElement } from '../../types';
-import { KHOI_VIET_TABLES, TUVI_RULES_VERSION, type TuViRuleConfig } from './config';
-import { MAJOR_STAR_BRIGHTNESS } from './constants';
-import type { StarBrightness } from './types';
+import type { FiveElement } from '../../types/index.js';
+import { KHOI_VIET_TABLES, TUVI_RULES_VERSION, type TuViRuleConfig } from './config.js';
+import { MAJOR_STAR_BRIGHTNESS } from './constants.js';
+import type { StarBrightness } from './types.js';
 
 export type StarGroupId =
   | 'chinh_tinh'

@@ -19,8 +19,8 @@ import {
   type BranchName,
   type LunarDate,
   type SexagenaryPillar,
-} from '../calendar';
-import type { FiveElement } from '../../types';
+} from '../calendar/index.js';
+import type { FiveElement } from '../../types/index.js';
 
 export type ElectionalPurpose =
   | 'khai_truong'

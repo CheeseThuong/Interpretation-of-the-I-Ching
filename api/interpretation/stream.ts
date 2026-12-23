@@ -5,7 +5,7 @@ import {
   readBoundedJsonBody,
   sanitizeServerString,
   sendSecureJson,
-} from '../_lib/securityGuard';
+} from '../_lib/securityGuard.js';
 
 interface UpstreamProvider {
   endpoint: string;

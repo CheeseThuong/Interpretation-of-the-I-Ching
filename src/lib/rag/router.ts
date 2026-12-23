@@ -2,13 +2,13 @@
  * Master Prompt V4 — Section 20:
  * Multi-Domain Router with Tarot-OFF strict exclusion and explicit Evidence Role guidance.
  */
-import { isTarotEnabled } from '../../config/features.ts';
-import type { EvidenceRole, RagDomain } from '../../types/rag.ts';
+import { isTarotEnabled } from '../../config/features.js';
+import type { EvidenceRole, RagDomain } from '../../types/rag.js';
 import {
   detectQueryLanguage,
   foldTraditionalToSimplified,
   normalizeVietnamese,
-} from './normalize.ts';
+} from './normalize.js';
 
 export interface DomainRouteResult {
   primaryModule:

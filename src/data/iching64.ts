@@ -1,6 +1,6 @@
-import type { FiveElement, HexagramFull, HexagramLine } from '../types';
-import { HEXAGRAMS, palaceElements, palaceSequences } from './hexagrams';
-import { trigramByBits } from './trigrams';
+import type { FiveElement, HexagramFull, HexagramLine } from '../types/index.js';
+import { HEXAGRAMS, palaceElements, palaceSequences } from './hexagrams.js';
+import { trigramByBits } from './trigrams.js';
 
 interface CompactHexagramSeed {
   no: number;

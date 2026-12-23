@@ -6,7 +6,7 @@
  * and builds structured Claims & Evidence for any target palace.
  */
 
-import { SIX_HARMONY_BRANCH } from './constants';
+import { SIX_HARMONY_BRANCH } from './constants.js';
 import type {
   ChartKnowledgeGraph,
   GraphEdge,
@@ -16,7 +16,7 @@ import type {
   StructuredClaim,
   ZiWeiChart,
   ZiWeiSchoolId,
-} from './types';
+} from './types.js';
 
 export function getTrineBranches(branchIdx: number): [number, number] {
   return [(branchIdx + 4) % 12, (branchIdx + 8) % 12];

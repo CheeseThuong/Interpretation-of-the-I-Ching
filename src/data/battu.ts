@@ -1,5 +1,5 @@
-import type { BatTuChart } from '../types';
-import { heavenlyStems, earthlyBranches } from './canchi';
+import type { BatTuChart } from '../types/index.js';
+import { heavenlyStems, earthlyBranches } from './canchi.js';
 
 /**
  * Example mock chart for demonstration only.

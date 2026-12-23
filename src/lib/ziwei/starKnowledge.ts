@@ -9,8 +9,8 @@
  * - Verified classical source references & school differences
  */
 
-import { STAR_REGISTRY_BY_ID, STAR_REGISTRY_BY_NAME, type StarRegistryEntry } from './stars.registry';
-import type { PalaceKey, StarBrightness } from './types';
+import { STAR_REGISTRY_BY_ID, STAR_REGISTRY_BY_NAME, type StarRegistryEntry } from './stars.registry.js';
+import type { PalaceKey, StarBrightness } from './types.js';
 
 export interface StarKnowledgeEntry {
   starId: string;

@@ -1,4 +1,4 @@
-import type { FiveElement } from '../../types';
+import type { FiveElement } from '../../types/index.js';
 import type {
   BranchName,
   LunarDate,
@@ -9,12 +9,12 @@ import type {
   StemName,
   TimeStandard,
   ZiHourRule,
-} from '../calendar';
-import type { TuViRuleConfig } from './config';
-import type { NatalChartJsonV1 } from './schema';
-import type { ChartValidationReport } from './chartValidator';
-import type { StarGroupId, StarNature, StarRingId } from './stars.registry';
-import type { ZiWeiEightStepBundle } from './eightStepEngine';
+} from '../calendar/index.js';
+import type { TuViRuleConfig } from './config.js';
+import type { NatalChartJsonV1 } from './schema.js';
+import type { ChartValidationReport } from './chartValidator.js';
+import type { StarGroupId, StarNature, StarRingId } from './stars.registry.js';
+import type { ZiWeiEightStepBundle } from './eightStepEngine.js';
 
 export type ZiWeiSchoolId = 'nam_phai_vn_v1';
 

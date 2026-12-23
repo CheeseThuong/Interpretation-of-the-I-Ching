@@ -7,7 +7,7 @@
  * - Mode 3 (`unknown`): all 12 Địa Chi canh giờ for Khảo Giờ Sinh.
  */
 
-import { BRANCHES, hourToBranchIndex, type BranchName } from './sexagenary';
+import { BRANCHES, hourToBranchIndex, type BranchName } from './sexagenary.js';
 
 export type BirthTimeAccuracyMode = 'exact' | 'period' | 'unknown';
 

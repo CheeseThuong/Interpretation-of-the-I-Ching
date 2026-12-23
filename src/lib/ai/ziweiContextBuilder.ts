@@ -5,11 +5,11 @@
  * cause-and-effect in natural Vietnamese without ever leaking `[ID:...]` or `(DIRECT_RULE_SOURCE)`.
  */
 
-import type { BaZiChartResult, ZiWeiBaZiSynthesisReport } from '../bazi';
-import type { TrachNhatEvaluation } from '../electional/trachNhatEngine';
-import type { MeiHuaResult } from '../meihua/meihuaEngine';
-import type { QiMenBoardResult } from '../qimen/qimenEngine';
-import type { HopBanReport } from '../synastry/hopBanEngine';
+import type { BaZiChartResult, ZiWeiBaZiSynthesisReport } from '../bazi/index.js';
+import type { TrachNhatEvaluation } from '../electional/trachNhatEngine.js';
+import type { MeiHuaResult } from '../meihua/meihuaEngine.js';
+import type { QiMenBoardResult } from '../qimen/qimenEngine.js';
+import type { HopBanReport } from '../synastry/hopBanEngine.js';
 import {
   STAR_REGISTRY_BY_NAME,
   ZIWEI_EIGHT_STEP_RAG_CHUNKS,
@@ -20,11 +20,11 @@ import {
   type PalaceKey,
   type PlacedStar,
   type ZiWeiChart,
-} from '../ziwei';
+} from '../ziwei/index.js';
 import type {
   AnnualTemporalSnapshot,
   BirthTimeCandidateComparison,
-} from '../ziwei/temporalEngine';
+} from '../ziwei/temporalEngine.js';
 
 function formatPalaceLine(p: PalaceData): string {
   const majors = p.stars

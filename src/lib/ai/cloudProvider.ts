@@ -10,8 +10,8 @@
  *      passed per-request over HTTPS (never persisted or logged server-side).
  */
 import type { IncomingMessage } from 'node:http';
-import { ThinkTagStreamParser } from './thinkParser.ts';
-import { looksTruncated } from './outputSanitizer.ts';
+import { ThinkTagStreamParser } from './thinkParser.js';
+import { looksTruncated } from './outputSanitizer.js';
 
 export type CloudProviderId = 'dashscope' | 'groq' | 'openrouter' | 'custom';
 

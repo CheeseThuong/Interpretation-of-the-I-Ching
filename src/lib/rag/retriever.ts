@@ -20,8 +20,8 @@ import type {
   RagIndexManifest,
   RagRetrievalTrace,
   RagSearchResponse,
-} from '../../types/rag.ts';
-import { buildCrossLingualQuery } from './concepts.ts';
+} from '../../types/rag.js';
+import { buildCrossLingualQuery } from './concepts.js';
 import {
   detectQueryLanguage,
   expandCrossLingualQuery,
@@ -30,8 +30,8 @@ import {
   normalizeVietnamese,
   stripBomAndNormalizeUnicode,
   tokenizeHybrid,
-} from './normalize.ts';
-import { routeRagQuery } from './router.ts';
+} from './normalize.js';
+import { routeRagQuery } from './router.js';
 
 interface IndexedChunkEntry {
   chunk: ClassicalRagChunk;

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, CalendarDays, Compass, Hash, Phone, Scissors } from 'lucide-react';
-import { calculateZiWeiChart, type ZiWeiChart } from '@/lib/ziwei';
+import type { ZiWeiChart } from '@/lib/ziwei';
 import {
   ensureDeviceCacheReady,
   listProfiles,
@@ -40,7 +40,7 @@ export const HomeDailySection: React.FC<HomeDailySectionProps> = ({
     };
   }, []);
 
-  const activeChart: ZiWeiChart | null = useMemo(() => {
+  const activeProfile = useMemo(() => {
     const savedId = (() => {
       try {
         return localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY) || '';
@@ -48,14 +48,38 @@ export const HomeDailySection: React.FC<HomeDailySectionProps> = ({
         return '';
       }
     })();
-    const found = profiles.find((p) => p.id === savedId) ?? profiles[0] ?? null;
-    if (!found) return null;
-    try {
-      return calculateZiWeiChart(found.input);
-    } catch {
-      return null;
-    }
+    return profiles.find((p) => p.id === savedId) ?? profiles[0] ?? null;
   }, [profiles]);
+
+  const [loadedChart, setLoadedChart] = useState<{ profileId: string; chart: ZiWeiChart } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!activeProfile) return;
+    let cancelled = false;
+    void import('@/lib/ziwei')
+      .then(({ calculateZiWeiChart }) => {
+        if (cancelled) return;
+        try {
+          setLoadedChart({
+            profileId: activeProfile.id,
+            chart: calculateZiWeiChart(activeProfile.input),
+          });
+        } catch {
+          setLoadedChart(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedChart(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProfile]);
+
+  const activeChart: ZiWeiChart | null =
+    activeProfile && loadedChart?.profileId === activeProfile.id ? loadedChart.chart : null;
 
   const quickTools: ReadonlyArray<{
     id: ExtensionToolTab;

@@ -1,14 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.ts';
-import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.ts';
-import { getRagDocumentById } from '../../src/lib/rag/retriever.ts';
-import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.ts';
+import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.js';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.js';
+import { getRagDocumentById } from '../../src/lib/rag/retriever.js';
+import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.js';
 import {
   isRunningOnVercel,
   resolveCloudAiConfig,
   streamCloudQwen,
-} from '../../src/lib/ai/cloudProvider.ts';
-import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.ts';
+} from '../../src/lib/ai/cloudProvider.js';
+import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.js';
 
 interface CachedExplanation {
   documentId: string;

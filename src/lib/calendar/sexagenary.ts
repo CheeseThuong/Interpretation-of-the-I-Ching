@@ -7,14 +7,14 @@
  *   Month switches on exact 12 Tiết Khí (315°, 345°, 15°, ..., 285°).
  */
 
-import type { FiveElement } from '../../types';
+import type { FiveElement } from '../../types/index.js';
 import {
   apparentSunLongitudeDeg,
   findSolarLongitudeCrossing,
   jdFromDate,
   julianDateFromUtcMs,
   SOLAR_TERMS_BY_LONGITUDE,
-} from './astronomy';
+} from './astronomy.js';
 
 export const STEMS = [
   'Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý',

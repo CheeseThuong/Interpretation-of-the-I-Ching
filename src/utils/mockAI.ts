@@ -1,10 +1,10 @@
-import type { UnifiedAIReadingResponse } from '../types/ai';
-import { buildTarotContextBundle, buildKinhDichContextBundle } from '../lib/ai/contextBundle';
-import type { CastingMetadata, ManualHexagramState } from '../types';
-import type { DrawnCard } from '../types/tarot';
-import type { ZodiacLens } from '../lib/astrology/zodiac';
-import { synthesizeKinhDichReading, synthesizeTarotReading } from '../lib/readings/synthesis';
-import type { SignalType } from '../lib/readings/synthesis';
+import type { UnifiedAIReadingResponse } from '../types/ai.js';
+import { buildTarotContextBundle, buildKinhDichContextBundle } from '../lib/ai/contextBundle.js';
+import type { CastingMetadata, ManualHexagramState } from '../types/index.js';
+import type { DrawnCard } from '../types/tarot.js';
+import type { ZodiacLens } from '../lib/astrology/zodiac.js';
+import { synthesizeKinhDichReading, synthesizeTarotReading } from '../lib/readings/synthesis.js';
+import type { SignalType } from '../lib/readings/synthesis.js';
 
 // Re-exporting for UI use
 export type AIReadingResponse = UnifiedAIReadingResponse;

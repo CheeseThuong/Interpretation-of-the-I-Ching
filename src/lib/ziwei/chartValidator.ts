@@ -9,9 +9,9 @@
  * - `PASS`: All defined invariants verified.
  */
 
-import { getFlankingBranches, getOppositeBranch, getTrineBranches } from './relationships';
-import { ZiWeiEightStepBundleSchemaV1 } from './schema';
-import type { PalaceData, ZiWeiChart } from './types';
+import { getFlankingBranches, getOppositeBranch, getTrineBranches } from './relationships.js';
+import { ZiWeiEightStepBundleSchemaV1 } from './schema.js';
+import type { PalaceData, ZiWeiChart } from './types.js';
 
 export type ValidationSeverity = 'CRITICAL' | 'ERROR' | 'WARNING' | 'UNSUPPORTED' | 'PASS';
 

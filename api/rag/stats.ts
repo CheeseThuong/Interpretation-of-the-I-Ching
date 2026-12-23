@@ -1,9 +1,24 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { enforceApiSecurityGuard, sendSecureJson } from '../_lib/securityGuard.ts';
-import { getRagIndexStatus, getRagManifest } from '../../src/lib/rag/retriever.ts';
-import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.ts';
+import {
+  enforceApiSecurityGuard,
+  sendCacheableJson,
+  sendSecureJson,
+} from '../_lib/securityGuard.js';
+import { getRagIndexStatus, getRagManifest } from '../../src/lib/rag/retriever.js';
+import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.js';
+
+let upstreamPinnedPromise: Promise<unknown> | null = null;
+
+function loadUpstreamPinnedInventory(): Promise<unknown> {
+  if (upstreamPinnedPromise) return upstreamPinnedPromise;
+  upstreamPinnedPromise = fs
+    .readFile(path.join(process.cwd(), 'artifacts', 'rag', 'upstream_pinned_inventory.json'), 'utf8')
+    .then((raw) => JSON.parse(raw) as unknown)
+    .catch(() => null);
+  return upstreamPinnedPromise;
+}
 
 interface RuntimeModelStatus {
   ollamaOnline: boolean;
@@ -138,27 +153,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const embedModel = manifest.embedModel || process.env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:0.6b';
     const runtime = await probeRuntimeModels(req, genModel, embedModel, Boolean(status.hasVectors));
 
-    let upstreamPinned: unknown = null;
-    try {
-      const upRaw = await fs.readFile(
-        path.join(process.cwd(), 'artifacts', 'rag', 'upstream_pinned_inventory.json'),
-        'utf8',
-      );
-      upstreamPinned = JSON.parse(upRaw);
-    } catch {
-      upstreamPinned = null;
-    }
+    const upstreamPinned = await loadUpstreamPinnedInventory();
 
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.end(
-      JSON.stringify({
-        status,
-        manifest,
-        runtime,
-        upstreamPinned,
-      }),
-    );
+    sendCacheableJson(res, 200, {
+      status,
+      manifest,
+      runtime,
+      upstreamPinned,
+    });
   } catch (err) {
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');

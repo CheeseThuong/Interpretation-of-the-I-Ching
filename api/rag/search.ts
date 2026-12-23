@@ -3,13 +3,13 @@ import {
   enforceApiSecurityGuard,
   readBoundedJsonBody,
   sendSecureJson,
-} from '../_lib/securityGuard.ts';
+} from '../_lib/securityGuard.js';
 import {
   getRagDocumentById,
   searchRagCorpus,
   type RagSearchOptions,
-} from '../../src/lib/rag/retriever.ts';
-import type { EvidenceRole, RagDomain } from '../../src/types/rag.ts';
+} from '../../src/lib/rag/retriever.js';
+import type { EvidenceRole, RagDomain } from '../../src/types/rag.js';
 
 function parseQueryParams(urlStr: string | undefined): URLSearchParams {
   if (!urlStr) return new URLSearchParams();

@@ -1,4 +1,4 @@
-import type { Hexagram } from '../types';
+import type { Hexagram } from '../types/index.js';
 
 /**
  * All 64 hexagrams (King Wen sequence).

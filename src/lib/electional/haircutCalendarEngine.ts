@@ -16,7 +16,7 @@ import {
 import {
   evaluateTrachNhatDay,
   type TrachNhatHourSlot,
-} from './trachNhatEngine';
+} from './trachNhatEngine.js';
 import type { FiveElement } from '@/types';
 
 export type HaircutTier = 'Rất tốt' | 'Khá tốt' | 'Trung bình' | 'Nên cân nhắc';

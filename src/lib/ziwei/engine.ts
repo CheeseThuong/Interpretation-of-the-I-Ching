@@ -17,13 +17,13 @@ import {
   hourToBranchIndex,
   resolveZiWeiCalendar,
   type LunarDate,
-} from '../calendar';
+} from '../calendar/index.js';
 import {
   TUVI_RULES_VERSION,
   TU_HOA_TABLES,
   resolveTuViRuleConfig,
   type TuViRuleConfig,
-} from './config';
+} from './config.js';
 import {
   CUC_BY_ELEMENT,
   MENH_CHU_BY_BRANCH,
@@ -34,22 +34,22 @@ import {
   TRIET_BY_STEM,
   ZIWEI_ENGINE_VERSION,
   describeElementRelation,
-} from './constants';
-import { evaluateZiWeiPatterns } from './patterns';
+} from './constants.js';
+import { evaluateZiWeiPatterns } from './patterns.js';
 import {
   buildChartKnowledgeGraph,
   getFlankingBranches,
   getOppositeBranch,
   getSixHarmonyBranch,
   getTrineBranches,
-} from './relationships';
+} from './relationships.js';
 import {
   NatalChartSchemaV1,
   ZiWeiEightStepBundleSchemaV1,
   type NatalChartJsonV1,
   type PalaceJsonV1,
   type PalaceStarJsonV1,
-} from './schema';
+} from './schema.js';
 import {
   LOC_TON_BRANCH_BY_STEM,
   STARS_REGISTRY,
@@ -57,9 +57,9 @@ import {
   type StarGroupId,
   type StarPlacementContext,
   type StarRingId,
-} from './stars.registry';
-import { validateZiWeiChart } from './chartValidator';
-import { computeEightStepBundle } from './eightStepEngine';
+} from './stars.registry.js';
+import { validateZiWeiChart } from './chartValidator.js';
+import { computeEightStepBundle } from './eightStepEngine.js';
 import type {
   AnnualLayerInfo,
   CalculationTraceStep,
@@ -71,7 +71,7 @@ import type {
   TransformationType,
   ZiWeiChart,
   ZiWeiChartInput,
-} from './types';
+} from './types.js';
 
 function mod12(n: number): number {
   return ((n % 12) + 12) % 12;

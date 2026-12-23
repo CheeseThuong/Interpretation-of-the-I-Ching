@@ -1,7 +1,7 @@
 /**
  * Information Architecture & Navigation Configuration for Chu Dịch Thư Viện.
  */
-import { isTarotEnabled } from './features';
+import { isTarotEnabled } from './features.js';
 
 export type TabType = 'home' | 'tuvi' | 'kinhdich' | 'chiemnghiem' | 'tienich' | 'library' | 'tarot' | 'journal';
 
