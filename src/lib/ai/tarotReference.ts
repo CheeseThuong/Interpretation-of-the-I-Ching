@@ -87,11 +87,6 @@ export function loadTarotReferenceDataset(): TarotReferenceRow[] {
 
   try {
     if (!fs.existsSync(CSV_PATH)) {
-      console.warn(
-        '[tarotReference] CSV not found at',
-        CSV_PATH,
-        '— run npm run download:tarot'
-      );
       _cache = [];
       return _cache;
     }
@@ -114,7 +109,6 @@ export function loadTarotReferenceDataset(): TarotReferenceRow[] {
     };
 
     if (idx.card1 < 0 || idx.reading < 0) {
-      console.warn('[tarotReference] Unexpected CSV headers:', headers);
       _cache = [];
       return _cache;
     }

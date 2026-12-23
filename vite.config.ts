@@ -111,11 +111,13 @@ export default defineConfig(({ mode }) => {
   setEnvIfMissing('AI_API_KEY')
   setEnvIfMissing('AI_API_BASE_URL')
   setEnvIfMissing('AI_MODEL')
-  setEnvIfMissing('OLLAMA_BASE_URL', 'http://127.0.0.1:11434')
-  setEnvIfMissing('OLLAMA_CHAT_MODEL', 'qwen3:8b')
-  setEnvIfMissing('OLLAMA_EMBED_MODEL', 'qwen3-embedding:0.6b')
-  setEnvIfMissing('OLLAMA_NUM_CTX', '8192')
-  setEnvIfMissing('OLLAMA_KEEP_ALIVE', '15m')
+  if (mode === 'development') {
+    setEnvIfMissing('OLLAMA_BASE_URL', 'http://127.0.0.1:11434')
+    setEnvIfMissing('OLLAMA_CHAT_MODEL', 'qwen3:8b')
+    setEnvIfMissing('OLLAMA_EMBED_MODEL', 'qwen3-embedding:0.6b')
+    setEnvIfMissing('OLLAMA_NUM_CTX', '8192')
+    setEnvIfMissing('OLLAMA_KEEP_ALIVE', '15m')
+  }
   setEnvIfMissing('FEATURE_TAROT_ENABLED', 'false')
   // Vercel Global Config & Hidden Admin Storage env variables
   setEnvIfMissing('GLOBAL_CONFIG')
@@ -267,6 +269,8 @@ export default defineConfig(({ mode }) => {
           '**/data/**',
           '**/data_sources/**',
           '**/_ui_references/**',
+          '**/.agents/**',
+          '**/graphify-out/**',
           '**/*.log',
           '**/coverage/**',
           '**/dist/**',

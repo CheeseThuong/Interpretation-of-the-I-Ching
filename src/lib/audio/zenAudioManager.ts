@@ -23,6 +23,7 @@ export interface ZenAudioState {
   isPlaying: boolean;
   pendingResume: boolean;
   audioSupported: boolean;
+  preloadMode: 'none';
   sfxEnabled: boolean;
   ambience: ZenAmbienceId;
   bgmVolume: number; // 0..1
@@ -123,6 +124,7 @@ class ZenAudioManager {
     this.state = {
       ...prefs,
       audioSupported: supported,
+      preloadMode: 'none',
       isPlaying: false,
       // Respect Autoplay Policy: if user previously enabled BGM, wait silently for first user gesture
       pendingResume: supported && prefs.bgmEnabled,
@@ -143,29 +145,32 @@ class ZenAudioManager {
 
   /**
    * Called once by App-root `<AudioProvider>` so persisted BGM resumes smoothly
-   * on the first user gesture without throwing browser `NotAllowedError`.
+   * on the first user gesture (Chrome desktop/mobile + Safari iOS touchend)
+   * without throwing browser `NotAllowedError`.
    */
   bindAutoplayResumeGesture(): () => void {
     if (typeof window === 'undefined' || this.gestureBound) return () => {};
     this.gestureBound = true;
 
+    const cleanup = () => {
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('touchend', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+      this.gestureBound = false;
+    };
+
     const handleFirstGesture = () => {
       if (this.state.pendingResume && this.state.bgmEnabled && !this.state.isPlaying) {
         this.startBgmLoop();
       }
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
-      this.gestureBound = false;
+      cleanup();
     };
 
     window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
+    window.addEventListener('touchend', handleFirstGesture, { passive: true });
     window.addEventListener('keydown', handleFirstGesture, { passive: true });
 
-    return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
-      this.gestureBound = false;
-    };
+    return cleanup;
   }
 
   getState(): ZenAudioState {
@@ -364,21 +369,32 @@ class ZenAudioManager {
         const freq = this.state.ambience === 'nhac_thien' ? baseFreq * 0.5 : baseFreq;
 
         const osc = this.ctx.createOscillator();
+        const overtone = this.ctx.createOscillator();
+        const overtoneGain = this.ctx.createGain();
         const env = this.ctx.createGain();
         osc.type = this.state.ambience === 'co_cam' ? 'triangle' : 'sine';
         osc.frequency.setValueAtTime(freq, t);
 
-        env.gain.setValueAtTime(0.0001, t);
-        env.gain.linearRampToValueAtTime(0.26, t + 0.06);
-        env.gain.exponentialRampToValueAtTime(
-          0.0001,
-          t + (this.state.ambience === 'co_cam' ? 2.1 : 3.5),
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(
+          this.state.ambience === 'co_cam' ? freq * 2 : freq * 2.756,
+          t,
         );
+        overtoneGain.gain.value = this.state.ambience === 'co_cam' ? 0.14 : 0.1;
+
+        const duration = this.state.ambience === 'co_cam' ? 2.2 : 3.6;
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(0.24, t + 0.055);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
 
         osc.connect(env);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(env);
         env.connect(filter);
         osc.start(t);
-        osc.stop(t + 3.6);
+        overtone.start(t);
+        osc.stop(t + duration + 0.08);
+        overtone.stop(t + duration + 0.08);
       } catch {
         // ignore audio scheduling edge cases
       }

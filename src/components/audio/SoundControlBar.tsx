@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Music2, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { Music2, SunMedium, Volume2, VolumeX, X } from 'lucide-react';
 import { ZEN_AMBIENCE_LIST } from '@/lib/audio/zenAudioManager';
 import { useZenAudio } from '@/contexts/AudioContext';
 import { cn } from '@/lib/utils';
@@ -50,7 +50,7 @@ export const SoundControlBar: React.FC<SoundControlBarProps> = ({
         aria-expanded={open}
         title="Nhạc nền thiền tĩnh, âm thanh tương tác & hiệu ứng giao diện"
         className={cn(
-          'inline-flex size-10 items-center justify-center rounded-xl border text-xs font-medium transition-colors sm:size-11',
+          'inline-flex size-11 items-center justify-center rounded-xl border text-xs font-medium transition-colors',
           audio.isPlaying
             ? 'border-gold bg-accent text-foreground'
             : 'border-border bg-card text-foreground hover:border-gold',
@@ -103,7 +103,7 @@ export const SoundControlBar: React.FC<SoundControlBarProps> = ({
                   disabled={!audio.audioSupported}
                   onClick={() => setBgmEnabled(!audio.bgmEnabled || audio.pendingResume)}
                   className={cn(
-                    'min-h-[38px] rounded-lg px-3.5 text-[11px] font-bold transition-colors disabled:opacity-45',
+                    'min-h-[44px] rounded-lg px-3.5 text-[11px] font-bold transition-colors disabled:opacity-45',
                     audio.isPlaying
                       ? 'bg-primary text-primary-foreground'
                       : 'border border-border bg-background text-muted-foreground hover:border-gold',
@@ -164,7 +164,7 @@ export const SoundControlBar: React.FC<SoundControlBarProps> = ({
                   disabled={!audio.audioSupported}
                   onClick={() => setSfxEnabled(!audio.sfxEnabled)}
                   className={cn(
-                    'min-h-[38px] rounded-lg px-3.5 text-[11px] font-bold transition-colors disabled:opacity-45',
+                    'min-h-[44px] rounded-lg px-3.5 text-[11px] font-bold transition-colors disabled:opacity-45',
                     audio.sfxEnabled
                       ? 'bg-primary text-primary-foreground'
                       : 'border border-border bg-background text-muted-foreground',
@@ -190,7 +190,7 @@ export const SoundControlBar: React.FC<SoundControlBarProps> = ({
             {/* Visual Effects Toggle */}
             <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card-soft/50 p-3">
               <div className="flex items-center gap-2">
-                <Sparkles className="size-4 text-gold" aria-hidden="true" />
+                <SunMedium className="size-4 text-gold" aria-hidden="true" />
                 <div>
                   <div className="font-semibold text-foreground">Hiệu ứng ánh kim</div>
                   <div className="text-[10px] text-muted-foreground">
@@ -205,7 +205,7 @@ export const SoundControlBar: React.FC<SoundControlBarProps> = ({
                   playSfx('click');
                 }}
                 className={cn(
-                  'min-h-[38px] rounded-lg px-3.5 text-[11px] font-bold transition-colors',
+                  'min-h-[44px] rounded-lg px-3.5 text-[11px] font-bold transition-colors',
                   effectsEnabled
                     ? 'bg-primary text-primary-foreground'
                     : 'border border-border bg-background text-muted-foreground',

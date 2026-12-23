@@ -14,7 +14,7 @@ interface UpstreamProvider {
   isOllama?: boolean;
 }
 
-function resolveServerProvider(): UpstreamProvider | null {
+function resolveServerProvider(req: IncomingMessage): UpstreamProvider | null {
   const groqKey = (process.env.GROQ_API_KEY || '').trim();
   if (groqKey) {
     return {
@@ -52,18 +52,73 @@ function resolveServerProvider(): UpstreamProvider | null {
     };
   }
 
-  // Strictly local development fallback only — NEVER invoked on Vercel production
+  // Strictly local development fallback only — NEVER invoked on Vercel or production
   const isLocalDev = !process.env.VERCEL && process.env.NODE_ENV !== 'production';
-  const ollamaUrl = (process.env.OLLAMA_BASE_URL || '').trim();
-  if (isLocalDev && ollamaUrl && process.env.ENABLE_LOCAL_OLLAMA === 'true') {
-    return {
-      endpoint: `${ollamaUrl.replace(/\/+$/, '')}/v1/chat/completions`,
-      apiKey: 'ollama',
-      model: (process.env.OLLAMA_CHAT_MODEL || 'qwen3:8b').trim(),
-      isOllama: true,
-    };
+  if (isLocalDev) {
+    const devByokUrl = String(req.headers['x-dev-upstream-url'] || '').trim();
+    const devByokKey = String(req.headers['x-dev-upstream-key'] || '').trim();
+    const devByokModel = String(req.headers['x-dev-upstream-model'] || '').trim();
+    if (devByokUrl && devByokKey && /^https?:\/\//i.test(devByokUrl)) {
+      return {
+        endpoint: `${devByokUrl.replace(/\/+$/, '')}/chat/completions`,
+        apiKey: devByokKey,
+        model: devByokModel || 'qwen-plus',
+      };
+    }
+
+    const ollamaUrl = (process.env.OLLAMA_BASE_URL || '').trim();
+    if (ollamaUrl && process.env.ENABLE_LOCAL_OLLAMA === 'true') {
+      return {
+        endpoint: `${ollamaUrl.replace(/\/+$/, '')}/v1/chat/completions`,
+        apiKey: 'ollama',
+        model: (process.env.OLLAMA_CHAT_MODEL || 'qwen3:8b').trim(),
+        isOllama: true,
+      };
+    }
   }
 
+  return null;
+}
+
+async function fetchUpstreamWithRetry(
+  provider: UpstreamProvider,
+  payload: Record<string, unknown>,
+): Promise<Response | null> {
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const upstream = await fetch(provider.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${provider.apiKey}`,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25_000),
+      });
+
+      if (upstream.ok && upstream.body) {
+        return upstream;
+      }
+
+      const retryableStatus =
+        upstream.status === 429 ||
+        upstream.status === 502 ||
+        upstream.status === 503 ||
+        upstream.status === 504;
+      if (attempt < maxAttempts && retryableStatus) {
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
+      return null;
+    } catch {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
+      return null;
+    }
+  }
   return null;
 }
 
@@ -105,7 +160,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const provider = resolveServerProvider();
+  const provider = resolveServerProvider(req);
   if (!provider) {
     sendSecureJson(res, 200, {
       ok: true,
@@ -115,31 +170,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   try {
-    const upstream = await fetch(provider.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${provider.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: provider.model,
-        stream: true,
-        temperature: 0.35,
-        max_tokens: maxTokens,
-        messages: [
-          {
-            role: 'system',
-            content:
-              systemPrompt ||
-              'Bạn là học giả nghiên cứu Tử Vi Nam Phái và Chu Dịch. Chỉ diễn giải dựa trên dữ kiện JSON đã cung cấp, tuyệt đối không suy đoán hay thêm sao ngoài danh sách.',
-          },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(25_000),
+    const upstream = await fetchUpstreamWithRetry(provider, {
+      model: provider.model,
+      stream: true,
+      temperature: 0.35,
+      max_tokens: maxTokens,
+      messages: [
+        {
+          role: 'system',
+          content:
+            systemPrompt ||
+            'Bạn là học giả nghiên cứu Tử Vi Nam Phái và Chu Dịch. Chỉ diễn giải dựa trên dữ kiện JSON đã cung cấp, tuyệt đối không suy đoán hay thêm sao ngoài danh sách.',
+        },
+        { role: 'user', content: userPrompt },
+      ],
     });
 
-    if (!upstream.ok || !upstream.body) {
+    if (!upstream || !upstream.body) {
       sendSecureJson(res, 200, {
         ok: true,
         mode: 'deterministic_fallback',

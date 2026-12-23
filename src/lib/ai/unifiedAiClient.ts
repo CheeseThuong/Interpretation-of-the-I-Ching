@@ -64,7 +64,24 @@ export function isInvalidOrEchoOutput(output: string, userRequest: string): bool
   return false;
 }
 
-async function tryServerInterpretationProxy(params: {
+function getDevOnlyProxyHeaders(): Record<string, string> {
+  // Strictly dev-only BYOK bridge; dead-code eliminated in production builds
+  if (!import.meta.env.DEV || typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem('chudich_dev_byok_v1');
+    if (!raw) return {};
+    const cfg = JSON.parse(raw) as { baseUrl?: string; apiKey?: string; model?: string };
+    const headers: Record<string, string> = {};
+    if (cfg.baseUrl?.trim()) headers['x-dev-upstream-url'] = cfg.baseUrl.trim();
+    if (cfg.apiKey?.trim()) headers['x-dev-upstream-key'] = cfg.apiKey.trim();
+    if (cfg.model?.trim()) headers['x-dev-upstream-model'] = cfg.model.trim();
+    return headers;
+  } catch {
+    return {};
+  }
+}
+
+export async function tryServerInterpretationProxy(params: {
   systemPrompt: string;
   userPrompt: string;
   maxTokens: number;
@@ -89,7 +106,10 @@ async function tryServerInterpretationProxy(params: {
     try {
       const resp = await fetch('/api/interpretation/stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getDevOnlyProxyHeaders(),
+        },
         credentials: 'same-origin',
         signal: controller.signal,
         body: JSON.stringify({

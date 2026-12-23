@@ -186,7 +186,6 @@ const TarotSection: React.FC = () => {
         if (!response.ok) throw new Error('Real API failed');
         finalRes = await response.json();
       } catch {
-        console.warn('Fallback to mock Tarot AI');
         finalRes = await mockAITarotReading(
           question,
           drawnCards,
@@ -197,7 +196,6 @@ const TarotSection: React.FC = () => {
       }
 
       if (isWeakTarotAIResponse(finalRes, drawnCards, question)) {
-        console.warn('AI Tarot response was too generic; replacing with local synthesis');
         finalRes = await mockAITarotReading(
           question,
           drawnCards,
@@ -228,8 +226,7 @@ const TarotSection: React.FC = () => {
       });
       setReadingId(id);
 
-    } catch (err) {
-      console.error('AI Error:', err);
+    } catch {
       setAiState('error');
     }
 

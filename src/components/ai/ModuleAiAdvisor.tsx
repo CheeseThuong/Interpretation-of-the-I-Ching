@@ -2,19 +2,21 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookmarkCheck,
+  BookOpen,
   Check,
   Copy,
   Loader2,
   MessageSquare,
   RefreshCw,
+  ScrollText,
   Send,
-  Sparkles,
   Square,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import { runUnifiedAiInterpretation } from '@/lib/ai/unifiedAiClient';
+import { runOfflineSmartRagSynthesis } from '@/lib/ai/offlineSmartRagEngine';
 import type { UnifiedAiModuleMode } from '@/lib/ai/modulePrompts';
 import {
   buildAiCacheKey,
@@ -158,7 +160,21 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       zenAudioManager.playSfx('complete');
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
-        setError('Hệ thống đang tạm bận, vui lòng thử lại sau giây lát.');
+        // Zero-error graceful deterministic fallback
+        try {
+          const fallback = await runOfflineSmartRagSynthesis({
+            mode,
+            title,
+            contextMarkdown: buildContext(),
+            userRequest,
+            signal: ctrl.signal,
+          });
+          setContent(postProcessText ? postProcessText(fallback.content) : fallback.content);
+          setCachedMeta('Đã tổng hợp từ dữ kiện lá số & cổ thư');
+          zenAudioManager.playSfx('complete');
+        } catch {
+          setError('Không thể hoàn tất bài tổng hợp lúc này, vui lòng thử lại sau giây lát.');
+        }
       }
     } finally {
       setLoading(false);
@@ -238,7 +254,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Sparkles className="size-4 shrink-0 text-gold" aria-hidden="true" />
+            <ScrollText className="size-4 shrink-0 text-gold" aria-hidden="true" />
             <h3 className="m-0 font-heading text-base font-bold text-foreground">{title}</h3>
             {cachedMeta && (
               <span className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-accent px-2.5 py-0.5 text-[11px] font-medium text-gold-soft">
@@ -259,7 +275,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
               size="sm"
               variant="outline"
               onClick={() => void handleCopyMarkdown()}
-              className="min-h-[38px] text-xs"
+              className="min-h-[44px] text-xs"
             >
               {copied ? <Check className="mr-1.5 size-3.5 text-gold" /> : <Copy className="mr-1.5 size-3.5" />}
               {copied ? 'Đã sao chép' : 'Sao chép'}
@@ -271,7 +287,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
               size="sm"
               variant="destructive"
               onClick={handleStop}
-              className="min-h-[38px] text-xs"
+              className="min-h-[44px] text-xs"
             >
               <Square className="mr-1.5 size-3.5" />
               Dừng
@@ -282,7 +298,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
               size="sm"
               variant={content ? 'outline' : 'default'}
               onClick={() => void handleRun(Boolean(content))}
-              className="min-h-[38px] text-xs"
+              className="min-h-[44px] text-xs"
             >
               {content ? (
                 <>
@@ -291,7 +307,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
                 </>
               ) : (
                 <>
-                  <Sparkles className="mr-1.5 size-3.5" />
+                  <BookOpen className="mr-1.5 size-3.5" aria-hidden="true" />
                   {buttonLabel}
                 </>
               )}

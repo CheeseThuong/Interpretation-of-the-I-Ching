@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Compass,
+  Loader2,
   RotateCcw,
   Scale,
   Send,
   SlidersHorizontal,
-  Sparkles,
   Square,
   Zap,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ import {
   buildInterpretUserPrompt,
 } from '../lib/ai/ichingPrompt';
 import { sanitizeAiDisplayMarkdown } from '../lib/ai/outputSanitizer';
+import { tryServerInterpretationProxy } from '../lib/ai/unifiedAiClient';
 import { sanitizeUserText } from '../lib/security/sanitize';
 import {
   buildAiCacheKey,
@@ -453,7 +455,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
         voidBranches: payload.voidBranches,
       });
 
-      // 3. Server-side interpretation proxy (all devices) -> seamless deterministic fallback
+      // 3. Server-side interpretation proxy (all devices, streaming + timeout + retry) -> seamless deterministic fallback
       let liveSucceeded = false;
       if (typeof window !== 'undefined' && navigator.onLine !== false) {
         try {
@@ -464,53 +466,23 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
             classicalCitations,
             algoAnalysis,
           );
-          const proxyResp = await fetch('/api/interpretation/stream', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
+          const cleaned = await tryServerInterpretationProxy({
+            systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
+            userPrompt: userPrompt.slice(0, 6200),
+            maxTokens: 1600,
             signal: controller.signal,
-            body: JSON.stringify({
-              systemPrompt: ICHING_OLLAMA_SYSTEM_PROMPT,
-              userPrompt: userPrompt.slice(0, 6200),
-              maxTokens: 1600,
-            }),
+            onDelta: (cleanFull) => {
+              accumulatedAnswer = cleanFull;
+              scheduleFlush();
+            },
           });
-          const ct = proxyResp.headers.get('content-type') || '';
-          if (proxyResp.ok && ct.includes('text/event-stream') && proxyResp.body) {
-            const reader = proxyResp.body.getReader();
-            const decoder = new TextDecoder();
-            let buf = '';
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              buf += decoder.decode(value, { stream: true });
-              const lines = buf.split('\n');
-              buf = lines.pop() ?? '';
-              for (const rawLine of lines) {
-                const line = rawLine.trim();
-                if (!line.startsWith('data:')) continue;
-                const dataStr = line.slice(5).trim();
-                if (dataStr === '[DONE]') continue;
-                try {
-                  const parsed = JSON.parse(dataStr) as { delta?: string };
-                  if (parsed.delta) {
-                    accumulatedAnswer += parsed.delta;
-                    scheduleFlush();
-                  }
-                } catch {
-                  // ignore partial chunk
-                }
-              }
-            }
-            const cleaned = sanitizeAiDisplayMarkdown(accumulatedAnswer);
-            if (cleaned.length >= 160) {
-              accumulatedAnswer = cleaned;
-              setMarkdownAnswer(accumulatedAnswer);
-              setIsThinkingActive(false);
-              setStreamDurationMs(Math.round(performance.now() - startedAt));
-              setStreamStatus('done');
-              liveSucceeded = true;
-            }
+          if (cleaned && cleaned.length >= 160) {
+            accumulatedAnswer = cleaned;
+            setMarkdownAnswer(accumulatedAnswer);
+            setIsThinkingActive(false);
+            setStreamDurationMs(Math.round(performance.now() - startedAt));
+            setStreamStatus('done');
+            liveSucceeded = true;
           }
         } catch (proxyErr) {
           if (controller.signal.aborted) throw proxyErr;
@@ -844,7 +816,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    <Sparkles className="size-3.5" />
+                    <BookOpen className="size-3.5" aria-hidden="true" />
                     Tra Cứu 64 Quẻ
                   </button>
                 </div>
@@ -1253,7 +1225,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                   {streamStatus === 'streaming' && !markdownAnswer && !thinkingText && !isThinkingActive && (
                     <div className="mt-5 space-y-2.5 rounded-xl border border-border bg-background/60 p-5">
                       <div className="flex items-center gap-2 text-xs font-medium text-gold-soft">
-                        <Sparkles className="size-3.5 animate-spin motion-reduce:animate-none" />
+                        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                         <span>Đang tổng hợp luận giải &amp; đối chiếu điển tịch cổ thư...</span>
                       </div>
                       <Skeleton className="h-4 w-3/4" />
