@@ -71,6 +71,41 @@ export const ZIWEI_PLAIN_LANGUAGE_GLOSSARY: readonly ZiWeiGlossaryEntry[] = [
     plainVietnamese: 'Dòng chuyển năng lượng nhân – quả giữa 12 lĩnh vực đời sống theo Thiên Can từng cung',
     practicalExample: 'Ví dụ cung Quan Lộc phóng Hóa Lộc về Tài Bạch cho thấy làm tốt công việc chuyên môn sẽ tự nhiên kéo theo nguồn thu bền vững.',
   },
+  {
+    term: 'Mệnh Chủ & Thân Chủ',
+    plainVietnamese: 'Hai ngôi sao đại diện cho khí chất cốt lõi bên trong (Mệnh Chủ) và phong cách hành động thực tế (Thân Chủ)',
+    practicalExample: 'Kiểm tra Mệnh Chủ – Thân Chủ đang ở cung nào, sáng hay hãm để biết nội lực tinh thần có vững vàng khi gặp thử thách không.',
+  },
+  {
+    term: 'Miếu · Vượng · Đắc · Bình · Hãm',
+    plainVietnamese: 'Năm mức độ phát huy năng lượng của ngôi sao tại từng vị trí cung (từ tỏa sáng trọn vẹn đến cần rèn luyện hóa giải)',
+    practicalExample: 'Sao ở thế Miếu/Vượng như người làm đúng sở trường; sao ở thế Hãm nhắc ta cần kỷ luật, môi trường phù hợp và cộng sự bổ trợ.',
+  },
+  {
+    term: 'Âm Dương Thuận Lý / Nghịch Lý',
+    plainVietnamese: 'Sự đồng điệu hay đối lập giữa giới tính – năm sinh với vị trí âm dương của Cung Mệnh',
+    practicalExample: 'Thuận lý thường dễ thể hiện bản thân tự nhiên; Nghịch lý hay tự rèn giũa nội tâm nhiều hơn và trưởng thành sâu sắc qua trải nghiệm.',
+  },
+  {
+    term: 'Cục – Mệnh Sinh Khắc',
+    plainVietnamese: 'Mối quan hệ giữa hoàn cảnh xã hội (Ngũ Hành Cục) và bản chất cá nhân (Nạp Âm Bản Mệnh)',
+    practicalExample: 'Cục sinh Mệnh giống như thuận gió xuôi dòng; Cục khắc Mệnh là môi trường nhiều áp lực nhưng rèn nên bản lĩnh vượt trội.',
+  },
+  {
+    term: 'Nhị Hợp',
+    plainVietnamese: 'Hai cung hỗ trợ ngầm, gắn kết âm thầm theo cặp Địa Chi lục hợp',
+    practicalExample: 'Giúp nhìn thấy yếu tố nâng đỡ hoặc kéo lùi ít lộ ra bên ngoài nhưng ảnh hưởng đều đặn lâu dài.',
+  },
+  {
+    term: 'Đại Hạn · Lưu Niên · Tiểu Hạn',
+    plainVietnamese: 'Ba lớp thời gian chồng lên nhau: chu kỳ 10 năm (Đại Hạn), bối cảnh từng năm (Lưu Niên) và điểm nhấn cá nhân trong năm (Tiểu Hạn)',
+    practicalExample: 'Chỉ nên dự phóng biến chuyển quan trọng khi cả chu kỳ 10 năm và năm hiện tại cùng hội tụ tín hiệu rõ rệt.',
+  },
+  {
+    term: 'Lộc Tồn & Thiên Mã (Lộc Mã Giao Trì)',
+    plainVietnamese: 'Cặp sao tài lộc đi kèm sự chủ động di chuyển, mở rộng giao thương hoặc thay đổi môi trường tích cực',
+    practicalExample: 'Càng chủ động bước ra mở rộng kết nối hoặc phát triển thị trường mới, nguồn thu càng hanh thông bền vững.',
+  },
 ];
 
 export interface ZiWeiEightStepRagChunk {
@@ -86,9 +121,20 @@ export interface ZiWeiEightStepRagChunk {
 }
 
 /**
- * Expanded structured 8-Step RAG Knowledge Corpus (metadata-rich for strict retrieval).
+ * Expanded structured 8-Step RAG Knowledge Corpus covering all 8 knowledge layers (Steps 0–7).
  */
 export const ZIWEI_EIGHT_STEP_RAG_CHUNKS: readonly ZiWeiEightStepRagChunk[] = [
+  {
+    id: 'zw8-step0-borderline',
+    step: 0,
+    topic: 'Kiểm tra biên giờ sinh ±15 phút & Giờ Tý 23:00–23:59',
+    stars: [],
+    palace: 'Mệnh',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Giờ sinh nằm trong ±15 phút quanh mốc đổi canh giờ (23:00, 01:00, 03:00, ..., 21:00) cần lập đối chiếu 3 lá số (giờ trước, giờ hiện tại, giờ sau). Theo chuẩn Tử Vi Nam Phái, khung 23:00–23:59 tính giờ Tý của ngày hôm sau để tránh lệch cung Mệnh và bộ sao theo giờ.',
+    plain_language_mapping: 'Nếu bạn sinh sát mốc đổi giờ hoặc không chắc phút sinh, đối chiếu vài dấu mốc quá khứ với 3 canh giờ liền kề giúp chốt đúng lá số trước khi luận.',
+  },
   {
     id: 'zw8-step1-thuannghich',
     step: 1,
@@ -101,6 +147,17 @@ export const ZIWEI_EIGHT_STEP_RAG_CHUNKS: readonly ZiWeiEightStepRagChunk[] = [
     plain_language_mapping: 'Xem mối quan hệ giữa bạn và môi trường sống xem dễ được nâng đỡ hay cần tự rèn sức bền.',
   },
   {
+    id: 'zw8-step1-menhchu-thanchu',
+    step: 1,
+    topic: 'Mệnh Chủ – Thân Chủ & Cung An Thân (Tiền vận → Hậu vận)',
+    stars: [],
+    palace: 'Mệnh',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Mệnh Chủ an theo Địa Chi cung Mệnh, Thân Chủ an theo Địa Chi năm sinh; cần kiểm tra vị trí đóng cung, độ sáng và sát tinh xung chiếu của hai sao chủ. Cung An Thân xác định trọng tâm hành động rõ dần từ sau tuổi 30.',
+    plain_language_mapping: 'Giúp nhận diện khí chất gốc bên trong và lĩnh vực cuộc sống bạn sẽ dồn nhiều tâm sức nhất từ trung niên trở đi.',
+  },
+  {
     id: 'zw8-step1-tuantriet',
     step: 1,
     topic: 'Tuần Trung & Triệt Lộ tiền/hậu vận',
@@ -110,6 +167,17 @@ export const ZIWEI_EIGHT_STEP_RAG_CHUNKS: readonly ZiWeiEightStepRagChunk[] = [
     school: 'nam_phai_vn_v1',
     content: 'Triệt Lộ ảnh hưởng rõ ở tiền vận (trước tuổi 30), có thể làm chậm bước khởi đầu để rèn nền móng; Tuần Trung điều tiết đều suốt đời và có công dụng che chở cung Vô Chính Diệu.',
     plain_language_mapping: 'Triệt giống như bài kiểm tra đầu đời giúp chín chắn hơn; Tuần giống như tấm đệm giảm xóc trước biến động.',
+  },
+  {
+    id: 'zw8-step2-brightness',
+    step: 2,
+    topic: 'Độ sáng Miếu/Vượng/Đắc/Bình/Hãm & Quan hệ Tam Phương – Nhị Hợp – Giáp Cung',
+    stars: [],
+    palace: 'all',
+    brightness: 'M/V/Đ/B/H',
+    school: 'nam_phai_vn_v1',
+    content: 'Không bao giờ luận đơn tinh rời rạc: phải xem đồng thời bản cung, hai cung Tam Hợp, cung Xung Chiếu, cung Nhị Hợp và hai Giáp Cung kề cạnh để đánh giá sức nâng đỡ hay áp lực bao quanh sao.',
+    plain_language_mapping: 'Một ngôi sao giống như con người — năng lực phát huy tới đâu phụ thuộc rất lớn vào đội ngũ đồng hành và môi trường xung quanh.',
   },
   {
     id: 'zw8-step2-vcd',
@@ -134,26 +202,59 @@ export const ZIWEI_EIGHT_STEP_RAG_CHUNKS: readonly ZiWeiEightStepRagChunk[] = [
     plain_language_mapping: 'Một đội hình sao mạnh vẫn cần kiểm tra xem có yếu tố gây nhiễu nào không để biết nên đẩy nhanh hay giữ nhịp chắc chắn.',
   },
   {
+    id: 'zw8-step3-career-wealth',
+    step: 3,
+    topic: 'Ma trận Cụm cung Sự nghiệp – Tài chính – Nhà cửa',
+    stars: ['Lộc Tồn', 'Thiên Mã', 'Vũ Khúc', 'Thiên Phủ'],
+    palace: 'Quan Lộc',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Sự nghiệp đối chiếu Quan Lộc – Mệnh – Thiên Di – Tài Bạch; Tài chính đối chiếu Tài Bạch – Điền Trạch – Quan Lộc – Phúc Đức; Nhà cửa & Tích sản xét Điền Trạch phối Huynh Đệ – Tài Bạch – Phúc Đức.',
+    plain_language_mapping: 'Kiếm tiền (Tài Bạch) cần gắn liền với năng lực nghề (Quan Lộc) và khả năng giữ tích sản (Điền Trạch) mới bền vững.',
+  },
+  {
     id: 'zw8-step3-domains',
     step: 3,
-    topic: 'Ma trận 9 Cụm Cung đối chiếu lĩnh vực đời sống',
+    topic: 'Ma trận 9 Cụm Cung: Hôn nhân – Gia đạo – Sức khỏe – Xã hội – Cộng sự',
     stars: [],
     palace: 'all',
     brightness: 'all',
     school: 'nam_phai_vn_v1',
-    content: 'Không bao giờ luận đơn lẻ 1 cung: Sự nghiệp xét Quan Lộc phối Mệnh–Thiên Di–Tài Bạch; Tiền bạc xét Tài Bạch phối Điền Trạch–Quan Lộc–Phúc Đức; Hôn nhân xét Phu Thê phối Mệnh–Phúc Đức–Tử Tức.',
+    content: 'Không bao giờ luận đơn lẻ 1 cung: Hôn nhân xét Phu Thê phối Mệnh–Phúc Đức–Tử Tức; Gia đạo xét Phúc Đức–Phụ Mẫu–Huynh Đệ–Điền Trạch; Sức khỏe xét Tật Ách phối Mệnh–Phúc Đức; Xã hội xét Thiên Di–Mệnh; Cộng sự xét Nô Bộc–Huynh Đệ–Quan Lộc.',
     plain_language_mapping: 'Các lĩnh vực cuộc sống luôn nối thông với nhau: làm tốt sự nghiệp nâng đỡ tài chính, tâm an nâng đỡ hôn nhân và sức khỏe.',
   },
   {
-    id: 'zw8-step4-phihoa',
+    id: 'zw8-step4-sinh-nien',
     step: 4,
-    topic: 'Mạng lưới Tứ Hóa 3 tầng: Sinh Niên · Phi Hóa · Tự Hóa',
+    topic: 'Sinh Niên Tứ Hóa chuẩn Nam Phái (Lộc · Quyền · Khoa · Kỵ)',
     stars: ['Hóa Lộc', 'Hóa Quyền', 'Hóa Khoa', 'Hóa Kỵ'],
     palace: 'all',
     brightness: 'all',
     school: 'nam_phai_vn_v1',
-    content: 'Sinh Niên Tứ Hóa định nền tảng bẩm sinh; Phi Hóa 12 cung cho thấy nhân quả giữa các lĩnh vực; Tự Hóa phản ánh khuynh hướng tự tiêu tán hoặc tự điều chỉnh ngay trên trục cung. Hóa Kỵ vừa là áp lực vừa là động lực đào sâu cẩn trọng.',
+    content: 'Sinh Niên Tứ Hóa xuất phát từ Thiên Can năm sinh theo bảng Nam Phái nhất quán: Hóa Lộc mở dòng tài nguyên & nhân duyên, Hóa Quyền tăng ý chí & quyền chủ động, Hóa Khoa tăng tri thức & quý nhân hóa giải, Hóa Kỵ chỉ điểm bận tâm cần rèn kỷ luật.',
+    plain_language_mapping: 'Bốn mũi tên tự nhiên cho biết tài nguyên bẩm sinh nằm ở đâu, quyền chủ động ra sao và mảng nào bạn hay để tâm lo nghĩ nhất.',
+  },
+  {
+    id: 'zw8-step4-phihoa',
+    step: 4,
+    topic: 'Mạng lưới Phi Hóa 12 Can Cung & Tự Hóa',
+    stars: ['Hóa Lộc', 'Hóa Quyền', 'Hóa Khoa', 'Hóa Kỵ'],
+    palace: 'all',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Phi Hóa 12 cung cho thấy nhân quả giữa các lĩnh vực (cung A phóng Lộc/Quyền/Khoa/Kỵ tới cung B); Tự Hóa ly tâm tại cung hoặc hướng tâm sang đối cung phản ánh khuynh hướng tự tiêu tán hay tự điều chỉnh ngay trên trục cung.',
     plain_language_mapping: 'Cho thấy điều gì nuôi dưỡng điều gì trong cuộc sống và đâu là điểm bạn cần dành sự tập trung cẩn trọng nhất.',
+  },
+  {
+    id: 'zw8-step5-luu-tinh',
+    step: 5,
+    topic: 'Bộ 8 Sao Lưu Niên & Nhịp Lưu Nguyệt 12 tháng',
+    stars: ['Lộc Tồn', 'Thiên Mã', 'Kình Dương', 'Đà La', 'Thiên Khốc', 'Thiên Hư', 'Tang Môn', 'Bạch Hổ'],
+    palace: 'all',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Mỗi năm Lưu Niên kích hoạt Lưu Thái Tuế, Lưu Lộc Tồn, Lưu Kình – Đà, Lưu Thiên Mã, Lưu Khốc – Hư, Lưu Tang – Hổ và Lưu Tứ Hóa. Kết hợp với Tiểu Hạn và 12 tháng Lưu Nguyệt giúp định vị các nhịp tiến – thủ trong năm.',
+    plain_language_mapping: 'Biết rõ tháng nào thuận khởi sự, tháng nào nên ưu tiên củng cố và quản trị rủi ro.',
   },
   {
     id: 'zw8-step5-convergence',
@@ -165,6 +266,39 @@ export const ZIWEI_EIGHT_STEP_RAG_CHUNKS: readonly ZiWeiEightStepRagChunk[] = [
     school: 'nam_phai_vn_v1',
     content: 'Bản mệnh là Thể, Đại Hạn 10 năm là Cảnh, Lưu Niên và Lưu Nguyệt là điểm Ứng thời gian. Chỉ nhận định sự kiện rõ nét khi có tối thiểu 2 tầng vận hạn (Đại Hạn + Lưu Niên) cùng hội tụ chỉ dấu trên một trục cung.',
     plain_language_mapping: 'Không phán đoán chuyện tương lai chỉ dựa trên 1 tín hiệu đơn lẻ — chỉ cảnh báo hoặc gợi ý đẩy mạnh khi cả giai đoạn 10 năm và năm hiện tại cùng hội tụ.',
+  },
+  {
+    id: 'zw8-step6-verification',
+    step: 6,
+    topic: 'Phương pháp Nghiệm lý quá khứ & Chỉnh giờ sinh',
+    stars: [],
+    palace: 'Mệnh',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Nghiệm lý luôn đối chiếu 3–5 dấu mốc thực tế đã xảy ra (tính cách cốt lõi, bước ngoặt trước 30 tuổi, dịch chuyển xa quê, trọng tâm trung niên) trên cả 3 canh giờ liền kề. Nếu độ khớp dưới 60%, cần kiểm tra lại giờ sinh liền trước hoặc liền sau.',
+    plain_language_mapping: 'Đo độ khớp bằng sự kiện đã qua trước khi xem tương lai giúp kết quả luận giải thực tế và tin cậy hơn hẳn.',
+  },
+  {
+    id: 'zw8-step7-discipline',
+    step: 7,
+    topic: 'Kỷ luật Luận giải 4 phần & Chống bịa sao',
+    stars: [],
+    palace: 'all',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Mọi nhận định trọng yếu phải trình bày đủ 4 mắt xích: (1) 2–3 chỉ dấu độc lập trích từ JSON lá số → (2) Xu hướng thực tế → (3) Điều kiện môi trường/lựa chọn → (4) Lời khuyên hành động. Tuyệt đối không nhắc sao nằm ngoài danh sách cho phép của lá số.',
+    plain_language_mapping: 'Mỗi lời nhận xét đều có căn cứ rõ ràng, giải thích vì sao và kèm gợi ý thiết thực để bạn chủ động cải thiện cuộc sống.',
+  },
+  {
+    id: 'zw8-step7-ethics',
+    step: 7,
+    topic: 'Nguyên tắc Phi Định Mệnh & Nhân văn Học thuật',
+    stars: [],
+    palace: 'all',
+    brightness: 'all',
+    school: 'nam_phai_vn_v1',
+    content: 'Tử Vi mô tả xu hướng khí chất và nhịp thời vận để người xem chủ động tu dưỡng và lựa chọn khôn ngoan, tuyệt đối không hù dọa, không khẳng định định mệnh bất biến về bệnh tật, tuổi thọ, ly hôn hay phá sản.',
+    plain_language_mapping: 'Biết xu hướng để chuẩn bị tốt hơn — vận mệnh luôn mở cho nỗ lực, lựa chọn và cách ứng xử của chính bạn.',
   },
 ];
 
@@ -272,11 +406,32 @@ export function scoreChartAgainstVerification(
 // =========================================================================
 // STEP 7 — OUTPUT ALLOWLIST & GUARDRAIL VALIDATOR (Chống bịa sao & hù dọa)
 // =========================================================================
-const FATALISTIC_PATTERNS = [
-  /chắc chắn sẽ chết/i,
-  /tuyệt mệnh không thể tránh/i,
-  /100%\s*(ly hôn|phá sản|tai nạn)/i,
-  /số phận đã an bài không thể đổi/i,
+const EXTRA_CANONICAL_STAR_NAMES: readonly string[] = [
+  'Thái Tuế', 'Thiếu Dương', 'Tang Môn', 'Thiếu Âm', 'Quan Phù', 'Tử Phù',
+  'Tuế Phá', 'Long Đức', 'Bạch Hổ', 'Phúc Đức', 'Điếu Khách', 'Trực Phù',
+  'Bác Sĩ', 'Lực Sĩ', 'Thanh Long', 'Tiểu Hao', 'Tướng Quân', 'Tấu Thư',
+  'Phi Liêm', 'Hỷ Thần', 'Bệnh Phù', 'Đại Hao', 'Phục Binh', 'Quan Phủ',
+  'Tràng Sinh', 'Mộc Dục', 'Quan Đới', 'Lâm Quan', 'Đế Vượng',
+];
+
+const ALL_KNOWN_STAR_NAMES: readonly string[] = Array.from(
+  new Set([
+    ...STARS_REGISTRY.map((r) => r.name),
+    ...EXTRA_CANONICAL_STAR_NAMES,
+  ]),
+).filter((name) => name.length >= 4);
+
+const FATALISTIC_PATTERNS: readonly RegExp[] = [
+  /chắc chắn sẽ chết/gi,
+  /tuyệt mệnh không thể tránh/gi,
+  /100%\s*(?:ly hôn|phá sản|tai nạn|thất bại)/gi,
+  /số phận đã an bài không thể đổi/gi,
+  /chắc chắn\s*(?:ly hôn|phá sản|tai nạn|bệnh nặng|đổ vỡ)/gi,
+  /(?:yểu mệnh|đoản thọ)\s*(?:khó tránh|chắc chắn)/gi,
+  /tuyệt tự\s*(?:không có con)?/gi,
+  /khắc chết\s*(?:chồng|vợ|cha|mẹ|con)/gi,
+  /cô độc suốt đời không thể đổi/gi,
+  /định mệnh bất biến không thể cứu vãn/gi,
 ];
 
 export function validateEightStepOutput(
@@ -315,9 +470,7 @@ export function validateEightStepOutput(
   allowedStars.add(chart.thanChu);
 
   const hallucinatedStars: string[] = [];
-  for (const reg of STARS_REGISTRY) {
-    const regName = reg.name;
-    if (regName.length < 4) continue;
+  for (const regName of ALL_KNOWN_STAR_NAMES) {
     if (!allowedStars.has(regName) && generatedText.includes(regName)) {
       hallucinatedStars.push(regName);
     }
@@ -326,9 +479,9 @@ export function validateEightStepOutput(
   const fatalisticMatches: string[] = [];
   let sanitizedText = generatedText;
   for (const re of FATALISTIC_PATTERNS) {
-    const m = sanitizedText.match(re);
-    if (m) {
-      fatalisticMatches.push(m[0]);
+    const matches = sanitizedText.match(re);
+    if (matches && matches.length > 0) {
+      fatalisticMatches.push(...matches);
       sanitizedText = sanitizedText.replace(
         re,
         'có xu hướng cần chủ động thận trọng và điều chỉnh sớm',

@@ -45,6 +45,7 @@ import {
 } from './relationships';
 import {
   NatalChartSchemaV1,
+  ZiWeiEightStepBundleSchemaV1,
   type NatalChartJsonV1,
   type PalaceJsonV1,
   type PalaceStarJsonV1,
@@ -772,7 +773,9 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     },
   };
 
-  draftChart.eightStepData = computeEightStepBundle(draftChart);
+  const eightStepBundle = computeEightStepBundle(draftChart);
+  ZiWeiEightStepBundleSchemaV1.parse(eightStepBundle);
+  draftChart.eightStepData = eightStepBundle;
   draftChart.validationReport = validateZiWeiChart(draftChart);
   return draftChart;
 }

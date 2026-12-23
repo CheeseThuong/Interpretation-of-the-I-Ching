@@ -18,6 +18,7 @@ import {
   VERIFICATION_CHECKLIST,
   ZIWEI_EIGHT_STEP_RAG_CHUNKS,
   ZIWEI_PLAIN_LANGUAGE_GLOSSARY,
+  ZiWeiEightStepBundleSchemaV1,
   buildAdjacentHourCharts,
   calculateZiWeiChart,
   scoreChartAgainstVerification,
@@ -418,6 +419,33 @@ describe('6. 8-Step ZiWei Engine Pre-Computation, RAG & Verification', () => {
     expect(score.scorePct).toBeLessThanOrEqual(100);
   });
 
+  it('places 105-112 canonical stars, validates 8-step JSON via Zod, and shifts early Tý (23:00-23:59) to next day', () => {
+    const dayChart = calculateZiWeiChart({ ...SAMPLE_INPUT, hour: 22, minute: 30 });
+    const earlyTyChart = calculateZiWeiChart({ ...SAMPLE_INPUT, hour: 23, minute: 30 });
+
+    expect(dayChart.canonicalJson.audit.starCount).toBeGreaterThanOrEqual(105);
+    expect(dayChart.canonicalJson.audit.starCount).toBeLessThanOrEqual(112);
+    expect(earlyTyChart.canonicalJson.audit.starCount).toBeGreaterThanOrEqual(105);
+    expect(earlyTyChart.canonicalJson.audit.starCount).toBeLessThanOrEqual(112);
+
+    // 23:00-23:59 (giờ Tý sớm) shifts to the next calendar day under Nam Phái rules
+    expect(earlyTyChart.pillars.hour.branch).toBe('Tý');
+    expect(earlyTyChart.lunarDate.day).toBe(dayChart.lunarDate.day + 1);
+
+    // Zod Single Source of Truth validation on 8-step bundle
+    expect(ZiWeiEightStepBundleSchemaV1.safeParse(dayChart.eightStepData).success).toBe(true);
+    expect(ZiWeiEightStepBundleSchemaV1.safeParse(earlyTyChart.eightStepData).success).toBe(true);
+    expect(dayChart.validationReport.overallStatus).toBe('PASS');
+
+    // Expanded 8-layer RAG corpus covers Steps 0..7 and >=18 glossary entries
+    const coveredSteps = new Set(ZIWEI_EIGHT_STEP_RAG_CHUNKS.map((c) => c.step));
+    for (let step = 0; step <= 7; step++) {
+      expect(coveredSteps.has(step), `missing RAG layer for step ${step}`).toBe(true);
+    }
+    expect(ZIWEI_EIGHT_STEP_RAG_CHUNKS.length).toBeGreaterThanOrEqual(16);
+    expect(ZIWEI_PLAIN_LANGUAGE_GLOSSARY.length).toBeGreaterThanOrEqual(18);
+  });
+
   it('enforces scoped star allowlist & sanitizes fatalistic wording in validateEightStepOutput', () => {
     const chart = calculateZiWeiChart(SAMPLE_INPUT);
     const menh = chart.palaces.find((p) => p.isMenh)!;
@@ -442,13 +470,15 @@ describe('6. 8-Step ZiWei Engine Pre-Computation, RAG & Verification', () => {
     expect(outsideStar).toBeDefined();
     const check = validateEightStepOutput(
       chart,
-      `Cung Mệnh có sao ${outsideStar!.name} và chắc chắn sẽ chết nếu không cẩn thận.`,
+      `Cung Mệnh có sao ${outsideStar!.name}, chắc chắn sẽ chết và chắc chắn ly hôn, khắc chết chồng.`,
       'menh',
     );
     expect(check.valid).toBe(false);
     expect(check.hallucinatedStars).toContain(outsideStar!.name);
-    expect(check.fatalisticMatches.length).toBeGreaterThan(0);
+    expect(check.fatalisticMatches.length).toBeGreaterThanOrEqual(3);
     expect(check.sanitizedText).not.toContain('chắc chắn sẽ chết');
+    expect(check.sanitizedText).not.toContain('chắc chắn ly hôn');
+    expect(check.sanitizedText).not.toContain('khắc chết chồng');
     expect(ZIWEI_PLAIN_LANGUAGE_GLOSSARY.length).toBeGreaterThanOrEqual(10);
     expect(ZIWEI_EIGHT_STEP_RAG_CHUNKS.length).toBeGreaterThanOrEqual(7);
   });

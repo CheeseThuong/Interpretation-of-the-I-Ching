@@ -10,6 +10,7 @@
  */
 
 import { getFlankingBranches, getOppositeBranch, getTrineBranches } from './relationships';
+import { ZiWeiEightStepBundleSchemaV1 } from './schema';
 import type { PalaceData, ZiWeiChart } from './types';
 
 export type ValidationSeverity = 'CRITICAL' | 'ERROR' | 'WARNING' | 'UNSUPPORTED' | 'PASS';
@@ -226,7 +227,19 @@ export function validateZiWeiChart(chart: ZiWeiChart): ChartValidationReport {
     'ZW_LUU_NIEN',
   );
 
-  // 9. School support & Leap month convention warning
+  // 9. 8-Step Pre-Computation Zod Schema Verification
+  const eightStepParsed = chart.eightStepData
+    ? ZiWeiEightStepBundleSchemaV1.safeParse(chart.eightStepData)
+    : null;
+  check(
+    Boolean(eightStepParsed && eightStepParsed.success),
+    'VAL_EIGHT_STEP_SCHEMA',
+    'ERROR',
+    'Dữ liệu tiền xử lý 8 bước chưa đạt chuẩn schema Zod (thiếu bước hoặc sai cấu trúc).',
+    'ZW_EIGHT_STEP_SSOT',
+  );
+
+  // 10. School support & Leap month convention warning
   check(
     chart.ruleProfile.schoolId === 'nam_phai_vn_v1',
     'VAL_SCHOOL_SUPPORTED',

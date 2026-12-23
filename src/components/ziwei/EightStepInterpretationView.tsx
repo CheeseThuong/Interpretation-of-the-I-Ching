@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   BookOpen,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -11,7 +13,6 @@ import {
   GitBranch,
   Layers,
   ShieldCheck,
-  Sparkles,
   Target,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -478,7 +479,7 @@ export const EightStepInterpretationView: React.FC<EightStepInterpretationViewPr
 
           <div className="oriental-card space-y-3 p-5">
             <h3 className="m-0 flex items-center gap-2 font-serif text-base font-bold text-foreground">
-              <Sparkles className="size-4 text-primary" />
+              <Award className="size-4 text-primary" aria-hidden="true" />
               Bước 2B · Cách Cục Kinh Điển & Kiểm Tra Điều Kiện Phá Cách
             </h3>
 
@@ -724,7 +725,7 @@ export const EightStepInterpretationView: React.FC<EightStepInterpretationViewPr
         <section className="oriental-card space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="m-0 flex items-center gap-2 font-serif text-base font-bold text-foreground">
-              <Sparkles className="size-4 text-primary" />
+              <CalendarClock className="size-4 text-primary" aria-hidden="true" />
               Bước 5 · Vận Hạn 3 Tầng Năm {es.step5TemporalStack.targetYear} ({es.step5TemporalStack.lunarAge} tuổi âm)
             </h3>
             <Badge variant="outline">
@@ -859,6 +860,21 @@ export const EightStepInterpretationView: React.FC<EightStepInterpretationViewPr
               );
             })}
           </div>
+
+          {(() => {
+            const currentScore = verificationScores.find((v) => v.option.slot === 'current')?.result.scorePct ?? 100;
+            if (checkedVerifyIds.length >= 2 && currentScore < 60) {
+              return (
+                <div className="flex items-start gap-2 rounded-xl border border-cinnabar/45 bg-cinnabar-soft p-3 text-xs text-cinnabar-text">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong>Gợi ý khảo lại giờ sinh:</strong> Giờ hiện tại mới khớp {currentScore}% với các dấu mốc bạn chọn. Hãy so sánh trực tiếp <strong>Giờ liền trước (−2h)</strong> và <strong>Giờ liền sau (+2h)</strong> bên dưới trước khi đọc vận hạn tương lai.
+                  </div>
+                </div>
+              );
+            }
+            return null;
+          })()}
 
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
             {verificationScores.map(({ option, result }) => {

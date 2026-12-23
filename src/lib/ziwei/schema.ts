@@ -125,8 +125,189 @@ export const NatalChartSchemaV1 = z.object({
   }),
   palaces: z.array(PalaceSchemaV1).length(12),
   audit: z.object({
-    starCount: z.number().int().min(100),
+    starCount: z.number().int().min(105).max(112),
     rulesVersion: z.string().min(1),
+  }),
+});
+
+/* ============================================================================
+   8-STEP PRE-COMPUTATION ZOD SCHEMA (Single Source of Truth)
+============================================================================ */
+
+export const Step0BorderlineSchemaV1 = z.object({
+  isBorderlineHour: z.boolean(),
+  minutesToBoundary: z.number().int().min(0).max(120),
+  birthClockLabel: z.string().min(4),
+  currentHourBranch: z.string().min(1),
+  reason: z.string().min(1),
+});
+
+export const RulerStarDetailSchemaV1 = z.object({
+  role: z.enum(['Mệnh Chủ', 'Thân Chủ']),
+  starName: z.string().min(1),
+  palaceKey: z.string().nullable(),
+  palaceName: z.string().min(1),
+  branch: z.string().min(1),
+  brightness: z.string().min(1),
+  directMalefics: z.array(z.string()),
+  hasTuan: z.boolean(),
+  hasTriet: z.boolean(),
+  statusSummary: z.string().min(1),
+});
+
+export const Step1FoundationSchemaV1 = z.object({
+  amDuongLy: z.enum(['Âm Dương Thuận Lý', 'Âm Dương Nghịch Lý']),
+  amDuongNote: z.string().min(1),
+  majorDirection: z.enum(['Thuận chiều kim đồng hồ', 'Nghịch chiều kim đồng hồ']),
+  cucMenhRelation: z.object({
+    type: z.enum(['Cục sinh Mệnh', 'Mệnh sinh Cục', 'Cục khắc Mệnh', 'Mệnh khắc Cục', 'Tỷ hòa']),
+    summary: z.string().min(1),
+  }),
+  napAmVsMenhBranch: z.object({
+    napAmElement: FiveElementSchema,
+    menhBranchElement: FiveElementSchema,
+    relationLabel: z.string().min(1),
+    summary: z.string().min(1),
+  }),
+  menhChuDetail: RulerStarDetailSchemaV1,
+  thanChuDetail: RulerStarDetailSchemaV1,
+  thanPalace: z.object({
+    palaceKey: z.string().min(1),
+    palaceName: z.string().min(1),
+    branch: z.string().min(1),
+    meaningSummary: z.string().min(1),
+  }),
+  tuanTrietSummary: z.object({
+    tuanLabel: z.string().min(1),
+    trietLabel: z.string().min(1),
+    tuanPalaces: z.array(z.string()).length(2),
+    trietPalaces: z.array(z.string()).length(2),
+    note: z.string().min(1),
+  }),
+});
+
+export const FourPartInsightSchemaV1 = z.object({
+  signals: z.array(z.string().min(1)).min(2),
+  practicalTendency: z.string().min(1),
+  contextCondition: z.string().min(1),
+  actionAdvice: z.string().min(1),
+});
+
+export const ZiWeiEightStepBundleSchemaV1 = z.object({
+  step0Borderline: Step0BorderlineSchemaV1,
+  step1Foundation: Step1FoundationSchemaV1,
+  step2PalaceStructures: z
+    .array(
+      z.object({
+        palaceKey: z.string().min(1),
+        palaceName: z.string().min(1),
+        branch: z.string().min(1),
+        stem: z.string().min(1),
+        element: FiveElementSchema,
+        majorStars: z.array(z.string()),
+        secondaryStars: z.array(z.string()),
+        tuHoaTags: z.array(z.string()),
+        hasTuan: z.boolean(),
+        hasTriet: z.boolean(),
+        tamHopPalaces: z.array(z.string()).length(2),
+        xungChieuPalace: z.string().min(1),
+        nhiHopPalace: z.string().min(1),
+        giapCungPalaces: z.tuple([z.string().min(1), z.string().min(1)]),
+        giapCungNotes: z.array(z.string()),
+        isVoChinhDieu: z.boolean(),
+        borrowedMajorStars: z.array(z.any()),
+        vcdEvaluation: z
+          .object({
+            hasTuanTrietGuard: z.boolean(),
+            hasNhatNguyetBright: z.boolean(),
+            hasSoloMalefic: z.boolean(),
+            verdict: z.string().min(1),
+          })
+          .optional(),
+      }),
+    )
+    .length(12),
+  step2ClassicalPatterns: z.array(
+    z.object({
+      patternId: z.string().min(1),
+      name: z.string().min(1),
+      isBroken: z.boolean(),
+      breakReasons: z.array(z.string()),
+    }).passthrough(),
+  ),
+  step3LifeDomains: z
+    .array(
+      z.object({
+        domainId: z.string().min(1),
+        title: z.string().min(1),
+        primaryPalaceKey: z.string().min(1),
+        primaryPalaceName: z.string().min(1),
+        satellitePalaces: z.array(
+          z.object({
+            key: z.string().min(1),
+            name: z.string().min(1),
+            highlight: z.string().min(1),
+          }),
+        ),
+        plainSummary: z.string().min(1),
+        academicSummary: z.string().min(1),
+        fourPart: FourPartInsightSchemaV1,
+      }),
+    )
+    .length(9),
+  step4TuHoaNetwork: z.object({
+    birthYearTuHoa: z
+      .array(
+        z.object({
+          type: TuHoaKindSchema,
+          starName: z.string().min(1),
+          palaceKey: z.string().nullable(),
+          palaceName: z.string().min(1),
+          plainMeaning: z.string().min(1),
+        }),
+      )
+      .length(4),
+    palacePhiHoaMatrix: z
+      .array(
+        z.object({
+          sourcePalaceKey: z.string().min(1),
+          sourcePalaceName: z.string().min(1),
+          sourceStem: z.string().min(1),
+          flights: z.array(z.any()).length(4),
+        }),
+      )
+      .length(12),
+    selfTransformations: z.array(z.any()),
+  }),
+  step5TemporalStack: z.object({
+    targetYear: z.number().int(),
+    lunarAge: z.number().int().min(1),
+    activeMajorPeriod: z.any().nullable(),
+    annualOverlay: z.object({
+      yearPillarLabel: z.string().min(1),
+      luuThaiTuePalace: z.string().min(1),
+      luuLocTonPalace: z.string().min(1),
+      luuKinhDuongPalace: z.string().min(1),
+      luuDaLaPalace: z.string().min(1),
+      luuThienMaPalace: z.string().min(1),
+      luuKhocHuPalaces: z.tuple([z.string().min(1), z.string().min(1)]),
+      luuTangHoPalaces: z.tuple([z.string().min(1), z.string().min(1)]),
+      luuTuHoa: z.array(z.any()).length(4),
+    }),
+    tieuHanPalaceName: z.string().min(1),
+    monthlyHighlights: z.array(z.any()).length(12),
+    resonanceTriggers: z.array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string().min(1),
+        palaceName: z.string().min(1),
+        layerCount: z.number().int().min(2),
+        layersInvolved: z.array(z.string()).min(2),
+        nature: z.enum(['Cát hội tụ', 'Áp lực hội tụ', 'Đan xen chuyển hóa']),
+        detail: z.string().min(1),
+        advice: z.string().min(1),
+      }),
+    ),
   }),
 });
 
