@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -35,7 +35,7 @@ export const ThinkingAccordion: React.FC<ThinkingAccordionProps> = ({
         <AccordionItem value="think" className="border-b-0">
           <AccordionTrigger className="px-4 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground">
             <span className="inline-flex items-center gap-2">
-              <Sparkles
+              <Compass
                 aria-hidden="true"
                 className={cn(
                   'size-3.5 text-gold-soft',

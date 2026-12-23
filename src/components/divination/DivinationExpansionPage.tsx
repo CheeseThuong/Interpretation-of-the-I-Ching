@@ -8,7 +8,7 @@ import {
   LayoutGrid,
   List,
   RotateCcw,
-  Sparkles,
+  ScrollText,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -370,7 +370,7 @@ const DivinationExpansionPage: React.FC = () => {
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <Sparkles className="size-3.5" />
+            <ScrollText className="size-3.5" aria-hidden="true" />
             Mai Hoa Dịch Số
           </button>
           <button
@@ -585,7 +585,7 @@ const DivinationExpansionPage: React.FC = () => {
             {/* Explicit Action Toolbar */}
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
               <Button type="button" onClick={handleCastMeiHuaNow} className="min-h-[44px] px-5 text-xs font-semibold">
-                <Sparkles className="mr-1.5 size-4" />
+                <ScrollText className="mr-1.5 size-4" aria-hidden="true" />
                 Lập Quẻ Mai Hoa
               </Button>
               <Button type="button" variant="outline" onClick={handleRandomMeiHuaNumbers} className="min-h-[44px] text-xs">

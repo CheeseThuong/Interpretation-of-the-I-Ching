@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshCw, Sparkles, Star } from 'lucide-react';
+import { Compass, RefreshCw, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { HEXAGRAMS_FULL } from '@/data/hexagramsFull';
@@ -101,7 +101,7 @@ export const DailyOracleCard: React.FC = () => {
             Tĩnh tâm 3 giây, nghĩ về công việc hoặc tâm thế bạn muốn soi sáng hôm nay, rồi chạm nút bên dưới để rút 1 tấm thẻ Kinh Dịch dành riêng cho ngày hôm nay.
           </p>
           <Button type="button" size="lg" onClick={handleDrawFirstOfDay} className="h-11 rounded-xl px-6 text-xs font-semibold">
-            <Sparkles className="mr-1.5 size-4" />
+            <Compass className="mr-1.5 size-4" aria-hidden="true" />
             Rút Thông Điệp Hôm Nay (1 Chạm)
           </Button>
         </div>

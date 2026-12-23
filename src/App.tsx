@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 import Header, { type TabType } from './components/Header';
 import HeroSection from './components/sections/HeroSection';
 import HomeDailySection from './components/sections/HomeDailySection';
@@ -16,6 +16,7 @@ import { useGlobalConfig } from './hooks/useGlobalConfig';
 import { AudioProvider } from './contexts/AudioContext';
 import { isTarotEnabled } from './config/features';
 import GoldenAmbientEffect from './components/effects/GoldenAmbientEffect';
+import { RoyalPageBackdropWatermark } from './components/ui/RoyalWatermarks';
 
 const ZiWeiWorkspacePage = lazy(() => import('./components/ziwei/ZiWeiWorkspacePage'));
 const KinhDichPage = lazy(() => import('./components/KinhDichPage'));
@@ -152,6 +153,7 @@ const App: React.FC = () => {
   return (
     <AudioProvider>
     <TooltipProvider>
+      <RoyalPageBackdropWatermark />
       <GoldenAmbientEffect enabled={effectsEnabled} />
       <Header
         activeTab={activeTab}
@@ -178,7 +180,7 @@ const App: React.FC = () => {
           >
             <div className="mx-auto flex w-[min(var(--container),100%)] items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                <Sparkles className="size-3.5 shrink-0 text-primary" />
+                <Bell className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="truncate font-medium">{bannerText}</span>
               </div>
               <button
@@ -194,7 +196,7 @@ const App: React.FC = () => {
         );
       })()}
 
-      <main id="main-content" className="min-h-[82dvh]">
+      <main id="main-content" className="relative z-[1] min-h-[82dvh]">
         {activeTab === 'home' && (
           <div className="fade-in">
             <HeroSection

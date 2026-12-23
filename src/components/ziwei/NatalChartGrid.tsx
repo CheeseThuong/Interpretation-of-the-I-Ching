@@ -14,7 +14,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { PalaceData, PalaceKey, PlacedStar, ZiWeiChart } from '@/lib/ziwei';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
+import { ThienBanMandalaWatermark } from '@/components/ui/RoyalWatermarks';
 import { cn } from '@/lib/utils';
+
+const ELEMENT_TOKEN_COLOR: Record<string, string> = {
+  Kim: 'var(--el-kim)',
+  Mộc: 'var(--el-moc)',
+  Thủy: 'var(--el-thuy)',
+  Hỏa: 'var(--el-hoa)',
+  Thổ: 'var(--el-tho)',
+};
 
 /**
  * Traditional 4×4 ZiWei Grid Coordinates (row 0..3, col 0..3) for each Earthly Branch (0=Tý .. 11=Hợi):
@@ -304,7 +313,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
         aria-pressed={isSelected}
         aria-label={`Cung ${p.palaceName} tại ${p.branch}`}
         className={cn(
-          'relative flex min-h-[220px] cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left transition-all',
+          'relative flex min-h-[220px] cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left transition-[transform,opacity,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none',
           'bg-card hover:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           isSelected && 'z-10 border-2 border-primary bg-primary/10 shadow-md',
           !isSelected && isTrine && 'border-gold bg-accent/45',
@@ -337,7 +346,10 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
               )}
             </div>
             <div className="text-[0.63rem] text-muted-foreground">
-              {p.stem} {p.branch} · {p.element}
+              {p.stem} {p.branch} ·{' '}
+              <span className="font-semibold" style={{ color: ELEMENT_TOKEN_COLOR[p.element] }}>
+                {p.element}
+              </span>
             </div>
           </div>
           <span className="shrink-0 rounded bg-card-soft px-1.5 py-0.5 text-[0.64rem] font-semibold text-foreground">
@@ -568,11 +580,12 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       {/* Center 2×2: Thiên Bàn / Thông tin Mệnh Chủ */}
       <div
         className={cn(
-          'oriental-card-gold flex flex-col justify-between p-4',
+          'oriental-card-gold relative overflow-hidden flex flex-col justify-between p-4',
           force4Col ? 'col-span-2 row-span-2' : 'col-span-1 sm:col-span-2 lg:col-span-2 lg:row-span-2',
         )}
       >
-        <div>
+        <ThienBanMandalaWatermark />
+        <div className="relative z-[1]">
           <div className="flex items-start justify-between gap-2 border-b border-border pb-2.5">
             <div>
               <p className="m-0 text-[0.68rem] font-bold tracking-[0.18em] text-gold-soft uppercase">
@@ -640,7 +653,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
           </p>
         </div>
 
-        <div className="mt-3 space-y-2 border-t border-border pt-2.5 text-xs">
+        <div className="relative z-[1] mt-3 space-y-2 border-t border-border pt-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span>
               Năm luận giải: <strong>{chart.annualLayer.targetYear}</strong> (

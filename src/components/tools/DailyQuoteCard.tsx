@@ -10,6 +10,7 @@ import {
   type QuoteCategory,
 } from '@/data/dailyQuotes';
 import { useZenAudio } from '@/contexts/AudioContext';
+import { RoyalCornerFiligree } from '@/components/ui/RoyalWatermarks';
 import { cn } from '@/lib/utils';
 
 export const DailyQuoteCard: React.FC<{ className?: string }> = ({ className }) => {
@@ -49,10 +50,11 @@ export const DailyQuoteCard: React.FC<{ className?: string }> = ({ className }) 
         className,
       )}
     >
-      {/* Subtle Royal Calligraphy Watermark */}
+      {/* Subtle Royal Filigree & Calligraphy Watermark */}
+      <RoyalCornerFiligree position="top-right" />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -right-3 -bottom-5 select-none font-cjk text-[7.5rem] leading-none text-gold/10"
+        className="pointer-events-none absolute -right-3 -bottom-5 select-none font-cjk text-[7.5rem] leading-none text-gold/[0.055]"
       >
         {meta.sealChar}
       </span>

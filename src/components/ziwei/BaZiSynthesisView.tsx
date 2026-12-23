@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Scale, Sparkles } from 'lucide-react';
+import { Compass, Scale } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { calculateBaZiChart, synthesizeZiWeiAndBaZi } from '@/lib/bazi';
 import type { ZiWeiChart } from '@/lib/ziwei';
@@ -162,7 +162,7 @@ export const BaZiSynthesisView: React.FC<BaZiSynthesisViewProps> = ({ chart, pro
           {synthesis.axes.map((ax) => (
             <div key={ax.topicId} className="oriental-card space-y-3 p-5 text-xs leading-relaxed">
               <div className="inline-flex items-center gap-1.5 font-heading text-base font-bold text-foreground">
-                <Sparkles className="size-4 text-gold-soft" />
+                <Compass className="size-4 text-gold-soft" aria-hidden="true" />
                 {ax.topicTitle}
               </div>
 

@@ -24,7 +24,7 @@ const ReadingSection: React.FC = () => {
       <div className="container">
         <div className="section-title reveal">
           <p className="eyebrow">Tính năng 01</p>
-          <h2>Luận quẻ bằng AI theo ngữ cảnh</h2>
+          <h2>Luận quẻ theo ngữ cảnh</h2>
           <p>
             Người dùng không chỉ bấm random. Hệ thống hỏi mục tiêu, lĩnh vực,
             cảm xúc hiện tại và mức rủi ro để diễn giải quẻ sát tình huống hơn.
@@ -93,7 +93,7 @@ const ReadingSection: React.FC = () => {
                 </p>
               </div>
               <div className="mini-card">
-                <p className="small-title amber">Diễn giải AI</p>
+                <p className="small-title amber">Diễn giải chuyên sâu</p>
                 <p id="readingSummary">
                   {reading.theme} Với câu hỏi thuộc nhóm "{reading.field}", nên ưu tiên hành động
                   có kiểm soát, ghi rõ điều kiện thành công và tránh quyết định khi cảm xúc đang

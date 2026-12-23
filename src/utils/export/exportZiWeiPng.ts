@@ -113,14 +113,28 @@ export function buildZiWeiChartSvg(chart: ZiWeiChart): string {
     `);
   }
 
-  // Center 2×2 Thiên Bàn Panel
+  // Center 2×2 Thiên Bàn Panel with self-contained Royal Mandala & Lotus SVG Watermark (5% opacity)
   const cx = PAD + cellW;
   const cy = PAD + cellH;
   const cw = cellW * 2;
   const ch = cellH * 2;
+  const midX = cx + cw / 2;
+  const midY = cy + ch / 2;
+  const mandalaPetals = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
+    .map(
+      (deg) =>
+        `<path d="M${midX} ${midY - 210} C${midX + 20} ${midY - 160} ${midX + 20} ${midY - 115} ${midX} ${midY - 76} C${midX - 20} ${midY - 115} ${midX - 20} ${midY - 160} ${midX} ${midY - 210} Z" fill="none" stroke="${EXPORT_PALETTE.gold}" stroke-width="1.3" transform="rotate(${deg} ${midX} ${midY})" />`,
+    )
+    .join('');
 
   const centerPanel = `
     <rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="${EXPORT_PALETTE.paper}" stroke="${EXPORT_PALETTE.gold}" stroke-width="2" />
+    <g opacity="0.055">
+      <circle cx="${midX}" cy="${midY}" r="222" fill="none" stroke="${EXPORT_PALETTE.gold}" stroke-width="1.6" />
+      <circle cx="${midX}" cy="${midY}" r="160" fill="none" stroke="${EXPORT_PALETTE.gold}" stroke-width="1.2" />
+      <circle cx="${midX}" cy="${midY}" r="96" fill="none" stroke="${EXPORT_PALETTE.gold}" stroke-width="1.1" />
+      ${mandalaPetals}
+    </g>
     <text x="${cx + cw / 2}" y="${cy + 52}" text-anchor="middle" font-size="14" font-weight="700" fill="${EXPORT_PALETTE.goldText}" letter-spacing="3">CHU DỊCH THƯ VIỆN · THIÊN BÀN</text>
     <text x="${cx + cw / 2}" y="${cy + 94}" text-anchor="middle" font-size="27" font-weight="700" fill="${EXPORT_PALETTE.ink}">${escapeXml(chart.input.fullName || 'Lá Số Tử Vi Đẩu Số')}</text>
     <text x="${cx + cw / 2}" y="${cy + 126}" text-anchor="middle" font-size="14" fill="${EXPORT_PALETTE.cinnabar}" font-weight="600">${escapeXml(`${chart.yinYangGender} (${chart.canonicalJson.thienBan.thuanNghich}) · ${chart.pillars.year.label} · ${chart.banMenh.name} · ${chart.cuc.name}`)}</text>

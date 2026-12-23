@@ -12,8 +12,8 @@ import {
   Pause,
   Play,
   RotateCcw,
+  ScrollText,
   ShieldCheck,
-  Sparkles,
   Square,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -659,7 +659,7 @@ export const AdvancedReportView: React.FC<AdvancedReportViewProps> = ({
                     ) : rec.state === 'error' ? (
                       <AlertTriangle className="size-4 text-destructive" />
                     ) : (
-                      <Sparkles className="size-4 text-gold-soft" />
+                      <ScrollText className="size-4 text-gold-soft" aria-hidden="true" />
                     )}
                     <strong className="font-heading text-sm text-foreground">{spec.title}</strong>
                     {rec.state === 'done' && (

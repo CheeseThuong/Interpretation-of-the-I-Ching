@@ -1,7 +1,7 @@
 {
   "name": "Chu Dịch Thư Viện — Tử Vi, Bát Tự, Kinh Dịch & Phong Thủy",
   "short_name": "Chu Dịch",
-  "description": "Nền tảng nghiên cứu Tử Vi Đẩu Số 108 sao, Ngày Giờ Đẹp 0–100%, Phong Thủy Số, La Bàn Bát Trạch, Thần Số Học, Kinh Dịch Lục Hào cùng kho cổ thư Offline 4/4 và AI Miễn Phí Cục Bộ.",
+  "description": "Nền tảng nghiên cứu Tử Vi Đẩu Số 108 sao, Ngày Giờ Đẹp 0–100%, Phong Thủy Số, La Bàn Bát Trạch, Thần Số Học, Kinh Dịch Lục Hào cùng kho cổ thư và lịch vạn niên cá nhân hóa.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

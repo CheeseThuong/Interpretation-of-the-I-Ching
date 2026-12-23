@@ -11,7 +11,6 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
-  Sparkles,
   Square,
   Star,
   UserCheck,
@@ -395,7 +394,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   onClick={() => triggerSelectedPalace(false)}
                   className="shrink-0 bg-primary text-xs text-primary-foreground"
                 >
-                  <Sparkles className="mr-1.5 size-3.5" />
+                  <BookOpen className="mr-1.5 size-3.5" aria-hidden="true" />
                   Luận giải cung {target.palaceName}
                 </Button>
               </div>
@@ -600,7 +599,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     onClick={() => triggerStarFocus(inspectedStar, false)}
                     className="shrink-0 bg-primary text-[11px] text-primary-foreground"
                   >
-                    <Sparkles className="mr-1 size-3" />
+                    <Star className="mr-1 size-3" aria-hidden="true" />
                     Luận sao chuyên sâu
                   </Button>
                 </div>
@@ -766,7 +765,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     onClick={() => triggerSelectedPalace(false)}
                     className="text-xs"
                   >
-                    <Sparkles className="mr-1.5 size-3.5" />
+                    <BookOpen className="mr-1.5 size-3.5" aria-hidden="true" />
                     Luận cung {target.palaceName}
                   </Button>
                 )}

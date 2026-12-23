@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRightLeft, RotateCcw, Sparkles, Users } from 'lucide-react';
+import { ArrowRightLeft, RotateCcw, Scale, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -216,7 +216,7 @@ export const HopBanView: React.FC<HopBanViewProps> = ({ chartA, profileId }) => 
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button type="submit" size="sm" className="h-9 px-4 text-xs font-semibold">
-              <Sparkles className="mr-1.5 size-3.5" />
+              <Scale className="mr-1.5 size-3.5" aria-hidden="true" />
               Đối Chiếu Hợp Bàn
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={handleResetHopBan} className="h-9 text-xs">

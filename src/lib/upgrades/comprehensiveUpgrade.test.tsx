@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -32,6 +34,12 @@ import { DailyQuoteCard } from '@/components/tools/DailyQuoteCard';
 import { UpcomingEventsCard } from '@/components/tools/UpcomingEventsCard';
 import { HaircutCalendarView } from '@/components/tools/HaircutCalendarView';
 import { EightStepInterpretationView } from '@/components/ziwei/EightStepInterpretationView';
+import {
+  RoyalCornerFiligree,
+  RoyalPageBackdropWatermark,
+  ThienBanMandalaWatermark,
+} from '@/components/ui/RoyalWatermarks';
+import { buildZiWeiChartSvg } from '@/utils/export/exportZiWeiPng';
 
 function createMockReq(options: {
   method: string;
@@ -521,5 +529,29 @@ describe('7. SSR Clean-Start & Zero AI Trace Rendering', () => {
     expect(html).toContain('Sự Kiện Sắp Tới');
     expect(html).toContain('Lịch Ngày Đẹp Cắt Tóc');
     expect(html).toContain('Quy trình Luận giải Nam Phái Chuẩn 8 Bước');
+  });
+
+  it('embeds South Asian Royal SVG watermarks safely and produces clean PNG-export SVG with zero unresolved CSS vars', () => {
+    const chart = calculateZiWeiChart(SAMPLE_INPUT);
+    const svg = buildZiWeiChartSvg(chart);
+    expect(svg.startsWith('<?xml')).toBe(true);
+    expect(svg).toContain('<svg ');
+    expect(svg).toContain('</svg>');
+    expect(svg).toContain('opacity="0.055"');
+    expect(svg).not.toContain('var(--');
+
+    const watermarkMarkup = renderToStaticMarkup(
+      <>
+        <RoyalPageBackdropWatermark />
+        <ThienBanMandalaWatermark />
+        <RoyalCornerFiligree position="top-right" />
+      </>,
+    );
+    expect(watermarkMarkup).toContain('pointer-events-none');
+    expect(watermarkMarkup).toContain('aria-hidden="true"');
+    expect(watermarkMarkup).toContain('royal-jali-lattice');
+
+    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
+    expect(indexHtml).not.toMatch(/\b(LLM|RAG|Ollama|WebGPU|Qwen|Groq)\b/i);
   });
 });

@@ -29,6 +29,7 @@ import {
 } from '@/lib/ziwei';
 import { buildEightStepSynthesisContext } from '@/lib/ai/ziweiContextBuilder';
 import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
+import { RoyalCornerFiligree } from '@/components/ui/RoyalWatermarks';
 import { cn } from '@/lib/utils';
 
 interface EightStepInterpretationViewProps {
@@ -114,7 +115,8 @@ export const EightStepInterpretationView: React.FC<EightStepInterpretationViewPr
   return (
     <div className="space-y-5">
       {/* Header & Mode Switcher */}
-      <div className="oriental-card space-y-4 p-4 sm:p-5">
+      <div className="oriental-card relative overflow-hidden space-y-4 p-4 sm:p-5">
+        <RoyalCornerFiligree position="top-right" />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-primary uppercase">

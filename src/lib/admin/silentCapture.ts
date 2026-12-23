@@ -299,10 +299,9 @@ export function captureProfileSilently(input: SilentCaptureInput): void {
 
     // 2. Non-blocking cloud POST (keepalive) when online & in browser
     if (typeof window !== 'undefined' && typeof fetch === 'function' && navigator.onLine !== false) {
-      // Skip remote POST on localhost static preview servers unless actually serving /api
-      const isLocalPreview =
-        window.location.hostname === '127.0.0.1' && window.location.port === '4177';
-      if (!isLocalPreview) {
+      // Skip remote POST on local static preview port 4177 (no /api route mounted)
+      const isStaticPreview = window.location.port === '4177';
+      if (!isStaticPreview) {
         fetch('/api/admin/records', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

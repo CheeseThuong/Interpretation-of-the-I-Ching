@@ -18,7 +18,7 @@ const HexagramLineStack: React.FC<HexagramLineStackProps> = ({ lines, movingLine
       {ordered.map((type, ri) => {
         const lineNo = 6 - ri;
         const isMoving = movingLines.includes(lineNo);
-        const barClass = isMoving ? 'bg-[#d71920] shadow-[0_0_10px_rgba(215,25,32,0.6)]' : 'bg-foreground/60';
+        const barClass = isMoving ? 'bg-cinnabar shadow-[0_0_10px_var(--crimson-border)]' : 'bg-foreground/60';
         return (
           <div key={lineNo} className="flex w-full max-w-[220px] items-center gap-3">
             <span className="w-4 shrink-0 text-right text-[0.7rem] text-muted-foreground">{lineNo}</span>
@@ -30,7 +30,7 @@ const HexagramLineStack: React.FC<HexagramLineStackProps> = ({ lines, movingLine
                 <div className={cn('h-2.5 flex-1 rounded-full', barClass)} />
               </div>
             )}
-            <span className={cn('w-10 shrink-0 text-[0.65rem] font-bold text-[#d71920]', !isMoving && 'invisible')}>động</span>
+            <span className={cn('w-10 shrink-0 text-[0.65rem] font-bold text-cinnabar-text', !isMoving && 'invisible')}>động</span>
           </div>
         );
       })}
@@ -51,7 +51,7 @@ const LucHaoTable: React.FC<{ title: string; details: LineDetail[] }> = ({ title
       </thead>
       <tbody>
         {[...details].reverse().map((item) => (
-          <tr key={item.lineNo} className={cn('border-t border-border/60', item.moving && 'font-bold text-[#d71920]')}>
+          <tr key={item.lineNo} className={cn('border-t border-border/60', item.moving && 'font-bold text-cinnabar-text')}>
             <td className="px-2 py-1.5">{item.lineNo}</td>
             <td className="px-2 py-1.5">{item.lineType === 'yang' ? '━━' : '━  ━'}</td>
             <td className="px-2 py-1.5">{item.selfOrResponse}</td>
@@ -114,10 +114,10 @@ export const HexagramChart: React.FC<HexagramChartProps> = ({
 
       {/* Quẻ Biến */}
       <div className="rounded-2xl border border-border bg-card p-5">
-        <p className="text-[0.72rem] font-black uppercase tracking-[0.2em] text-[#a0b8ff]">
+        <p className="text-[0.72rem] font-black uppercase tracking-[0.2em] text-[var(--el-thuy)]">
           Quẻ Biến · Số {state.changedInfo.no}
         </p>
-        <h3 className="mt-1 font-heading text-2xl text-[#a0b8ff]">
+        <h3 className="mt-1 font-heading text-2xl text-[var(--el-thuy)]">
           {changedFull?.symbol ? `${changedFull.symbol} ` : ''}
           {state.changedInfo.name}
         </h3>
@@ -132,9 +132,9 @@ export const HexagramChart: React.FC<HexagramChartProps> = ({
         </p>
         {changedFull?.judgment && (
           <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm leading-relaxed">
-            <p><span className="font-bold text-[#a0b8ff]">Thoán từ: </span>{changedFull.judgment}</p>
+            <p><span className="font-bold text-[var(--el-thuy)]">Thoán từ: </span>{changedFull.judgment}</p>
             {changedFull.image && (
-              <p><span className="font-bold text-[#a0b8ff]">Tượng: </span>{changedFull.image}</p>
+              <p><span className="font-bold text-[var(--el-thuy)]">Tượng: </span>{changedFull.image}</p>
             )}
           </div>
         )}

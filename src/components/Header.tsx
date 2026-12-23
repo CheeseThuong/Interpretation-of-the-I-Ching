@@ -139,7 +139,7 @@ const Header: React.FC<HeaderProps> = ({
                   ? 'Chuyển sang Giấy Cổ (Light Mode)'
                   : 'Chuyển sang Huyền Mặc (Dark Mode)'
               }
-              className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold sm:size-11"
+              className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold"
             >
               {theme === 'dark' ? (
                 <Sun className="size-4 text-gold" aria-hidden="true" />
@@ -155,7 +155,7 @@ const Header: React.FC<HeaderProps> = ({
                     variant="outline"
                     size="icon"
                     aria-label={menuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
-                    className="size-10 rounded-xl lg:hidden"
+                    className="size-11 rounded-xl lg:hidden"
                   />
                 }
               >

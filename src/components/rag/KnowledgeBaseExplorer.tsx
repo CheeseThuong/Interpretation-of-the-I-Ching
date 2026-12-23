@@ -13,7 +13,6 @@ import {
   Package,
   Search,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -918,7 +917,7 @@ const KnowledgeBaseExplorer: React.FC = () => {
                         onClick={() => void triggerLocalQwenExplain('translate')}
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
                       >
-                        {aiLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                        {aiLoading ? <Loader2 className="size-3.5 animate-spin" /> : <BookOpen className="size-3.5" aria-hidden="true" />}
                         Dịch Hán Việt &amp; Chú Giải
                       </button>
                       <button

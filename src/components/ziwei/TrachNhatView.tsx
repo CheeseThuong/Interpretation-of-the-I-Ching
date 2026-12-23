@@ -9,8 +9,8 @@ import {
   Image as ImageIcon,
   Info,
   ShieldAlert,
-  Sparkles,
   Star,
+  SunMedium,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -472,7 +472,7 @@ export const TrachNhatView: React.FC<TrachNhatViewProps> = ({ chart, profileId }
               </div>
               <div>
                 <div className="inline-flex items-center gap-1 text-[10px] font-bold text-gold-soft uppercase">
-                  <Sparkles className="size-3" /> Màu &amp; Số Hài Hòa
+                  <SunMedium className="size-3" aria-hidden="true" /> Màu &amp; Số Hài Hòa
                 </div>
                 <div className="mt-0.5 font-semibold text-foreground">
                   {d.luckyColors.slice(0, 2).join(', ')} · Số {d.luckyNumbers.join(', ')}

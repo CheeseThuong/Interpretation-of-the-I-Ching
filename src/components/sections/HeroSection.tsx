@@ -4,9 +4,10 @@ import {
   BookOpen,
   Compass,
   Database,
+  Landmark,
   Layers,
   Scale,
-  Sparkles,
+  ScrollText,
 } from 'lucide-react';
 import { computeManualHexagramState } from '../../utils/hexagram';
 import { computeDivinationCalendar } from '../../utils/lunarCalendar';
@@ -17,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { BlurFade } from '../ui/BlurFade';
 import { SplitTextReveal } from '../ui/SplitTextReveal';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { RoyalCornerFiligree } from '../ui/RoyalWatermarks';
 
 interface HeroSectionProps {
   onTuViClick?: () => void;
@@ -52,7 +54,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
       tag: 'Mệnh Lý Trọng Tâm',
       title: 'Tử Vi Đẩu Số & Bát Tự',
       desc: 'Lập lá số 12 cung Nam Phái, biểu đồ liên cung, báo cáo 12 chương × 4 tầng, Hợp Bàn và Trạch Nhật.',
-      icon: Sparkles,
+      icon: Landmark,
       action: onTuViClick,
     },
     {
@@ -117,7 +119,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
                 className="h-12 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_6px_18px_rgba(158,27,27,0.24)] transition hover:opacity-92"
                 onClick={() => onTuViClick?.()}
               >
-                <Sparkles className="mr-1.5 size-4" aria-hidden="true" />
+                <Landmark className="mr-1.5 size-4" aria-hidden="true" />
                 Lập lá số Tử Vi
               </Button>
               <Button
@@ -167,7 +169,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
                     className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-[1.03] dark:brightness-90 dark:contrast-105"
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
-                  <div className="absolute right-3.5 bottom-2.5 left-3.5 flex flex-wrap items-center justify-between gap-2 text-[0.74rem] font-medium text-[#F8F5EE]">
+                  <div className="absolute right-3.5 bottom-2.5 left-3.5 flex flex-wrap items-center justify-between gap-2 text-[0.74rem] font-medium text-primary-foreground">
                     <span className="font-cjk tracking-widest">一陰一陽之謂道 · Phú Xuân Sơn Cư Đồ</span>
                     <span className="rounded-md bg-black/50 px-2.5 py-0.5 backdrop-blur-xs">
                       {calendarToday.solarTermHint}
@@ -179,7 +181,8 @@ const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           {/* Right Column: Neo-Oriental Sample Hexagram Scroll Card */}
-          <aside className="reveal oriental-card-gold relative p-5 sm:p-7">
+          <aside className="reveal oriental-card-gold relative overflow-hidden p-5 sm:p-7">
+            <RoyalCornerFiligree position="top-right" />
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div className="min-w-0">
                 <p className="m-0 text-[0.7rem] font-bold tracking-[0.18em] text-gold-soft uppercase">
@@ -221,7 +224,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({
             {/* Today's Astronomical Stem-Branch Bar */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5 text-xs text-muted-foreground tabular-nums">
               <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-                <Sparkles className="size-3.5 text-gold" aria-hidden="true" />
+                <ScrollText className="size-3.5 text-gold" aria-hidden="true" />
                 Tứ trụ hiện tại:
               </span>
               <span>

@@ -2,15 +2,21 @@ import React, { useState } from 'react';
 import type { TarotSynthesis, KinhDichSynthesis, SignalType, PositionAnalysis } from '../../lib/readings/synthesis';
 
 const SIGNAL: Record<SignalType, { label: string; color: string; bg: string }> = {
-  proceed:     { label: 'Tiến hành',      color: '#4ade80', bg: 'rgba(74,222,128,0.12)'   },
-  wait:        { label: 'Nên chờ',        color: '#fbbf24', bg: 'rgba(251,191,36,0.12)'   },
-  avoid:       { label: 'Cần thận trọng', color: '#f87171', bg: 'rgba(248,113,113,0.12)'  },
-  conditional: { label: 'Có điều kiện',   color: '#a78bfa', bg: 'rgba(167,139,250,0.12)'  },
-  unclear:     { label: 'Chưa rõ',        color: '#94a3b8', bg: 'rgba(148,163,184,0.12)'  },
-  reflection:  { label: 'Chiêm nghiệm',   color: '#67e8f9', bg: 'rgba(103,232,249,0.12)'  },
+  proceed:     { label: 'Tiến hành',      color: 'var(--status-success)', bg: 'var(--status-success-soft)' },
+  wait:        { label: 'Nên chờ',        color: 'var(--status-warning)', bg: 'var(--status-warning-soft)' },
+  avoid:       { label: 'Cần thận trọng', color: 'var(--status-danger)',  bg: 'var(--status-danger-soft)' },
+  conditional: { label: 'Có điều kiện',   color: 'var(--gold)',           bg: 'var(--amber-light)' },
+  unclear:     { label: 'Chưa rõ',        color: 'var(--text-muted)',     bg: 'var(--bg-card-soft)' },
+  reflection:  { label: 'Chiêm nghiệm',   color: 'var(--status-info)',    bg: 'var(--status-info-soft)' },
 };
 
-const POSITION_COLORS = ['#a78bfa','#f87171','#fbbf24','#4ade80','#60a5fa'];
+const POSITION_COLORS = [
+  'var(--gold)',
+  'var(--cinnabar)',
+  'var(--status-warning)',
+  'var(--status-success)',
+  'var(--status-info)',
+];
 
 const Div = () => <div style={{ height:'1px', background:'linear-gradient(90deg,transparent,rgba(212,175,55,0.3),transparent)', margin:'18px 0' }} />;
 const Lbl: React.FC<{ t: string }> = ({ t }) => <div style={{ fontSize:'0.68rem', textTransform:'uppercase', letterSpacing:'1.5px', color:'rgba(212,175,55,0.55)', marginBottom:'5px' }}>{t}</div>;
@@ -37,8 +43,8 @@ const PositionCard: React.FC<{ pa: PositionAnalysis; idx: number; defaultOpen: b
           <div style={{ fontSize:'0.68rem', color:accentColor, textTransform:'uppercase', letterSpacing:'1.2px', marginBottom:'3px' }}>
             Vị trí {idx+1} — {pa.positionLabel}
           </div>
-          <div style={{ fontSize:'1rem', color:'#fff', fontWeight:600 }}>
-            {pa.cardNameVi} <span style={{ fontWeight:400, fontSize:'0.85rem', color: pa.orientation==='reversed'?'#f87171':'#4ade80' }}>({pa.orientation==='reversed'?'NGƯỢC':'XUÔI'})</span>
+          <div style={{ fontSize:'1rem', color:'var(--text-primary)', fontWeight:600 }}>
+            {pa.cardNameVi} <span style={{ fontWeight:400, fontSize:'0.85rem', color: pa.orientation==='reversed' ? 'var(--status-danger)' : 'var(--status-success)' }}>({pa.orientation==='reversed'?'NGƯỢC':'XUÔI'})</span>
           </div>
         </div>
         <span style={{ color:'rgba(212,175,55,0.6)', fontSize:'0.85rem', flexShrink:0 }}>{open?'▲':'▼'}</span>
@@ -69,7 +75,7 @@ const PositionCard: React.FC<{ pa: PositionAnalysis; idx: number; defaultOpen: b
           </div>
 
           {/* meaning for question */}
-          <div style={{ padding:'12px 14px', borderRadius:'8px', background:`rgba(${accentColor.replace('#','').match(/../g)!.map(x=>parseInt(x,16)).join(',')},0.08)`, marginBottom:'12px', border:`1px solid rgba(${accentColor.replace('#','').match(/../g)!.map(x=>parseInt(x,16)).join(',')},0.2)` }}>
+          <div style={{ padding:'12px 14px', borderRadius:'8px', background:'var(--bg-card-soft)', marginBottom:'12px', border:'1px solid var(--border-gold)' }}>
             <Lbl t="Liên quan đến câu hỏi của bạn" />
             <p style={{ margin:0, fontSize:'0.93rem', lineHeight:1.75, color:'rgba(255,255,255,0.9)', fontWeight:500 }}>{pa.meaningForUserQuestion}</p>
           </div>
@@ -100,7 +106,7 @@ export const TarotSynthesisDisplay: React.FC<{ synthesis: TarotSynthesis }> = ({
       {/* Section 1: overview + signal */}
       <Wrap>
         <div style={{ display:'flex', alignItems:'center', gap:'14px', marginBottom:'18px' }}>
-          <h4 style={{ margin:0, color:'var(--amber,#d4af37)', fontFamily:'"Playfair Display",serif', fontSize:'1.3rem' }}>Tổng Hợp Trải Bài</h4>
+          <h4 style={{ margin:0, color:'var(--gold)', fontFamily:'"Noto Serif",serif', fontSize:'1.3rem' }}>Tổng Hợp Trải Bài</h4>
           <div style={{ flex:1, height:'1px', background:'linear-gradient(90deg,rgba(212,175,55,0.4),transparent)' }} />
           <Badge s={synthesis.mainSignal} />
         </div>
@@ -126,7 +132,7 @@ export const TarotSynthesisDisplay: React.FC<{ synthesis: TarotSynthesis }> = ({
       {hasFull && (
         <Wrap>
           <div style={{ display:'flex', alignItems:'center', gap:'14px', marginBottom:'18px' }}>
-            <h4 style={{ margin:0, color:'var(--amber,#d4af37)', fontFamily:'"Playfair Display",serif', fontSize:'1.2rem' }}>Vai Trò Từng Lá</h4>
+            <h4 style={{ margin:0, color:'var(--gold)', fontFamily:'"Noto Serif",serif', fontSize:'1.2rem' }}>Vai Trò Từng Lá</h4>
             <div style={{ flex:1, height:'1px', background:'linear-gradient(90deg,rgba(212,175,55,0.3),transparent)' }} />
           </div>
           {synthesis.positionAnalyses.map((pa, i) => (
@@ -138,7 +144,7 @@ export const TarotSynthesisDisplay: React.FC<{ synthesis: TarotSynthesis }> = ({
       {/* Section 3: advice + tension */}
       <Wrap>
         <div style={{ display:'flex', alignItems:'center', gap:'14px', marginBottom:'18px' }}>
-          <h4 style={{ margin:0, color:'var(--amber,#d4af37)', fontFamily:'"Playfair Display",serif', fontSize:'1.2rem' }}>Lời Khuyên Phù Hợp</h4>
+          <h4 style={{ margin:0, color:'var(--gold)', fontFamily:'"Noto Serif",serif', fontSize:'1.2rem' }}>Lời Khuyên Phù Hợp</h4>
           <div style={{ flex:1, height:'1px', background:'linear-gradient(90deg,rgba(212,175,55,0.3),transparent)' }} />
         </div>
 
@@ -161,7 +167,7 @@ export const TarotSynthesisDisplay: React.FC<{ synthesis: TarotSynthesis }> = ({
 export const KinhDichSynthesisDisplay: React.FC<{ synthesis: KinhDichSynthesis }> = ({ synthesis }) => (
   <Wrap>
     <div style={{ display:'flex', alignItems:'center', gap:'14px', marginBottom:'18px' }}>
-      <h4 style={{ margin:0, color:'var(--amber,#d4af37)', fontFamily:'"Playfair Display",serif', fontSize:'1.3rem' }}>Tổng Hợp Quẻ</h4>
+      <h4 style={{ margin:0, color:'var(--gold)', fontFamily:'"Noto Serif",serif', fontSize:'1.3rem' }}>Tổng Hợp Quẻ</h4>
       <div style={{ flex:1, height:'1px', background:'linear-gradient(90deg,rgba(212,175,55,0.4),transparent)' }} />
       <Badge s={synthesis.mainSignal} />
     </div>

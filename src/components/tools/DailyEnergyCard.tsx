@@ -6,7 +6,7 @@ import {
   Compass,
   Image as ImageIcon,
   ShieldAlert,
-  Sparkles,
+  SunMedium,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -52,7 +52,7 @@ export const DailyEnergyCard: React.FC<DailyEnergyCardProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3.5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-gold-soft uppercase">
-            <Sparkles className="size-3.5 text-primary" />
+            <SunMedium className="size-3.5 text-primary" aria-hidden="true" />
             Vận Trình Hôm Nay · {chart ? `Cá Nhân Hóa Cho ${chart.input.fullName || 'Mệnh Chủ'}` : 'Lịch Năng Lượng Hôm Nay'}
           </div>
           <h2 className="m-0 font-heading text-lg font-bold text-foreground sm:text-xl">

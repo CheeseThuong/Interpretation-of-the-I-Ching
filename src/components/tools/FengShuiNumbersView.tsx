@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Award,
   Car,
   CheckCircle2,
+  Compass,
   Image as ImageIcon,
   Phone,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -198,7 +199,7 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-gold-soft uppercase">
-              <Sparkles className="size-4 text-primary" />
+              <Award className="size-4 text-primary" aria-hidden="true" />
               Phong Thủy Số Cá Nhân Hóa · Chấm Điểm Minh Bạch 0–100%
             </div>
             <h2 className="m-0 font-heading text-xl font-bold text-foreground sm:text-2xl">
@@ -377,7 +378,7 @@ export const FengShuiNumbersView: React.FC<FengShuiNumbersViewProps> = ({
               </div>
               <div className="flex items-end gap-2">
                 <Button type="submit" className="h-11 flex-1 rounded-xl px-5 text-xs font-semibold md:flex-none">
-                  <Sparkles className="mr-1.5 size-4" />
+                  <Compass className="mr-1.5 size-4" aria-hidden="true" />
                   Chấm điểm SĐT
                 </Button>
                 <Button type="button" variant="outline" onClick={handleResetPhone} className="h-11 rounded-xl px-3 text-xs">

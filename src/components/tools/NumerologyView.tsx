@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Hash, RotateCcw, Sparkles, UserCheck } from 'lucide-react';
+import { AlertTriangle, Award, Compass, Hash, RotateCcw, UserCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -193,7 +193,7 @@ export const NumerologyView: React.FC<NumerologyViewProps> = ({ chart }) => {
               </div>
               <div className="flex items-end gap-1.5">
                 <Button type="submit" size="sm" className="h-9 px-4 text-xs font-semibold">
-                  <Sparkles className="mr-1.5 size-3.5" />
+                  <Compass className="mr-1.5 size-3.5" aria-hidden="true" />
                   Xem Thần Số Học
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={handleReset} className="h-9 px-2.5 text-xs">
@@ -253,7 +253,7 @@ export const NumerologyView: React.FC<NumerologyViewProps> = ({ chart }) => {
           <div className="oriental-card-gold flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5 text-xs">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 font-bold text-gold-soft uppercase">
-                <Sparkles className="size-4 text-primary" />
+                <Award className="size-4 text-primary" aria-hidden="true" />
                 Năm Cá Nhân {profile.targetYear}
               </div>
               <h3 className="m-0 font-heading text-lg font-bold text-foreground">

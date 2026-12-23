@@ -8,12 +8,12 @@ interface Props {
 }
 
 const SIGNAL = {
-  proceed:     { label: 'Có thể tiến hành', color: '#4ade80', bg: 'rgba(74,222,128,0.1)' },
-  wait:        { label: 'Nên chờ thêm',     color: '#fbbf24', bg: 'rgba(251,191,36,0.1)' },
-  avoid:       { label: 'Không nên vội',    color: '#f87171', bg: 'rgba(248,113,113,0.1)' },
-  unclear:     { label: 'Chưa đủ rõ',       color: '#94a3b8', bg: 'rgba(148,163,184,0.1)' },
-  conditional: { label: 'Có điều kiện',     color: '#a78bfa', bg: 'rgba(167,139,250,0.1)' },
-  reflection:  { label: 'Phản chiếu',       color: '#60a5fa', bg: 'rgba(96,165,250,0.1)' },
+  proceed:     { label: 'Có thể tiến hành', color: 'var(--status-success)', bg: 'rgba(74,222,128,0.1)' },
+  wait:        { label: 'Nên chờ thêm',     color: 'var(--status-warning)', bg: 'rgba(251,191,36,0.1)' },
+  avoid:       { label: 'Không nên vội',    color: 'var(--status-danger)', bg: 'rgba(248,113,113,0.1)' },
+  unclear:     { label: 'Chưa đủ rõ',       color: 'var(--text-muted)', bg: 'rgba(148,163,184,0.1)' },
+  conditional: { label: 'Có điều kiện',     color: 'var(--gold)', bg: 'rgba(167,139,250,0.1)' },
+  reflection:  { label: 'Phản chiếu',       color: 'var(--status-info)', bg: 'rgba(96,165,250,0.1)' },
 };
 
 /* ── shared primitives ─────────────────────────────────────────── */
@@ -41,14 +41,14 @@ const DailyLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => (
       <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', textTransform:'uppercase', letterSpacing:'1px', marginBottom:'12px' }}>
         Thông điệp chính hôm nay
       </div>
-      <p style={{ fontSize:'1.3rem', lineHeight:'1.7', color:'#fff', fontWeight:'500', margin:0 }}>
+      <p style={{ fontSize:'1.3rem', lineHeight:'1.7', color:'var(--text-primary)', fontWeight:'500', margin:0 }}>
         {r.directAnswer}
       </p>
     </GlassBox>
 
     {/* Năng lượng / mood */}
     <GlassBox style={{ border:'1px solid rgba(167,139,250,0.2)' }}>
-      <div style={{ fontSize:'0.75rem', color:'#a78bfa', textTransform:'uppercase', letterSpacing:'1px', marginBottom:'10px' }}>
+      <div style={{ fontSize:'0.75rem', color:'var(--gold)', textTransform:'uppercase', letterSpacing:'1px', marginBottom:'10px' }}>
         Năng lượng / Mood trong ngày
       </div>
       <p style={{ margin:0, fontSize:'1.05rem', lineHeight:'1.7' }}>{r.quickSummary}</p>
@@ -62,7 +62,7 @@ const DailyLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => (
     {/* Việc nên làm / Điều nên tránh */}
     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))', gap:'20px' }}>
       <div className="glass-box" style={{ padding:'22px' }}>
-        <h5 style={{ color:'#4ade80', marginBottom:'14px', display:'flex', alignItems:'center', gap:'8px' }}>
+        <h5 style={{ color:'var(--status-success)', marginBottom:'14px', display:'flex', alignItems:'center', gap:'8px' }}>
           <span>✓</span> Việc nên làm
         </h5>
         <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'8px' }}>
@@ -70,7 +70,7 @@ const DailyLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => (
         </ul>
       </div>
       <div className="glass-box" style={{ padding:'22px' }}>
-        <h5 style={{ color:'#f87171', marginBottom:'14px', display:'flex', alignItems:'center', gap:'8px' }}>
+        <h5 style={{ color:'var(--status-danger)', marginBottom:'14px', display:'flex', alignItems:'center', gap:'8px' }}>
           <span>✕</span> Điều nên tránh
         </h5>
         <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'8px' }}>
@@ -82,11 +82,11 @@ const DailyLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => (
     {/* Điều nên chú ý */}
     {r.decisionChecklist?.length > 0 && (
       <GlassBox style={{ border:'1px solid rgba(251,191,36,0.15)' }}>
-        <h5 style={{ color:'#fbbf24', marginBottom:'14px' }}>Điều nên chú ý hôm nay</h5>
+        <h5 style={{ color:'var(--status-warning)', marginBottom:'14px' }}>Điều nên chú ý hôm nay</h5>
         <div style={{ display:'flex', flexDirection:'column', gap:'8px' }}>
           {r.decisionChecklist.map((item,i) => (
             <div key={i} style={{ display:'flex', gap:'10px', fontSize:'0.92rem', opacity:0.9 }}>
-              <span style={{ color:'#fbbf24', flexShrink:0 }}>✦</span> {item}
+              <span style={{ color:'var(--status-warning)', flexShrink:0 }}>✦</span> {item}
             </div>
           ))}
         </div>
@@ -96,7 +96,7 @@ const DailyLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => (
     {/* Lưu ý năng lượng */}
     {r.riskNotes?.length > 0 && (
       <GlassBox style={{ background:'rgba(251,191,36,0.04)', border:'1px solid rgba(251,191,36,0.1)' }}>
-        <h5 style={{ color:'#fbbf24', marginBottom:'12px' }}>Lưu ý về năng lượng</h5>
+        <h5 style={{ color:'var(--status-warning)', marginBottom:'12px' }}>Lưu ý về năng lượng</h5>
         <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
           {r.riskNotes.map((n,i) => <li key={i} style={{ fontSize:'0.9rem' }}>{n}</li>)}
         </ul>
@@ -116,7 +116,7 @@ const DailyLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => (
 );
 
 /* ── FIVE-CARD layout ──────────────────────────────────────────── */
-const POSITION_COLORS = ['#a78bfa','#f87171','#fbbf24','#4ade80','#60a5fa'];
+const POSITION_COLORS = ['var(--gold)','var(--status-danger)','var(--status-warning)','var(--status-success)','var(--status-info)'];
 
 const FiveCardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
   const cards: TarotCardReading[] = r.positionAnalyses ?? [];
@@ -133,7 +133,7 @@ const FiveCardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
             {sig.label}
           </span>
         </div>
-        <p style={{ fontSize:'1.1rem', lineHeight:'1.7', color:'#fff', margin:0 }}>{r.directAnswer}</p>
+        <p style={{ fontSize:'1.1rem', lineHeight:'1.7', color:'var(--text-primary)', margin:0 }}>{r.directAnswer}</p>
       </GlassBox>
 
       {/* Diễn giải từng vị trí */}
@@ -142,19 +142,19 @@ const FiveCardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
           <SectionHead title="Diễn giải theo từng vị trí" />
           <div style={{ display:'flex', flexDirection:'column', gap:'18px' }}>
             {cards.map((card, i) => (
-              <div key={i} className="glass-box" style={{ padding:'22px', borderLeft:`4px solid ${POSITION_COLORS[i] ?? '#a78bfa'}` }}>
+              <div key={i} className="glass-box" style={{ padding:'22px', borderLeft:`4px solid ${POSITION_COLORS[i] ?? 'var(--gold)'}` }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:'10px', flexWrap:'wrap', gap:'8px' }}>
                   <div>
                     <span style={{ fontSize:'0.72rem', color:POSITION_COLORS[i], textTransform:'uppercase', letterSpacing:'1px', display:'block', marginBottom:'4px' }}>
                       Vị trí {i+1} — {card.positionLabel}
                     </span>
-                    <h5 style={{ margin:0, fontSize:'1.05rem', color:'#fff' }}>{card.cardName}</h5>
+                    <h5 style={{ margin:0, fontSize:'1.05rem', color:'var(--text-primary)' }}>{card.cardName}</h5>
                   </div>
                   <div style={{ display:'flex', gap:'8px', alignItems:'center' }}>
                     {SIGNAL[card.practicalSignal as keyof typeof SIGNAL] && (
                       <Tag color={SIGNAL[card.practicalSignal as keyof typeof SIGNAL].color} bg={SIGNAL[card.practicalSignal as keyof typeof SIGNAL].bg} label={SIGNAL[card.practicalSignal as keyof typeof SIGNAL].label} />
                     )}
-                    <span style={{ fontSize:'0.78rem', color: card.orientation === 'reversed' ? '#f87171' : '#4ade80', fontWeight:'bold' }}>
+                    <span style={{ fontSize:'0.78rem', color: card.orientation === 'reversed' ? 'var(--status-danger)' : 'var(--status-success)', fontWeight:'bold' }}>
                       {card.orientation === 'reversed' ? 'NGƯỢC' : 'XUÔI'}
                     </span>
                   </div>
@@ -186,24 +186,24 @@ const FiveCardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
           <SectionHead title="Checklist & Hành động" />
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))', gap:'20px' }}>
             <GlassBox style={{ border:'1px solid rgba(167,139,250,0.2)' }}>
-              <h5 style={{ color:'#a78bfa', marginBottom:'14px' }}>Điểm cần kiểm tra</h5>
+              <h5 style={{ color:'var(--gold)', marginBottom:'14px' }}>Điểm cần kiểm tra</h5>
               <div style={{ display:'flex', flexDirection:'column', gap:'8px' }}>
                 {r.decisionChecklist.map((item,i) => (
                   <div key={i} style={{ display:'flex', gap:'8px', fontSize:'0.9rem' }}>
-                    <span style={{ color:'#a78bfa', flexShrink:0 }}>•</span> {item}
+                    <span style={{ color:'var(--gold)', flexShrink:0 }}>•</span> {item}
                   </div>
                 ))}
               </div>
             </GlassBox>
             <div style={{ display:'flex', flexDirection:'column', gap:'16px' }}>
               <GlassBox style={{ padding:'20px' }}>
-                <h5 style={{ color:'#4ade80', marginBottom:'12px' }}>✓ Lời khuyên thực tế</h5>
+                <h5 style={{ color:'var(--status-success)', marginBottom:'12px' }}>✓ Lời khuyên thực tế</h5>
                 <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
                   {r.practicalAdvice.map((a,i) => <li key={i} style={{ fontSize:'0.9rem', lineHeight:'1.6' }}>{a}</li>)}
                 </ul>
               </GlassBox>
               <GlassBox style={{ padding:'20px' }}>
-                <h5 style={{ color:'#f87171', marginBottom:'12px' }}>✕ Rủi ro cần tránh</h5>
+                <h5 style={{ color:'var(--status-danger)', marginBottom:'12px' }}>✕ Rủi ro cần tránh</h5>
                 <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
                   {r.thingsToAvoid.map((a,i) => <li key={i} style={{ fontSize:'0.9rem', lineHeight:'1.6' }}>{a}</li>)}
                 </ul>
@@ -216,7 +216,7 @@ const FiveCardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
       {/* Rủi ro từ xu hướng */}
       {r.riskNotes?.length > 0 && (
         <GlassBox style={{ background:'rgba(251,191,36,0.04)', border:'1px solid rgba(251,191,36,0.1)' }}>
-          <h5 style={{ color:'#fbbf24', marginBottom:'12px' }}>⚠ Rủi ro từ xu hướng kết quả</h5>
+          <h5 style={{ color:'var(--status-warning)', marginBottom:'12px' }}>⚠ Rủi ro từ xu hướng kết quả</h5>
           <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
             {r.riskNotes.map((n,i) => <li key={i} style={{ fontSize:'0.9rem' }}>{n}</li>)}
           </ul>
@@ -249,13 +249,13 @@ const StandardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
             {sig.label}
           </span>
         </div>
-        <p style={{ fontSize:'1.25rem', lineHeight:'1.65', color:'#fff', fontWeight:'500', margin:0 }}>{r.directAnswer}</p>
+        <p style={{ fontSize:'1.25rem', lineHeight:'1.65', color:'var(--text-primary)', fontWeight:'500', margin:0 }}>{r.directAnswer}</p>
       </GlassBox>
 
       {/* Context tags */}
       <div style={{ display:'flex', flexWrap:'wrap', gap:'10px' }}>
         <Tag color='var(--text-muted)' bg='rgba(255,255,255,0.05)' label={`#${questionContext.questionType}`} />
-        <Tag color={questionContext.riskLevel === 'high' ? '#f87171' : '#fbbf24'} bg='rgba(255,255,255,0.05)' label={`Risk: ${questionContext.riskLevel.toUpperCase()}`} />
+        <Tag color={questionContext.riskLevel === 'high' ? 'var(--status-danger)' : 'var(--status-warning)'} bg='rgba(255,255,255,0.05)' label={`Risk: ${questionContext.riskLevel.toUpperCase()}`} />
         <Tag color='var(--text-primary)' bg='rgba(255,255,255,0.05)' label={`Độ tin cậy: ${r.confidenceLevel.toUpperCase()}`} />
       </div>
 
@@ -291,7 +291,7 @@ const StandardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
                     {SIGNAL[card.practicalSignal as keyof typeof SIGNAL] && (
                       <Tag color={SIGNAL[card.practicalSignal as keyof typeof SIGNAL].color} bg={SIGNAL[card.practicalSignal as keyof typeof SIGNAL].bg} label={SIGNAL[card.practicalSignal as keyof typeof SIGNAL].label} />
                     )}
-                    <span style={{ fontSize:'0.78rem', color: card.orientation === 'reversed' ? '#f87171' : '#4ade80' }}>
+                    <span style={{ fontSize:'0.78rem', color: card.orientation === 'reversed' ? 'var(--status-danger)' : 'var(--status-success)' }}>
                       {card.orientation === 'reversed' ? 'NGƯỢC' : 'XUÔI'}
                     </span>
                   </div>
@@ -315,13 +315,13 @@ const StandardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
         {/* Checklist */}
         {r.decisionChecklist?.length > 0 && (
           <GlassBox style={{ marginBottom:'20px', border:'1px solid rgba(167,139,250,0.2)' }}>
-            <h5 style={{ color:'#a78bfa', marginBottom:'14px' }}>
+            <h5 style={{ color:'var(--gold)', marginBottom:'14px' }}>
               {questionContext.answerMode === 'emotional_reading' ? '💜 Điểm nên quan sát' : '📋 Checklist quyết định'}
             </h5>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))', gap:'8px' }}>
               {r.decisionChecklist.map((item,i) => (
                 <div key={i} style={{ display:'flex', gap:'8px', fontSize:'0.9rem' }}>
-                  <span style={{ color:'#a78bfa' }}>•</span> {item}
+                  <span style={{ color:'var(--gold)' }}>•</span> {item}
                 </div>
               ))}
             </div>
@@ -331,13 +331,13 @@ const StandardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
         {/* Advice / Avoid */}
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))', gap:'20px', marginBottom:'20px' }}>
           <div className="glass-box" style={{ padding:'20px' }}>
-            <h5 style={{ color:'#4ade80', marginBottom:'14px' }}>✓ Việc nên làm</h5>
+            <h5 style={{ color:'var(--status-success)', marginBottom:'14px' }}>✓ Việc nên làm</h5>
             <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
               {r.practicalAdvice.map((a,i) => <li key={i} style={{ fontSize:'0.9rem', lineHeight:'1.6' }}>{a}</li>)}
             </ul>
           </div>
           <div className="glass-box" style={{ padding:'20px' }}>
-            <h5 style={{ color:'#f87171', marginBottom:'14px' }}>✕ Điều cần tránh</h5>
+            <h5 style={{ color:'var(--status-danger)', marginBottom:'14px' }}>✕ Điều cần tránh</h5>
             <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
               {r.thingsToAvoid.map((a,i) => <li key={i} style={{ fontSize:'0.9rem', lineHeight:'1.6' }}>{a}</li>)}
             </ul>
@@ -347,7 +347,7 @@ const StandardLayout: React.FC<{ r: UnifiedAIReadingResponse }> = ({ r }) => {
         {/* Risk */}
         {r.riskNotes?.length > 0 && (
           <GlassBox style={{ background:'rgba(251,191,36,0.04)', border:'1px solid rgba(251,191,36,0.1)' }}>
-            <h5 style={{ color:'#fbbf24', marginBottom:'12px' }}>
+            <h5 style={{ color:'var(--status-warning)', marginBottom:'12px' }}>
               {questionContext.answerMode === 'emotional_reading' ? '💭 Rủi ro cảm xúc' : '⚠️ Rủi ro & Lưu ý'}
             </h5>
             <ul style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
@@ -384,7 +384,7 @@ const ZodiacPanel: React.FC<{ z: NonNullable<UnifiedAIReadingResponse['zodiacCon
           Cá Nhân Hóa Theo Cung
         </div>
         <div style={{ display:'flex', gap:'8px', flexWrap:'wrap' }}>
-          <span style={{ padding:'3px 12px', borderRadius:'20px', background:'rgba(167,139,250,0.15)', color:'#a78bfa', fontSize:'0.8rem', fontWeight:700 }}>
+          <span style={{ padding:'3px 12px', borderRadius:'20px', background:'rgba(167,139,250,0.15)', color:'var(--gold)', fontSize:'0.8rem', fontWeight:700 }}>
             {z.viName} ({z.zodiacSign})
           </span>
           {z.element && (
@@ -419,8 +419,8 @@ const AIReadingDisplay: React.FC<Props> = ({ response, readingId }) => {
       <div style={{ textAlign:'center', marginBottom:'32px' }}>
         <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:'14px' }}>
           <div className="line-decorator" />
-          <h3 style={{ color:'var(--gold)', fontSize:'1.7rem', margin:0, fontFamily:'"Playfair Display",serif' }}>
-            Thông Điệp Từ AI Oracle
+          <h3 style={{ color:'var(--gold)', fontSize:'1.7rem', margin:0, fontFamily:'"Noto Serif",serif' }}>
+            Thông Điệp Luận Giải Chuyên Sâu
           </h3>
           <div className="line-decorator" />
         </div>

@@ -749,8 +749,8 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                     alt="Ba đồng xu đồng cổ lỗ vuông Trung Hoa dùng gieo quẻ Lục Hào (CC0 — Wikimedia Commons)"
                     className="h-full w-full object-cover object-center dark:brightness-90"
                   />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 text-xs leading-relaxed text-[#F9F6F0]">
-                    <p className="m-0 font-cjk text-sm font-semibold text-[#E5C98B]">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 text-xs leading-relaxed text-primary-foreground">
+                    <p className="m-0 font-cjk text-sm font-semibold text-gold">
                       至誠之道，可以前知 · Chí thành như thần
                     </p>
                     <p className="mt-0.5 mb-0 opacity-90">
@@ -837,7 +837,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                         size="lg"
                         disabled={isFlipping || autoCoins.length >= 6}
                         onClick={tossNextAutoLine}
-                        className="h-11 rounded-xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
+                        className="h-11 rounded-xl bg-foreground px-6 text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-background"
                       >
                         {isFlipping
                           ? 'Đồng xu đang xoay...'
@@ -934,7 +934,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                       type="button"
                       size="lg"
                       onClick={handleManualSubmit}
-                      className="mt-3 h-11 w-full rounded-xl bg-foreground text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
+                      className="mt-3 h-11 w-full rounded-xl bg-foreground text-sm font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-background"
                     >
                       An Quẻ Lục Hào & Xem Kinh Văn
                     </Button>
@@ -1157,7 +1157,7 @@ const KinhDichPage: React.FC<KinhDichPageProps> = ({ defaultMode, onModeChange }
                             type="button"
                             size="sm"
                             onClick={(e) => handleStartStreamingInterpret(e)}
-                            className="h-9 rounded-lg bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-[#141210]"
+                            className="h-9 rounded-lg bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 dark:bg-gold dark:text-background"
                           >
                             <Send className="mr-1.5 size-3.5" />
                             {streamStatus === 'done'

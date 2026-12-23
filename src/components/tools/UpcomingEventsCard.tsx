@@ -7,6 +7,7 @@ import {
   type FastingCalendarMode,
 } from '@/lib/electional/upcomingEventsEngine';
 import { useZenAudio } from '@/contexts/AudioContext';
+import { RoyalCornerFiligree } from '@/components/ui/RoyalWatermarks';
 import { cn } from '@/lib/utils';
 
 interface UpcomingEventsCardProps {
@@ -45,7 +46,8 @@ export const UpcomingEventsCard: React.FC<UpcomingEventsCardProps> = ({
   const displayedEvents = compact ? events.slice(0, 6) : events;
 
   return (
-    <section className="oriental-card space-y-4 p-4 sm:p-6 text-xs">
+    <section className="oriental-card relative overflow-hidden space-y-4 p-4 sm:p-6 text-xs">
+      <RoyalCornerFiligree position="top-right" />
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3.5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.14em] text-gold-soft uppercase">

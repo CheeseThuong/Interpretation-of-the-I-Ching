@@ -284,7 +284,7 @@ const TarotSection: React.FC = () => {
                   <CardContent>
                     <h3 className="mb-2 font-heading text-xl text-gold-soft">{spread.name}</h3>
                     <p className="text-sm text-muted-foreground">{spread.description}</p>
-                    <p className="mt-2.5 text-[0.8rem] text-[#a0b8ff]">Số lá bài: {spread.cardCount}</p>
+                    <p className="mt-2.5 text-[0.8rem] text-[var(--el-thuy)]">Số lá bài: {spread.cardCount}</p>
                   </CardContent>
                 </Card>
               ))}
@@ -373,7 +373,7 @@ const TarotSection: React.FC = () => {
                 onClick={handleShuffle}
                 disabled={isShuffling}
                 size="lg"
-                className="h-12 rounded-2xl bg-gold px-6 text-base font-extrabold text-[#000] hover:bg-gold-soft"
+                className="h-12 rounded-2xl bg-gold px-6 text-base font-extrabold text-primary-foreground hover:bg-gold-soft"
               >
                 {isShuffling ? 'Đang tráo bài...' : 'Tráo bài'}
               </Button>
@@ -422,7 +422,7 @@ const TarotSection: React.FC = () => {
                       'aspect-[2/3] rounded-[4px] border transition-all duration-150',
                       isPicked
                         ? 'scale-90 border-transparent bg-transparent opacity-0'
-                        : 'border-gold-soft/25 bg-gradient-to-br from-[#241a35] to-[#120c1c] hover:-translate-y-0.5 hover:border-gold-soft/70 hover:shadow-[0_0_10px_rgba(212,175,55,0.35)] active:translate-y-0',
+                        : 'border-gold-soft/25 bg-card hover:-translate-y-0.5 hover:border-gold-soft/70 hover:shadow-[var(--shadow-soft)] active:translate-y-0',
                     )}
                   />
                 );
@@ -548,7 +548,7 @@ const TarotSection: React.FC = () => {
                       type="button"
                       onClick={handleGetAIReading}
                       size="lg"
-                      className="h-12 rounded-2xl bg-gold px-6 text-base font-extrabold text-[#000] hover:bg-gold-soft"
+                      className="h-12 rounded-2xl bg-gold px-6 text-base font-extrabold text-primary-foreground hover:bg-gold-soft"
                     >
                       Luận Bài Bằng AI
                     </Button>

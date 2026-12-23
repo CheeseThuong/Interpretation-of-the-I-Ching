@@ -54,7 +54,7 @@ const CanChiPanel: React.FC = () => (
                   'rounded-xl border border-white/10 px-2.5 py-1.5 text-sm font-bold',
                   s.polarity === 'Dương'
                     ? 'bg-gold-soft/15 text-gold-soft'
-                    : 'bg-[rgba(120,160,255,0.12)] text-[#a0b8ff]',
+                    : 'bg-[var(--status-info-soft)] text-[var(--el-thuy)]',
                 )}
               >
                 {s.name} <em className="ml-1 text-xs font-normal not-italic opacity-70">{s.element}</em>
@@ -72,7 +72,7 @@ const CanChiPanel: React.FC = () => (
                   'rounded-xl border border-white/10 px-2.5 py-1.5 text-sm font-bold',
                   b.polarity === 'Dương'
                     ? 'bg-gold-soft/15 text-gold-soft'
-                    : 'bg-[rgba(120,160,255,0.12)] text-[#a0b8ff]',
+                    : 'bg-[var(--status-info-soft)] text-[var(--el-thuy)]',
                 )}
               >
                 {b.name} <em className="ml-1 text-xs font-normal not-italic opacity-70">{b.element}</em>

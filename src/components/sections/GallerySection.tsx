@@ -54,10 +54,10 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onClick }) => {
         )}
         <div className="pointer-events-none absolute inset-0 z-[3] flex items-end bg-gradient-to-t from-black/75 via-black/25 to-transparent p-5 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100">
           <div>
-            <span className="inline-flex items-center rounded-full border border-[#DFC68E]/50 bg-black/50 px-2.5 py-0.5 text-[0.7rem] font-semibold text-[#F4E6C5]">
+            <span className="inline-flex items-center rounded-full border border-border-gold/70 bg-black/55 px-2.5 py-0.5 text-[0.7rem] font-semibold text-primary-foreground">
               {project.tag}
             </span>
-            <h3 className="mt-1.5 mb-0 font-heading text-xl font-bold text-[#F8F5EE]">
+            <h3 className="mt-1.5 mb-0 font-heading text-xl font-bold text-primary-foreground">
               {project.title}
             </h3>
           </div>

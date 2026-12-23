@@ -6,7 +6,6 @@ import {
   Hash,
   Phone,
   Scissors,
-  Sparkles,
   Star,
   Sun,
 } from 'lucide-react';
@@ -125,7 +124,7 @@ export const ExtensionsHubPage: React.FC<ExtensionsHubPageProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-gold-soft uppercase">
-              <Sparkles className="size-3.5 text-primary" />
+              <Compass className="size-3.5 text-primary" aria-hidden="true" />
               Hệ Sinh Thái Phong Thủy &amp; Tiện Ích Đồng Bộ Lá Số
             </div>
             <h1 className="m-0 font-heading text-2xl font-bold text-foreground sm:text-3xl">

@@ -17,6 +17,7 @@ import {
   type HaircutTier,
 } from '@/lib/electional/haircutCalendarEngine';
 import type { ZiWeiChart } from '@/lib/ziwei';
+import { RoyalCornerFiligree } from '@/components/ui/RoyalWatermarks';
 import { cn } from '@/lib/utils';
 
 interface HaircutCalendarViewProps {
@@ -86,7 +87,8 @@ export const HaircutCalendarView: React.FC<HaircutCalendarViewProps> = ({ chart 
   return (
     <div className="space-y-5">
       {/* Header + Date Selector + Optional Birth Year Personalization */}
-      <div className="oriental-card-gold space-y-4 p-4 sm:p-5 text-xs">
+      <div className="oriental-card-gold relative overflow-hidden space-y-4 p-4 sm:p-5 text-xs">
+        <RoyalCornerFiligree position="top-right" />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 font-bold tracking-wider text-gold-soft uppercase">

@@ -44,6 +44,21 @@
   --border-soft: rgba(74, 38, 28, 0.13);
   --border-gold: rgba(194, 145, 46, 0.48);
 
+  /* Five-Element & Semantic Status Tokens (WCAG AA >= 4.5:1 on Giấy Dó #FBF7F0 / #FFFDF8) */
+  --el-kim: #6B5B3E;
+  --el-moc: #24633E;
+  --el-thuy: #1D4E78;
+  --el-hoa: #9E1B1B;
+  --el-tho: #8A5A14;
+  --status-success: #1F6B43;
+  --status-success-soft: rgba(31, 107, 67, 0.11);
+  --status-warning: #8A5A14;
+  --status-warning-soft: rgba(138, 90, 20, 0.12);
+  --status-danger: #9E1B1B;
+  --status-danger-soft: rgba(158, 27, 27, 0.11);
+  --status-info: #1D4E78;
+  --status-info-soft: rgba(29, 78, 120, 0.11);
+
   --bg: var(--bg-main);
   --white: #ffffff;
   --black: #2B1814;
@@ -140,6 +155,21 @@
 
   --border-soft: rgba(240, 203, 120, 0.14);
   --border-gold: rgba(223, 176, 76, 0.42);
+
+  /* Five-Element & Semantic Status Tokens (WCAG AA >= 4.5:1 on Huyền Mặc #120B0A / #1E1412) */
+  --el-kim: #E6D5B8;
+  --el-moc: #7AD49E;
+  --el-thuy: #8DC2F2;
+  --el-hoa: #FCA5A5;
+  --el-tho: #F0CB78;
+  --status-success: #7AD49E;
+  --status-success-soft: rgba(122, 212, 158, 0.14);
+  --status-warning: #F0CB78;
+  --status-warning-soft: rgba(240, 203, 120, 0.14);
+  --status-danger: #FCA5A5;
+  --status-danger-soft: rgba(252, 165, 165, 0.16);
+  --status-info: #8DC2F2;
+  --status-info-soft: rgba(141, 194, 242, 0.14);
 
   --amber-light: rgba(223, 176, 76, 0.16);
   --shadow-soft: 0 18px 42px rgba(0, 0, 0, 0.5);

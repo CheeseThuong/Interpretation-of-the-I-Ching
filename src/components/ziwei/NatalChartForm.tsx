@@ -6,7 +6,6 @@ import {
   MapPin,
   Search,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -853,7 +852,7 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
             disabled={!dateTimeValid || preview.empty || Boolean(preview.error)}
             className="h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:opacity-95"
           >
-            <Sparkles className="mr-2 size-4" />
+            <Compass className="mr-2 size-4" aria-hidden="true" />
             {editingLabel
               ? 'Lưu cập nhật & Lập lại lá số'
               : accuracyMode === 'exact'
