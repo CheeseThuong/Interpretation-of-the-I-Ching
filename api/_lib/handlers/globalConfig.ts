@@ -4,7 +4,7 @@ import {
   enforceApiSecurityGuard,
   sendCacheableJson,
   sendSecureJson,
-} from './_lib/securityGuard.js';
+} from '../securityGuard.js';
 
 const PRIVATE_KEY_PATTERNS = [/password/i, /secret/i, /token/i, /^admin_/i];
 

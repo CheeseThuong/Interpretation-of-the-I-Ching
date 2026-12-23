@@ -13,8 +13,8 @@ import {
   encryptSensitiveField,
   resetSecurityRateLimitsForTests,
 } from '../../../api/_lib/securityGuard';
-import adminAuthHandler from '../../../api/admin/auth';
-import adminRecordsHandler from '../../../api/admin/records';
+import adminAuthHandler from '../../../api/_lib/handlers/adminAuth';
+import adminRecordsHandler from '../../../api/_lib/handlers/adminRecords';
 
 function makeMockReq(opts: {
   method?: string;

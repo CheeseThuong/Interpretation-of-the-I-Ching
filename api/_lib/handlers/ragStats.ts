@@ -5,9 +5,9 @@ import {
   enforceApiSecurityGuard,
   sendCacheableJson,
   sendSecureJson,
-} from '../_lib/securityGuard.js';
-import { getRagIndexStatus, getRagManifest } from '../../src/lib/rag/retriever.js';
-import { isRunningOnVercel, resolveCloudAiConfig } from '../../src/lib/ai/cloudProvider.js';
+} from '../securityGuard.js';
+import { getRagIndexStatus, getRagManifest } from '../../../src/lib/rag/retriever.js';
+import { isRunningOnVercel, resolveCloudAiConfig } from '../../../src/lib/ai/cloudProvider.js';
 
 let upstreamPinnedPromise: Promise<unknown> | null = null;
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import healthHandler from '../../../api/ai/health';
-import interpretHandler from '../../../api/ai/interpret';
-import readTarotHandler from '../../../api/read-tarot';
+import healthHandler from '../../../api/_lib/handlers/aiHealth';
+import interpretHandler from '../../../api/_lib/handlers/aiInterpret';
+import readTarotHandler from '../../../api/_lib/handlers/readTarot';
 import { resolveCloudAiConfig } from './cloudProvider';
 import { computeDivinationCalendar, gregorianToJdn } from '../../utils/lunarCalendar';
 import {

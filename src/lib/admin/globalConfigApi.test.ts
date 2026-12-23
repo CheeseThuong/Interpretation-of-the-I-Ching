@@ -15,7 +15,7 @@ vi.mock('@vercel/global-config', () => ({
   }),
 }));
 
-import handler from '../../../api/global-config';
+import handler from '../../../api/_lib/handlers/globalConfig';
 
 function makeMockRes() {
   let body = '';

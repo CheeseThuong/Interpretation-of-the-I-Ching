@@ -1,11 +1,11 @@
-import { buildTarotReadingPrompt, buildAIFinalizerPrompt } from '../src/lib/ai/prompts.js';
-import { prepareTarotReferenceContext } from './_lib/references/tarotReference.js';
-import { prepareZodiacReferenceContext } from './_lib/references/zodiacReference.js';
-import { buildTarotContextBundle, validateContextBundle, generateDeterministicFallback } from '../src/lib/ai/contextBundle.js';
-import type { ContextTarotCard } from '../src/lib/ai/contextBundle.js';
-import type { UnifiedAIReadingResponse } from '../src/types/ai.js';
-import { synthesizeTarotReading } from '../src/lib/readings/synthesis.js';
-import { isTarotEnabled } from '../src/config/features.js';
+import { buildTarotReadingPrompt, buildAIFinalizerPrompt } from '../../../src/lib/ai/prompts.js';
+import { prepareTarotReferenceContext } from '../references/tarotReference.js';
+import { prepareZodiacReferenceContext } from '../references/zodiacReference.js';
+import { buildTarotContextBundle, validateContextBundle, generateDeterministicFallback } from '../../../src/lib/ai/contextBundle.js';
+import type { ContextTarotCard } from '../../../src/lib/ai/contextBundle.js';
+import type { UnifiedAIReadingResponse } from '../../../src/types/ai.js';
+import { synthesizeTarotReading } from '../../../src/lib/readings/synthesis.js';
+import { isTarotEnabled } from '../../../src/config/features.js';
 
 const ENABLE_AI_SECOND_PASS = true;
 const TAROT_SYSTEM_INSTRUCTION = [

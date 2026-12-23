@@ -8,88 +8,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-type DevApiRequest = {
-  method?: string
-  body?: unknown
-}
-
-type DevApiResponse = {
-  status(code: number): {
-    json(payload: unknown): void
-  }
-}
-
-type DevApiHandler = (req: DevApiRequest, res: DevApiResponse) => unknown | Promise<unknown>
 type RawNodeHandler = (req: IncomingMessage, res: ServerResponse) => unknown | Promise<unknown>
-
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
-  }
-
-  const raw = Buffer.concat(chunks).toString('utf8').trim()
-  if (!raw) return undefined
-  return JSON.parse(raw)
-}
-
-function createDevApiMiddleware(loadHandler: () => Promise<DevApiHandler>) {
-  return async (req: IncomingMessage, res: ServerResponse) => {
-    try {
-      const handler = await loadHandler()
-      const body = await readJsonBody(req)
-      let statusCode = 200
-      let sent = false
-
-      const apiRes: DevApiResponse = {
-        status(code: number) {
-          statusCode = code
-          return {
-            json(payload: unknown) {
-              if (sent) return
-              sent = true
-              res.statusCode = statusCode
-              res.setHeader('Content-Type', 'application/json; charset=utf-8')
-              res.end(JSON.stringify(payload))
-            },
-          }
-        },
-      }
-
-      await handler({ method: req.method, body }, apiRes)
-
-      if (!sent) {
-        res.statusCode = 204
-        res.end()
-      }
-    } catch (error) {
-      console.error('Dev API middleware error:', error)
-      if (!res.writableEnded) {
-        res.statusCode = 500
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        res.end(JSON.stringify({ error: 'Dev API failed' }))
-      }
-    }
-  }
-}
-
-function createSafeRawMiddleware(loadHandler: () => Promise<RawNodeHandler>) {
-  return async (req: IncomingMessage, res: ServerResponse) => {
-    try {
-      const handler = await loadHandler()
-      await handler(req, res)
-    } catch (error) {
-      console.error('Raw API middleware error:', error)
-      if (!res.headersSent) {
-        res.statusCode = 500
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        res.end(JSON.stringify({ error: 'Lỗi xử lý API nội bộ.' }))
-      } else if (!res.writableEnded) {
-        res.end()
-      }
-    }
-  }
-}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -161,97 +80,27 @@ export default defineConfig(({ mode }) => {
             .then((mod) => (mod.prewarmRagStore as () => Promise<void>)())
             .catch(() => {})
 
-          server.middlewares.use(
-            '/api/ai/health',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/ai/health.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/ai/interpret',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/ai/interpret.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/ai/ziwei',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/ai/ziwei.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/ai/module',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/ai/module.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/rag/stats',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/rag/stats.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/rag/search',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/rag/search.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/rag/explain',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/rag/explain.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/interpretation/stream',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/interpretation/stream.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/global-config',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/global-config.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/admin/auth',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/admin/auth.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/admin/records',
-            createSafeRawMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/admin/records.ts')
-              return mod.default as RawNodeHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/read-tarot',
-            createDevApiMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/read-tarot.ts')
-              return mod.default as DevApiHandler
-            }),
-          )
-          server.middlewares.use(
-            '/api/read-hexagram',
-            createDevApiMiddleware(async () => {
-              const mod = await server.ssrLoadModule('/api/read-hexagram.ts')
-              return mod.default as DevApiHandler
-            }),
-          )
+          // Route all /api/* requests through the exact same single entrypoint router used on Vercel
+          server.middlewares.use('/api', async (req: IncomingMessage, res: ServerResponse) => {
+            try {
+              const mod = await server.ssrLoadModule('/api/index.ts')
+              const router = mod.default as RawNodeHandler
+              const rawUrl = req.url || '/'
+              req.url = rawUrl.startsWith('/api')
+                ? rawUrl
+                : `/api${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`
+              await router(req, res)
+            } catch (error) {
+              console.error('API router middleware error:', error)
+              if (!res.headersSent) {
+                res.statusCode = 500
+                res.setHeader('Content-Type', 'application/json; charset=utf-8')
+                res.end(JSON.stringify({ error: 'Lỗi xử lý API nội bộ.' }))
+              } else if (!res.writableEnded) {
+                res.end()
+              }
+            }
+          })
         },
       },
     ],

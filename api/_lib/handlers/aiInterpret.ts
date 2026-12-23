@@ -1,22 +1,22 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../src/config/features.js';
-import { retrieveForHexagramReading } from '../../src/lib/rag/retriever.js';
+import { isOllamaHttpEnabled, isRemoteAiEnabled } from '../../../src/config/features.js';
+import { retrieveForHexagramReading } from '../../../src/lib/rag/retriever.js';
 import {
   buildInterpretUserPrompt,
   ICHING_OLLAMA_SYSTEM_PROMPT,
-} from '../../src/lib/ai/ichingPrompt.js';
-import { ThinkTagStreamParser } from '../../src/lib/ai/thinkParser.js';
+} from '../../../src/lib/ai/ichingPrompt.js';
+import { ThinkTagStreamParser } from '../../../src/lib/ai/thinkParser.js';
 import {
   isRunningOnVercel,
   resolveCloudAiConfig,
   streamCloudQwen,
-} from '../../src/lib/ai/cloudProvider.js';
-import { sanitizeAiDisplayMarkdown } from '../../src/lib/ai/outputSanitizer.js';
+} from '../../../src/lib/ai/cloudProvider.js';
+import { sanitizeAiDisplayMarkdown } from '../../../src/lib/ai/outputSanitizer.js';
 import {
   buildAlgorithmicMarkdownReading,
   computeFullAlgorithmicAnalysis,
-} from '../../src/utils/ichingDeterministic.js';
-import type { InterpretHexagramPayload, InterpretStreamEvent, RagCitation } from '../../src/types/rag.js';
+} from '../../../src/utils/ichingDeterministic.js';
+import type { InterpretHexagramPayload, InterpretStreamEvent, RagCitation } from '../../../src/types/rag.js';
 
 interface OllamaStreamChunk {
   model?: string;

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import interpretationHandler from '../../../api/interpretation/stream';
+import interpretationHandler from '../../../api/_lib/handlers/interpretationStream';
 import {
   DAILY_QUOTES,
   getDailyQuoteForDate,
