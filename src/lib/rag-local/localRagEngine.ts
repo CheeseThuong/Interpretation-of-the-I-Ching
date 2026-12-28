@@ -667,6 +667,29 @@ class BrowserLocalRagEngine {
       if (params.dynasty && c.dynasty !== params.dynasty) {
         continue;
       }
+      if (params.knowledgeType && c.knowledge_type !== params.knowledgeType) {
+        continue;
+      }
+      if (
+        params.palace &&
+        c.palace &&
+        c.palace !== 'all' &&
+        c.palace.toLowerCase() !== params.palace.toLowerCase()
+      ) {
+        continue;
+      }
+      if (params.stars && params.stars.length > 0 && c.stars && c.stars.length > 0) {
+        const wanted = new Set(params.stars.map((s) => s.toLowerCase()));
+        if (!c.stars.some((s) => wanted.has(s.toLowerCase()))) {
+          continue;
+        }
+      }
+      if (params.topic && c.topic) {
+        const tLower = params.topic.toLowerCase();
+        if (!c.topic.toLowerCase().includes(tLower) && !c.title.toLowerCase().includes(tLower)) {
+          continue;
+        }
+      }
 
       eligibleEntries.push(entry);
     }

@@ -136,6 +136,123 @@ export function buildZiWeiEnrichmentChunks() {
     ['Tam Phương Tứ Chính', 'Xung Chiếu', 'Giáp Cung', 'Nhị Hợp', 'Tuần', 'Triệt', 'Vô Chính Diệu'],
   );
 
+  const addDeep = (meta) => {
+    const chunk = makeChunk({
+      id: meta.id,
+      source_book: 'Tử Vi Đẩu Số Nam Phái — Kho Tri Thức Thực Chiến Đa Tầng',
+      chapter: meta.chapter,
+      title: meta.title,
+      content_zh: meta.zh,
+      content_vi: meta.vi,
+      keywords: meta.keywords,
+      dataset_id: 'ziwei_namphai_deep_practical',
+      collection: '紫微斗數實戰精要',
+      collection_vi: 'Cẩm Nang Luận Giải Tử Vi Thực Chiến Đa Tầng',
+      domains: ['ziwei'],
+    });
+    chunk.topic = meta.topic;
+    chunk.stars = meta.stars;
+    chunk.palace = meta.palace;
+    chunk.knowledge_type = meta.type;
+    out.push(chunk);
+  };
+
+  // 1) Ngũ hành cung & Vòng Tràng Sinh 12 đất
+  addDeep({
+    id: 'zw-deep-pack-el-tho-liemsat',
+    chapter: 'Ngũ Hành Cung & Thông Quan',
+    topic: 'Ngũ hành Địa Chi Thổ điều hòa Hỏa–Kim (Liêm Trinh – Thất Sát tại Sửu/Mùi)',
+    stars: ['Liêm Trinh', 'Thất Sát', 'Vũ Khúc', 'Thái Dương'],
+    palace: 'all',
+    type: 'element_trang_sinh',
+    title: 'Đất Thổ (Sửu/Mùi/Thìn/Tuất) điều hòa xung khắc Hỏa – Kim & Địa Chi sinh phù Sát tinh',
+    zh: '五行通關 廉貞七殺居丑未 巳午火地生扶空劫',
+    vi: 'Khi cặp sao Hỏa – Kim (như Liêm Trinh hành Hỏa và Thất Sát hành Kim) đóng tại đất Thổ (Sửu, Mùi), Hỏa sinh Thổ rồi Thổ sinh Kim giúp trung hòa xung khắc gay gắt thành bản lĩnh kỷ cương. Ngược lại, đất Hỏa (Tỵ, Ngọ) sinh phù/tỷ hòa Địa Không, Địa Kiếp, Hỏa Linh khiến tính đột phá và biên độ biến động tăng cao; đất Thổ Tứ Mộ sinh phù Kình Dương – Đà La đắc địa thành sức bền chuyên môn.',
+    keywords: ['Ngũ hành Địa Chi', 'thông quan', 'Liêm Trinh', 'Thất Sát', 'Mùi', 'Sửu', 'Không Kiếp', 'Tỵ', 'Kình Đà'],
+  });
+
+  addDeep({
+    id: 'zw-deep-pack-trang-sinh-contrast',
+    chapter: 'Vòng Tràng Sinh 12 Đất · Nội Lực',
+    topic: 'Mâu thuẫn vỏ ngoài – nội lực khi sao mạnh gặp đất Suy/Bệnh/Tử/Tuyệt vs Lâm Quan/Đế Vượng',
+    stars: ['Tràng Sinh', 'Lâm Quan', 'Đế Vượng', 'Suy', 'Bệnh', 'Tử', 'Tuyệt'],
+    palace: 'all',
+    type: 'element_trang_sinh',
+    title: 'Sao mạnh gặp đất Suy/Bệnh/Tử/Tuyệt (mâu thuẫn vỏ ngoài – nội lực) vs Tràng Sinh/Lâm Quan/Đế Vượng',
+    zh: '強星落衰病死絕 外剛內疲 臨官帝旺增制化力',
+    vi: 'Chính tinh mạnh (Miếu/Vượng/Đắc) đóng tại đất Suy, Bệnh, Tử hoặc Tuyệt tạo mâu thuẫn vỏ ngoài – nội lực: bề ngoài quyết đoán, tự chủ nhưng bên trong dễ hụt hơi hoặc quá tải thầm lặng nếu ôm đồm. Ngược lại, tại đất Tràng Sinh, Lâm Quan, Đế Vượng, nền khí sung mãn giúp tăng mạnh lực chế hóa sát tinh và sức bền thực thi.',
+    keywords: ['Vòng Tràng Sinh', 'Suy', 'Bệnh', 'Tử', 'Tuyệt', 'Lâm Quan', 'Đế Vượng', 'mâu thuẫn vỏ ngoài nội lực'],
+  });
+
+  // 2) Tương tác bộ sao, Phúc thiện tinh chế giải & Chân dung ngành nghề
+  addDeep({
+    id: 'zw-deep-pack-phuc-thien-rescue',
+    chapter: 'Tương Tác Bộ Sao · Chế Hóa Sát Tinh',
+    topic: 'Phúc thiện tinh chế giải Sát tinh (Thất Sát, Không Kiếp, Kình Đà, Thiên Hình)',
+    stars: ['Thiên Giải', 'Giải Thần', 'Hỷ Thần', 'Ân Quang', 'Thiên Phúc', 'Thiên Việt', 'Thiên Lương', 'Thất Sát', 'Địa Không', 'Địa Kiếp', 'Kình Dương', 'Đà La', 'Thiên Hình'],
+    palace: 'all',
+    type: 'star_combination',
+    title: 'Phúc Thiện Tinh (Thiên Giải, Giải Thần, Hỷ Thần, Ân Quang, Thiên Phúc, Thiên Việt, Thiên Lương) chế giải Sát tinh',
+    zh: '福善諸星制化煞星 逢凶化吉',
+    vi: 'Các Phúc Thiện Tinh như Thiên Giải, Giải Thần, Hỷ Thần, Ân Quang, Thiên Phúc, Thiên Việt và Thiên Lương khi đồng cung hoặc tam hợp chiếu giúp chế dịu tính khắc nghiệt của Thất Sát, Không Kiếp, Kình Đà và Thiên Hình, đem lại quý nhân tháo gỡ đúng thời điểm và giữ đạo đức nghề nghiệp ngay thẳng.',
+    keywords: ['Phúc thiện tinh', 'Thiên Giải', 'Giải Thần', 'Hỷ Thần', 'Ân Quang', 'Thiên Phúc', 'Thiên Việt', 'Thiên Lương', 'chế giải sát tinh'],
+  });
+
+  addDeep({
+    id: 'zw-deep-pack-career-mapping',
+    chapter: 'Ánh Xạ Tổ Hợp Sao → Chân Dung & Ngành Nghề',
+    topic: 'Tổ hợp sao ánh xạ phong thái và nhóm ngành nghề thực tế',
+    stars: ['Thiên Hình', 'Quả Tú', 'Cô Thần', 'Thiên Mã', 'Thiên Tướng', 'Địa Không', 'Địa Kiếp'],
+    palace: 'Quan Lộc',
+    type: 'star_combination',
+    title: 'Ánh xạ bộ sao ra chân dung & ngành nghề: Thiên Hình + Quả Tú và Thiên Mã + Thiên Tướng + Không Kiếp đắc địa',
+    zh: '星曜組合映射性格與職業領域',
+    vi: 'Tổ hợp Thiên Hình + Quả Tú/Cô Thần khắc họa tính kỷ luật nghiêm minh, rạch ròi quy chuẩn, rất hợp nhóm ngành kỹ thuật, tài chính – kiểm toán, pháp luật, y tế và lực lượng vũ trang. Tổ hợp Thiên Mã + Thiên Tướng + Không Kiếp đắc địa khắc họa phong thái năng động, nhạy bén đổi mới, hay di chuyển, đặc biệt hợp kinh doanh, ngoại giao, công nghệ và quản lý dự án đa địa điểm.',
+    keywords: ['Thiên Hình', 'Quả Tú', 'Thiên Mã', 'Thiên Tướng', 'Không Kiếp đắc địa', 'ngành nghề', 'kỹ thuật', 'tài chính', 'kiểm toán', 'pháp luật', 'công nghệ', 'ngoại giao'],
+  });
+
+  // 3) Từ điển Song Tinh Lưu Niên
+  addDeep({
+    id: 'zw-deep-pack-song-tinh-dictionary',
+    chapter: 'Từ Điển Song Tinh Lưu Niên',
+    topic: 'Ý nghĩa thực tế các cặp Song Tinh Lưu Niên (Song Mã, Song Khốc/Hư, Song Tuế Phá, Song Bạch Hổ, Song Hồng Loan/Đào Hoa, Song Kiếp Sát, Song Lộc/Kỵ)',
+    stars: ['Song Mã', 'Song Khốc', 'Song Hư', 'Song Tuế Phá', 'Song Bạch Hổ', 'Song Hồng Loan', 'Song Đào Hoa', 'Song Kiếp Sát', 'Song Lộc', 'Song Kỵ'],
+    palace: 'all',
+    type: 'double_star_annual',
+    title: 'Từ điển Song Tinh Lưu Niên & kịch bản ứng nghiệm đời thực',
+    zh: '流年雙星重逢實戰辭典',
+    vi: 'Song Mã: dịch chuyển, công tác xa, đổi môi trường liên tục. Song Khốc/Song Hư: nhạy cảm nội tâm, kỳ vọng chậm nhịp, cần đối thoại thẳng thắn. Song Tuế Phá: bất mãn hiện trạng, phản biện thẳng dễ va chạm quan điểm. Song Bạch Hổ/Tang Môn: áp lực công việc, giấy tờ và nỗi lo sức khỏe/gia đạo. Song Hồng Loan/Đào Hoa: hỷ sự nhân duyên, duyên giao tế nở rộ nhưng cần giữ ranh giới cảm xúc. Song Kiếp Sát: đề phòng sự cố đột xuất, cạnh tranh gay gắt và hao hụt ngoài kế hoạch. Song Lộc mở nguồn tài lộc mạnh; Song Kỵ cảnh báo nút thắt hợp đồng, tranh chấp và kỵ hùn hạp.',
+    keywords: ['Song Tinh', 'Song Mã', 'Song Khốc', 'Song Hư', 'Song Tuế Phá', 'Song Bạch Hổ', 'Song Hồng Loan', 'Song Đào Hoa', 'Song Kiếp Sát', 'Song Lộc', 'Song Kỵ'],
+  });
+
+  // 4) Quy tắc Phi Tinh Tứ Hóa 12 Cung gắn vai trò mở rộng
+  addDeep({
+    id: 'zw-deep-pack-phi-tinh-extended-roles',
+    chapter: 'Phi Tinh Tứ Hóa 12 Cung & Vai Trò Mở Rộng',
+    topic: 'Quy tắc luận Cung A phi Lộc/Quyền/Khoa/Kỵ nhập Cung B theo vai trò mở rộng',
+    stars: ['Hóa Lộc', 'Hóa Quyền', 'Hóa Khoa', 'Hóa Kỵ'],
+    palace: 'all',
+    type: 'flying_tu_hoa',
+    title: 'Phi Tinh Tứ Hóa 12 cung gắn vai trò mở rộng: Huynh Đệ (Khố vị Tài), Tật Ách (Nội tâm), Tử Tức (Giao tế thứ cấp), Phúc Đức & Nô Bộc',
+    zh: '十二宮飛星四化與宮位延伸職能',
+    vi: 'Khi luận Phi Tinh Tứ Hóa từ Can cung A sang cung B, bắt buộc gắn vai trò mở rộng của cung đích: Huynh Đệ là Điền Tài chi khố (khả năng tích lũy tiền mặt và tài sản lưu động); Tật Ách là sức khỏe thể chất và đời sống nội tâm riêng tư; Tử Tức là con cái đồng thời là đào hoa thứ cấp và hợp tác đầu tư; Phúc Đức là nền tảng tinh thần, nguồn sinh tài và hậu thuẫn hôn nhân; Nô Bộc là bạn bè, đối tác, cấp dưới và khách hàng. Tự Hóa bản cung hoặc xuất đối cung phản ánh sự tự biến đổi nhanh cần kỷ luật khóa nhịp.',
+    keywords: ['Phi Tinh Tứ Hóa', 'Tự Hóa', 'Điền Tài chi khố', 'Huynh Đệ', 'Tật Ách', 'Tử Tức', 'Phúc Đức', 'Nô Bộc', 'vai trò mở rộng'],
+  });
+
+  // 5) Thư viện Chế hóa Ứng tượng đời thực
+  addDeep({
+    id: 'zw-deep-pack-che-hoa-ung-tuong',
+    chapter: 'Phương Pháp Chế Hóa Ứng Tượng Đời Thực',
+    topic: 'Hành động chế hóa ứng tượng theo đúng tính chất sao & vận năm',
+    stars: ['Song Mã', 'Địa Không', 'Địa Kiếp', 'Vũ Khúc', 'Phá Quân', 'Hóa Lộc', 'Lưu Hóa Kỵ'],
+    palace: 'all',
+    type: 'mitigation_ung_tuong',
+    title: 'Thư viện Chế hóa Ứng tượng: Song Mã, Không Kiếp, Vũ Phá Hóa Lộc & Lưu Kỵ trục Tử Tức – Nô Bộc',
+    zh: '星曜應象制化實務指南',
+    vi: 'Chế hóa ứng tượng là chủ động thực hiện hành động lành mạnh trùng với tính chất sao để xả hung tăng cát: (1) Gặp Song Mã: chủ động đi du lịch, công tác xa, đổi không gian và thể thao vận động thay vì nhảy việc bốc đồng; (2) Gặp Không Kiếp tại Phu Thê/Mệnh: kết hôn muộn, chọn bạn đời từng trải hoặc khác vùng miền/chuyên môn, tôn trọng không gian riêng; (3) Gặp Vũ Phá Hóa Lộc: chủ động nhận nhiệm vụ khai phá, sửa sai quy trình, tái cấu trúc hoặc học chứng chỉ chuyên sâu; (4) Gặp Lưu Kỵ/Tự Hóa Kỵ trục Tử Tức – Nô Bộc: kiêng kỵ hùn hạp vốn, đứng tên chung hay bảo lãnh tài chính thiếu ràng buộc.',
+    keywords: ['chế hóa ứng tượng', 'Song Mã', 'Không Kiếp', 'kết hôn muộn', 'Vũ Phá Hóa Lộc', 'học chứng chỉ', 'kiêng kỵ hùn hạp', 'Tử Tức', 'Nô Bộc'],
+  });
+
   return out;
 }
 

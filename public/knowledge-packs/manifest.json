@@ -1,11 +1,11 @@
 {
   "schemaVersion": "6.0.0",
-  "generatedAt": "2026-12-14T03:21:31.560Z",
+  "generatedAt": "2026-12-28T23:25:58.763Z",
   "retrievalEngine": "Browser-Local IndexedDB + Okapi BM25 + CJK/Viet-Han Cross-Lingual Expansion",
   "vectorMode": "lexical_only_local",
   "sourceCommit": "b8594f81a89752241442f2ce267d6f66f96704ee",
   "totalPacks": 4,
-  "totalChunks": 3139,
+  "totalChunks": 3146,
   "packs": [
     {
       "packId": "pack-ziwei-metaphysics",
@@ -23,11 +23,11 @@
       ],
       "evidenceRoleSummary": "DIRECT_RULE_SOURCE",
       "license": "Chu Dịch Thư Viện Curated Metaphysics Rules",
-      "chunkCount": 57,
-      "documentCount": 57,
-      "sizeBytes": 150824,
-      "sizeKB": 147,
-      "sha256": "05651bcc2f9e97274e6925bc4fd3d35695b5719cf1be9741fd1b2a788ea1ca56"
+      "chunkCount": 64,
+      "documentCount": 64,
+      "sizeBytes": 171375,
+      "sizeKB": 167,
+      "sha256": "405d68d3431435f9ab2b44d85784f5200a84f6cb6d0e3ffbf65bc1b34b635672"
     },
     {
       "packId": "pack-iching-core",
@@ -48,7 +48,7 @@
       "documentCount": 67,
       "sizeBytes": 1061326,
       "sizeKB": 1036,
-      "sha256": "65fc3c4b217dc9c78f3dba00b7aaea33399c637a7fe3c812fb0b027602db2da2"
+      "sha256": "99d5fbebdc8d5e0d7e078043fd743f52323a833a6878ae4ca1c8f0c2e1f34d6a"
     },
     {
       "packId": "pack-confucian-classics",
@@ -71,7 +71,7 @@
       "documentCount": 55,
       "sizeBytes": 1264941,
       "sizeKB": 1235,
-      "sha256": "fe0e5f35e6d924f8eb60ac62e02f17c9e983c707e4fe26c8b093f745676cbd1c"
+      "sha256": "170752311f7be38e2b7f0d9a0849fa4821011b32aad2e281964a1bc10a9d67e4"
     },
     {
       "packId": "pack-classical-prose-poetry",
@@ -96,7 +96,7 @@
       "documentCount": 1419,
       "sizeBytes": 5595707,
       "sizeKB": 5465,
-      "sha256": "d1b653b764b94ce889f35c2b83ce1eee0efbaba725a82a2fce42a3ccb1b0e2cf"
+      "sha256": "9f271166d4f6d0d343ea0aeea3a2844259f215515f706cc6f92353a59027e44f"
     }
   ]
 }

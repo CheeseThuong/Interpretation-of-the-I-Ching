@@ -125,6 +125,11 @@ export interface ClassicalRagChunk {
   license?: string;
   verification_status?: 'verified_local_snapshot' | 'curated_core' | 'unverified';
   translation_status?: 'verified_curated' | 'ai_generated_cached' | 'untranslated';
+  // Structured ZiWei deep knowledge filter metadata
+  topic?: string;
+  stars?: string[];
+  palace?: string;
+  knowledge_type?: string;
 }
 
 export interface RagCitation extends ClassicalRagChunk {
