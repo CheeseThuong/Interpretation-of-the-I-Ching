@@ -234,6 +234,10 @@ export interface LocalRagSearchParams {
   domain?: RagDomain | '';
   evidenceRole?: EvidenceRole | '';
   dynasty?: string;
+  topic?: string;
+  stars?: string[];
+  palace?: string;
+  knowledgeType?: string;
   page?: number;
   pageSize?: number;
 }

@@ -87,7 +87,7 @@ function getDevOnlyProxyHeaders(): Record<string, string> {
 }
 
 export async function tryServerInterpretationProxy(params: {
-  mode: UnifiedAiModuleMode;
+  mode?: UnifiedAiModuleMode;
   annualDomainKey?: AnnualDomainKey;
   systemPrompt: string;
   userPrompt: string;

@@ -531,7 +531,7 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
 }
 
 function buildRealLifeManifestationBlock(
-  chart: ZiWeiChart,
+  _chart: ZiWeiChart,
   analytics: ZiWeiDeepAnalytics,
   palaceKey: PalaceKey,
   ctx: PalaceExtendedContext,
@@ -839,9 +839,28 @@ function buildAnnualAdviceAndTaboos(
     }
   }
 
+  const tailorTabooForRiskFlag = (rf: string): string => {
+    if (/Song Khốc|Song Hư/i.test(rf)) {
+      return `Trước tín hiệu **${rf}**: kiêng kỵ suy diễn tiêu cực hoặc giữ im lặng chịu đựng kéo dài khiến tâm lý nặng nề và hiểu lầm tích tụ.`;
+    }
+    if (/Song Quan Phù|Song Tuế Phá/i.test(rf)) {
+      return `Trước tín hiệu **${rf}**: kiêng kỵ tranh luận thắng thua nóng nảy, tuyệt đối không ký kết hay thỏa thuận miệng thiếu văn bản rõ ràng.`;
+    }
+    if (/Song Kiếp Sát|Song Kình|Song Đà/i.test(rf)) {
+      return `Trước tín hiệu **${rf}**: kiêng kỵ hành động vội vàng, bảo lãnh tài sản hoặc đầu tư mạo hiểm khi chưa kiểm soát trọn vẹn rủi ro.`;
+    }
+    if (/Song Bạch Hổ|Song Tang Môn/i.test(rf)) {
+      return `Trước tín hiệu **${rf}**: kiêng kỵ chủ quan bỏ qua dấu hiệu mỏi mệt sức khỏe hoặc trì hoãn việc kiểm tra giấy tờ/thủ tục quan trọng.`;
+    }
+    if (/Hóa Kỵ|Song Kỵ|Tử Tức – Nô Bộc/i.test(rf)) {
+      return `Trước tín hiệu **${rf}**: kiêng kỵ góp vốn mù mờ, tin lời hứa thiếu chứng cứ hoặc chốt cam kết lớn trong lúc cảm xúc đang căng thẳng.`;
+    }
+    return `Trước tín hiệu **${rf}**: kiêng kỵ quyết định theo cảm tính nhất thời; luôn đối chiếu hai bước và giữ biên độ dự phòng an toàn.`;
+  };
+
   const tabooActions: string[] = [];
-  for (const rf of pack.riskFlags.slice(0, 3)) {
-    tabooActions.push(`Thận trọng trước tín hiệu **${rf}** — tránh quyết định hấp tấp hoặc bỏ qua bước kiểm chứng thực tế.`);
+  for (const rf of pack.riskFlags.slice(0, 2)) {
+    tabooActions.push(tailorTabooForRiskFlag(rf));
   }
   if (pack.domainKey === 'finance') {
     tabooActions.push(
@@ -853,7 +872,7 @@ function buildAnnualAdviceAndTaboos(
     );
   } else if (pack.domainKey === 'love') {
     tabooActions.push(
-      'Tránh giữ im lặng kéo dài khiến hiểu lầm tích tụ, tránh so sánh cực đoan hoặc mang áp lực công việc trút lên người thân yêu.',
+      'Tránh mang áp lực công việc trút lên người thân yêu hoặc giữ ranh giới mập mờ trong giao tiếp xã giao bên ngoài.',
     );
   } else {
     tabooActions.push(
