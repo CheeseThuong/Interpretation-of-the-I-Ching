@@ -17,3 +17,4 @@ export * from './eightStepEngine.js';
 export * from './eightStepKnowledge.js';
 export * from './deepAnalytics.js';
 export * from './deepKnowledgeRag.js';
+export * from './deepFallbackSynthesizer.js';

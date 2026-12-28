@@ -6,6 +6,7 @@ import {
   sanitizeServerString,
   sendSecureJson,
 } from '../securityGuard.js';
+import { resolveServerSystemPrompt } from '../ziweiPromptTemplates.js';
 
 interface UpstreamProvider {
   endpoint: string;
@@ -148,12 +149,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const parsed = await readBoundedJsonBody(req, res, 32 * 1024);
   if (!parsed.ok) return;
 
-  const systemPrompt = sanitizeServerString(parsed.body.systemPrompt, 6000);
-  const userPrompt = sanitizeServerString(parsed.body.userPrompt, 12000);
+  const systemPrompt = sanitizeServerString(parsed.body.systemPrompt, 7500);
+  const userPrompt = sanitizeServerString(parsed.body.userPrompt, 16000);
+  const mode = sanitizeServerString(parsed.body.mode, 64);
+  const annualDomainKey = sanitizeServerString(parsed.body.annualDomainKey, 32);
   const maxTokensRaw = Number(parsed.body.maxTokens);
   const maxTokens = Number.isFinite(maxTokensRaw)
-    ? Math.max(400, Math.min(2800, Math.round(maxTokensRaw)))
-    : 1800;
+    ? Math.max(400, Math.min(3200, Math.round(maxTokensRaw)))
+    : 2200;
 
   if (!userPrompt) {
     sendSecureJson(res, 400, { ok: false, error: 'Thiếu dữ liệu ngữ cảnh để tổng hợp luận giải.' });
@@ -169,6 +172,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
+  const resolvedSystemPrompt = resolveServerSystemPrompt(
+    systemPrompt,
+    mode || undefined,
+    annualDomainKey || undefined,
+  );
+
   try {
     const upstream = await fetchUpstreamWithRetry(provider, {
       model: provider.model,
@@ -178,9 +187,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       messages: [
         {
           role: 'system',
-          content:
-            systemPrompt ||
-            'Bạn là học giả nghiên cứu Tử Vi Nam Phái và Chu Dịch. Chỉ diễn giải dựa trên dữ kiện JSON đã cung cấp, tuyệt đối không suy đoán hay thêm sao ngoài danh sách.',
+          content: resolvedSystemPrompt,
         },
         { role: 'user', content: userPrompt },
       ],

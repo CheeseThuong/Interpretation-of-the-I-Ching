@@ -469,9 +469,19 @@ export function validateEightStepOutput(
   allowedStars.add(chart.menhChu);
   allowedStars.add(chart.thanChu);
 
+  // Strip explicit "Lưu <Star>" labels present in annualStars so valid annual star mentions never trigger natal false-positives
+  let textToInspect = generatedText;
+  if (chart.annualStars) {
+    for (const a of chart.annualStars) {
+      if (a.name.startsWith('Lưu ')) {
+        textToInspect = textToInspect.split(a.name).join('');
+      }
+    }
+  }
+
   const hallucinatedStars: string[] = [];
   for (const regName of ALL_KNOWN_STAR_NAMES) {
-    if (!allowedStars.has(regName) && generatedText.includes(regName)) {
+    if (!allowedStars.has(regName) && textToInspect.includes(regName)) {
       hallucinatedStars.push(regName);
     }
   }

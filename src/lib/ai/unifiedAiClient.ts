@@ -17,6 +17,8 @@
 import { getSystemPromptForMode, type UnifiedAiModuleMode } from './modulePrompts.js';
 import { looksTruncated, sanitizeAiDisplayMarkdown } from './outputSanitizer.js';
 import { runOfflineSmartRagSynthesis } from './offlineSmartRagEngine.js';
+import { validateZiWeiOutput } from './ziweiPrompt.js';
+import type { AnnualDomainKey, PalaceKey, ZiWeiChart } from '../ziwei/index.js';
 import {
   buildAiCacheKey,
   getCachedAiReading,
@@ -31,6 +33,9 @@ export interface RunUnifiedAiParams {
   profileId?: string;
   chartId?: string;
   targetYear?: number;
+  chart?: ZiWeiChart;
+  palaceKey?: PalaceKey;
+  annualDomainKey?: AnnualDomainKey;
   contextMarkdown: string;
   userRequest: string;
   maxTokens?: number;
@@ -82,6 +87,8 @@ function getDevOnlyProxyHeaders(): Record<string, string> {
 }
 
 export async function tryServerInterpretationProxy(params: {
+  mode: UnifiedAiModuleMode;
+  annualDomainKey?: AnnualDomainKey;
   systemPrompt: string;
   userPrompt: string;
   maxTokens: number;
@@ -99,7 +106,7 @@ export async function tryServerInterpretationProxy(params: {
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 22_000);
+    const timer = setTimeout(() => controller.abort(), 24_000);
     const onParentAbort = () => controller.abort();
     params.signal?.addEventListener('abort', onParentAbort, { once: true });
 
@@ -113,6 +120,8 @@ export async function tryServerInterpretationProxy(params: {
         credentials: 'same-origin',
         signal: controller.signal,
         body: JSON.stringify({
+          mode: params.mode,
+          annualDomainKey: params.annualDomainKey,
           systemPrompt: params.systemPrompt,
           userPrompt: params.userPrompt,
           maxTokens: params.maxTokens,
@@ -225,43 +234,80 @@ export async function runUnifiedAiInterpretation(
 
   // 2. Neutral Server-Side Interpretation Proxy (works identically across iOS, Android, Desktop)
   const systemPrompt = getSystemPromptForMode(params.mode);
-  const userPrompt = `${params.contextMarkdown.slice(0, 6400)}\n\nYÊU CẦU:\n${params.userRequest}`;
+  const userPrompt = `${params.contextMarkdown.slice(0, 11500)}\n\nYÊU CẦU:\n${params.userRequest}`;
   const proxied = await tryServerInterpretationProxy({
+    mode: params.mode,
+    annualDomainKey: params.annualDomainKey,
     systemPrompt,
     userPrompt,
-    maxTokens: Math.min(2400, params.maxTokens ?? 1800),
+    maxTokens: Math.min(3200, params.maxTokens ?? 2400),
     signal: params.signal,
     onDelta: params.onDelta,
   });
 
   if (proxied && !isInvalidOrEchoOutput(proxied, params.userRequest) && !looksTruncated(proxied)) {
-    params.onDelta?.(proxied);
-    await saveCachedAiReading({
-      cacheKey,
-      profileId: params.profileId,
-      chartId: params.chartId,
-      module: params.mode,
-      subKey: params.subKey || 'default',
-      title: params.title,
-      targetYear: params.targetYear,
-      content: proxied,
-    });
-    return {
-      content: proxied,
-      fromCache: false,
-      durationMs: Math.round(performance.now() - startedAt),
-      cacheKey,
-      engineMode: 'server_proxy',
-      engineLabel: 'Tổng hợp chuyên sâu từ dữ kiện lá số & cổ thư',
-    };
+    let finalProxied = proxied;
+    let passedGuardrail = true;
+
+    if (params.chart) {
+      const valMode =
+        params.mode === 'palace_deep'
+          ? 'palace_deep'
+          : params.mode === 'menh_palace'
+            ? 'menh_palace'
+            : params.mode === 'annual_pillar'
+              ? 'annual_pillar'
+              : params.mode === 'temporal_rectification'
+                ? 'temporal'
+                : 'overview';
+      const check = validateZiWeiOutput(proxied, params.chart, {
+        mode: valMode,
+        palaceKey: params.palaceKey ?? (params.mode === 'menh_palace' ? 'menh' : undefined),
+        domainKey: params.annualDomainKey,
+      });
+      finalProxied = check.sanitizedText;
+      if (
+        check.hallucinatedStars.length > 0 ||
+        check.hallucinatedDoubleStars.length > 0 ||
+        check.missingSections.length >= 2 ||
+        check.hypotheticalHedgingMatches.length > 0
+      ) {
+        passedGuardrail = false;
+      }
+    }
+
+    if (passedGuardrail) {
+      params.onDelta?.(finalProxied);
+      await saveCachedAiReading({
+        cacheKey,
+        profileId: params.profileId,
+        chartId: params.chartId,
+        module: params.mode,
+        subKey: params.subKey || 'default',
+        title: params.title,
+        targetYear: params.targetYear,
+        content: finalProxied,
+      });
+      return {
+        content: finalProxied,
+        fromCache: false,
+        durationMs: Math.round(performance.now() - startedAt),
+        cacheKey,
+        engineMode: 'server_proxy',
+        engineLabel: 'Tổng hợp chuyên sâu từ dữ kiện lá số & cổ thư',
+      };
+    }
   }
 
-  // 3. Graceful Zero-Failure Deterministic Synthesis over Local Knowledge Base (4/4 Packs)
+  // 3. Graceful Zero-Failure Deterministic Synthesis over 5-layer SSOT & Local Knowledge Base
   const ragRes = await runOfflineSmartRagSynthesis({
     mode: params.mode,
     title: params.title,
     contextMarkdown: params.contextMarkdown,
     userRequest: params.userRequest,
+    chart: params.chart,
+    palaceKey: params.palaceKey,
+    annualDomainKey: params.annualDomainKey,
     signal: params.signal,
     onDelta: params.onDelta,
   });

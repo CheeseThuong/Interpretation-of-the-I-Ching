@@ -18,6 +18,14 @@
 import type { UnifiedAiModuleMode } from './modulePrompts.js';
 import { sanitizeAiDisplayMarkdown } from './outputSanitizer.js';
 import { localRagEngine } from '../rag-local/localRagEngine.js';
+import {
+  buildAllAnnualPillarsFallbackMarkdown,
+  buildAnnualPillarFallbackMarkdown,
+  buildDeepPalaceFallbackMarkdown,
+  type AnnualDomainKey,
+  type PalaceKey,
+  type ZiWeiChart,
+} from '../ziwei/index.js';
 import type { ClassicalRagChunk, RagDomain } from '../../types/rag.js';
 
 /* ============================================================================
@@ -951,11 +959,97 @@ function buildExpertChatMarkdown(ctx: string, userRequest: string, ragChunks: Cl
    MAIN ENTRY POINT (WITH SMOOTH STREAMING SIMULATION + ZERO-GARBAGE SANITIZER)
 ============================================================================ */
 
+function inferPalaceKeyFromTitle(title: string): PalaceKey | undefined {
+  const lower = title.toLowerCase();
+  const map: Array<[string, PalaceKey]> = [
+    ['huynh đệ', 'huynh_de'],
+    ['phu thê', 'phu_the'],
+    ['tử tức', 'tu_tuc'],
+    ['tài bạch', 'tai_bach'],
+    ['tật ách', 'tat_ach'],
+    ['thiên di', 'thien_di'],
+    ['nô bộc', 'no_boc'],
+    ['quan lộc', 'quan_loc'],
+    ['điền trạch', 'dien_trach'],
+    ['phúc đức', 'phuc_duc'],
+    ['phụ mẫu', 'phu_mau'],
+    ['mệnh', 'menh'],
+  ];
+  for (const [label, key] of map) {
+    if (lower.includes(label)) return key;
+  }
+  return undefined;
+}
+
+function inferAnnualDomainFromTitle(title: string, req: string): AnnualDomainKey {
+  const text = `${title} ${req}`.toLowerCase();
+  if (/tài chính|dòng tiền|tiền bạc/i.test(text)) return 'finance';
+  if (/tình cảm|hôn nhân|tình duyên/i.test(text)) return 'love';
+  if (/gia đạo|điền trạch|nhà cửa/i.test(text)) return 'family';
+  return 'career';
+}
+
+function buildAnnualPillarFromContextOnly(
+  ctx: string,
+  title: string,
+  userRequest: string,
+  ragChunks: ClassicalRagChunk[],
+): string {
+  const domainKey = inferAnnualDomainFromTitle(title, userRequest);
+  const headline = extractLineValue(ctx, /Nhãn tóm tắt định hướng:\s*([^\n]+)/i) || 'Cân bằng cơ hội và kiểm soát rủi ro trong năm';
+  const targetYear = extractLineValue(ctx, /Năm đang xem vận hạn:\s*([^|\n]+)/i) || 'năm đang xem';
+  const daiHan = extractLineValue(ctx, /Đại Hạn hiện tại:\s*([^\n]+)/i) || 'Đại Hạn hiện hành';
+  const domainTitle =
+    domainKey === 'career'
+      ? 'Sự nghiệp và Công việc'
+      : domainKey === 'finance'
+        ? 'Tài chính'
+        : domainKey === 'love'
+          ? 'Tình cảm và Hôn nhân'
+          : 'Gia đạo và Điền trạch';
+
+  const loveBranches =
+    domainKey === 'love'
+      ? [
+          `#### Nếu đương số đang độc thân`,
+          `- Nhân duyên năm **${targetYear}** mở qua công việc, học tập và vòng giao tế bạn bè; nên tìm hiểu kỹ nền tảng và giữ nhịp tiến chậm mà chắc.`,
+          ``,
+          `#### Nếu đương số đã có người yêu hoặc đã lập gia đình`,
+          `- Trọng tâm là điều hòa cái tôi, minh bạch lịch trình và duy trì đối thoại thẳng nhưng mềm để giảm lệch nhịp kỳ vọng.`,
+        ]
+      : [
+          `- **Tác động ngoại cảnh & nội tâm:** Sự giao thoa giữa Đại Hạn (${daiHan}) và lưu niên năm **${targetYear}** thúc đẩy những điều chỉnh thực tế trong mảng **${domainTitle}**, đòi hỏi tách bạch giữa áp lực ngắn hạn bên ngoài và mục tiêu dài hạn bên trong.`,
+        ];
+
+  return [
+    `## ${domainTitle} (${headline})`,
+    ``,
+    `### 1. Căn cứ đa tầng`,
+    ``,
+    `- Tổng hợp trực tiếp từ cấu trúc cung bản mệnh liên đới, Đại Hạn (**${daiHan}**), Lưu Thái Tuế, Tiểu Hạn, hệ sao lưu và mạch Phi Tinh Tứ Hóa của năm **${targetYear}**.`,
+    ``,
+    `### 2. Sự kiện cụ thể`,
+    ``,
+    ...loveBranches,
+    ``,
+    `### 3. Xu hướng kết quả & Lời khuyên Chế hóa / Kiêng kỵ`,
+    ``,
+    `- **Việc nên chủ động làm:** Tập trung củng cố năng lực lõi, minh bạch cam kết bằng văn bản và chủ động ứng tượng lành mạnh theo nhịp năm.`,
+    `- **Điều cần kiêng kỵ:** Tránh quyết định bốc đồng khi căng thẳng và kiêng hùn hạp vốn thiếu cơ chế kiểm soát rõ ràng.`,
+    formatCleanRagInspiration(ragChunks),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 export async function runOfflineSmartRagSynthesis(params: {
   mode: UnifiedAiModuleMode | 'iching';
   title: string;
   contextMarkdown: string;
   userRequest: string;
+  chart?: ZiWeiChart;
+  palaceKey?: PalaceKey;
+  annualDomainKey?: AnnualDomainKey;
   signal?: AbortSignal;
   onDelta?: (cleanFullText: string) => void;
 }): Promise<{ content: string; durationMs: number }> {
@@ -972,6 +1066,7 @@ export async function runOfflineSmartRagSynthesis(params: {
     star_focus: ['ziwei'],
     report_chapter: ['ziwei', 'confucian_classics'],
     temporal_rectification: ['ziwei'],
+    annual_pillar: ['ziwei'],
     bazi_synthesis: ['bazi', 'ziwei'],
     hop_ban: ['ziwei', 'bazi'],
     trach_nhat: ['bazi', 'ziwei'],
@@ -983,16 +1078,25 @@ export async function runOfflineSmartRagSynthesis(params: {
   const ragQuery = `${params.title} ${params.userRequest.slice(0, 120)}`;
   const ragChunks = await retrieveCleanRag(ragQuery, domainMap[params.mode]);
 
-  // 2. Synthesize structured 4-layer plain-language Markdown
+  // 2. Synthesize structured Markdown (prefer 5-layer SSOT chart synthesizer whenever chart is provided!)
   let rawMarkdown: string;
   switch (params.mode) {
     case 'chart_overview':
       rawMarkdown = buildOverviewMarkdown(params.contextMarkdown, ragChunks);
       break;
     case 'menh_palace':
-      rawMarkdown = buildMenhPalaceMarkdown(params.contextMarkdown, ragChunks);
+      rawMarkdown = params.chart
+        ? buildDeepPalaceFallbackMarkdown(params.chart, 'menh')
+        : buildMenhPalaceMarkdown(params.contextMarkdown, ragChunks);
       break;
     case 'palace_deep':
+      rawMarkdown = params.chart
+        ? buildDeepPalaceFallbackMarkdown(
+            params.chart,
+            params.palaceKey ?? inferPalaceKeyFromTitle(params.title) ?? 'menh',
+          )
+        : buildPalaceDeepMarkdown(params.contextMarkdown, params.title, ragChunks);
+      break;
     case 'star_focus':
       rawMarkdown = buildPalaceDeepMarkdown(params.contextMarkdown, params.title, ragChunks);
       break;
@@ -1004,8 +1108,23 @@ export async function runOfflineSmartRagSynthesis(params: {
         ragChunks,
       );
       break;
+    case 'annual_pillar':
+      rawMarkdown = params.chart
+        ? buildAnnualPillarFallbackMarkdown(
+            params.chart,
+            params.annualDomainKey ?? inferAnnualDomainFromTitle(params.title, params.userRequest),
+          )
+        : buildAnnualPillarFromContextOnly(
+            params.contextMarkdown,
+            params.title,
+            params.userRequest,
+            ragChunks,
+          );
+      break;
     case 'temporal_rectification':
-      rawMarkdown = buildTemporalMarkdown(params.contextMarkdown, ragChunks);
+      rawMarkdown = params.chart
+        ? buildAllAnnualPillarsFallbackMarkdown(params.chart)
+        : buildTemporalMarkdown(params.contextMarkdown, ragChunks);
       break;
     case 'bazi_synthesis':
       rawMarkdown = buildBaZiMarkdown(params.contextMarkdown, ragChunks);

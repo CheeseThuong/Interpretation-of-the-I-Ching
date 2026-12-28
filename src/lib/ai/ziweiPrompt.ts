@@ -3,11 +3,16 @@
  * for Tử Vi Đẩu Số & Bát Tự (Sections 20.4, 20.8, 20.9, 23).
  */
 
-import type { ZiWeiChart } from '../ziwei/types.js';
+import type { PalaceKey, ZiWeiChart } from '../ziwei/types.js';
 import type { PalaceSubgraph } from '../ziwei/relationships.js';
+import {
+  computeZiWeiDeepAnalytics,
+  type AnnualDomainKey,
+} from '../ziwei/deepAnalytics.js';
+import { STARS_REGISTRY } from '../ziwei/stars.registry.js';
 import type { RagCitation } from '../../types/rag.js';
 
-export const ZIWEI_PROMPT_VERSION = '2.0.0-namphai';
+export const ZIWEI_PROMPT_VERSION = '3.0.0-namphai-deep';
 
 /**
  * Dedicated Qwen Runtime System Prompt (Section 20.9).
@@ -159,33 +164,349 @@ export function buildZiWeiContextPrompt(params: {
   return lines.join('\n');
 }
 
+export interface ValidateZiWeiOptions {
+  mode?: 'palace_deep' | 'menh_palace' | 'annual_pillar' | 'temporal' | 'overview';
+  palaceKey?: PalaceKey;
+  domainKey?: AnnualDomainKey;
+}
+
 export interface ValidationReport {
   valid: boolean;
   warnings: string[];
   checkedRuleIds: string[];
+  hallucinatedStars: string[];
+  hallucinatedDoubleStars: string[];
+  missingSections: string[];
+  hypotheticalHedgingMatches: string[];
+  fatalisticMatches: string[];
+  sanitizedText: string;
 }
 
+const KNOWN_DOUBLE_STAR_LABELS: readonly string[] = [
+  'Song Lộc',
+  'Song Kỵ',
+  'Song Quyền',
+  'Song Khoa',
+  'Song Mã',
+  'Song Khốc',
+  'Song Hư',
+  'Song Tuế Phá',
+  'Song Bạch Hổ',
+  'Song Tang Môn',
+  'Song Hồng Loan',
+  'Song Đào Hoa',
+  'Song Kiếp Sát',
+  'Song Khôi/Việt',
+  'Song Xương/Khúc',
+  'Song Kình',
+  'Song Đà',
+  'Song Quan Phù',
+  'Song Phi Liêm',
+  'Lưu Thái Tuế trùng Thái Tuế gốc',
+];
+
+const KNOWN_ANNUAL_STAR_LABELS: readonly string[] = [
+  'Lưu Thái Tuế',
+  'Lưu Lộc Tồn',
+  'Lưu Kình Dương',
+  'Lưu Đà La',
+  'Lưu Thiên Mã',
+  'Lưu Thiên Khốc',
+  'Lưu Thiên Hư',
+  'Lưu Tuế Phá',
+  'Lưu Bạch Hổ',
+  'Lưu Tang Môn',
+  'Lưu Thiên Khôi',
+  'Lưu Thiên Việt',
+  'Lưu Hồng Loan',
+  'Lưu Đào Hoa',
+  'Lưu Văn Xương',
+  'Lưu Văn Khúc',
+  'Lưu Kiếp Sát',
+  'Lưu Phi Liêm',
+  'Lưu Quan Phù',
+  'Lưu Hóa Lộc',
+  'Lưu Hóa Quyền',
+  'Lưu Hóa Khoa',
+  'Lưu Hóa Kỵ',
+];
+
+const FOURTEEN_MAJOR_STARS: readonly string[] = [
+  'Tử Vi',
+  'Thiên Cơ',
+  'Thái Dương',
+  'Vũ Khúc',
+  'Thiên Đồng',
+  'Liêm Trinh',
+  'Thiên Phủ',
+  'Thái Âm',
+  'Tham Lang',
+  'Cự Môn',
+  'Thiên Tướng',
+  'Thiên Lương',
+  'Thất Sát',
+  'Phá Quân',
+];
+
+const NON_STAR_TERMINOLOGY_EXCLUSIONS = new Set<string>([
+  // Tứ Hóa labels are always valid in Block 5 (Phi Tinh Tứ Hóa from any palace stem)
+  'Hóa Lộc',
+  'Hóa Quyền',
+  'Hóa Khoa',
+  'Hóa Kỵ',
+  // Collides with palace name "Cung Phúc Đức"
+  'Phúc Đức',
+]);
+
+const ALL_CANONICAL_NATAL_STARS: readonly string[] = Array.from(
+  new Set([
+    ...FOURTEEN_MAJOR_STARS,
+    ...STARS_REGISTRY.map((s) => s.name),
+  ]),
+).filter((n) => n.includes(' ') && !NON_STAR_TERMINOLOGY_EXCLUSIONS.has(n));
+
+const NON_STAR_PHRASES_TO_STRIP: readonly string[] = [
+  'Tử Vi Đẩu Số',
+  'Tử Vi Nam Phái',
+  'lá số Tử Vi',
+  'Vòng Tử Vi',
+  'Vòng Thiên Phủ',
+  'Vòng Thái Tuế',
+  'Vòng Lộc Tồn',
+  'Vòng Bác Sĩ',
+  'Vòng Tràng Sinh',
+  'Thái Tuế gốc',
+  'Cung Phúc Đức',
+  'cung Phúc Đức',
+  'cung Quan Phủ',
+];
+
+const HYPOTHETICAL_BRIGHTNESS_PATTERNS: readonly RegExp[] = [
+  /nếu\s+(?:đắc\s+|ở\s+thế\s+)?(?:miếu|vượng|đắc)[^.\n]{0,60}nếu\s+(?:ở\s+thế\s+)?hãm/gi,
+  /nếu\s+sáng[^.\n]{0,60}(?:còn\s+)?nếu\s+hãm/gi,
+  /trường\s+hợp\s+miếu\s+vượng[^.\n]{0,60}trường\s+hợp\s+hãm/gi,
+  /nếu\s+không\s+gặp\s+sát\s+tinh[^.\n]{0,40}còn\s+nếu\s+gặp\s+sát\s+tinh/gi,
+];
+
+const FATALISTIC_PATTERNS: readonly RegExp[] = [
+  /chắc\s+chắn\s+(?:sẽ\s+)?(?:ly\s+hôn|ngoại\s+tình|phát\s+tài|mắc\s+bệnh|chết|phá\s+sản|tai\s+nạn|đổ\s+vỡ)/gi,
+  /tuyệt\s+mệnh\s+không\s+thể\s+tránh/gi,
+  /100%\s*(?:ly\s+hôn|phá\s+sản|tai\s+nạn|thất\s+bại)/gi,
+  /số\s+phận\s+đã\s+an\s+bài\s+không\s+thể\s+đổi/gi,
+  /(?:yểu\s+mệnh|đoản\s+thọ)\s*(?:khó\s+tránh|chắc\s+chắn)/gi,
+  /khắc\s+chết\s*(?:chồng|vợ|cha|mẹ|con)/gi,
+  /định\s+mệnh\s+bất\s+biến\s+không\s+thể\s+cứu\s+vãn/gi,
+];
+
 /**
- * Post-generation validator (Section 23): checks for forbidden ungrounded percentage/score
- * fabrications or medical/investment claims.
+ * Post-generation guardrail validator (Stage 3):
+ * 1. Expanded allowlist covering natal stars + 20+ annual stars + detected Song Tinh pairs.
+ * 2. Structural completeness verification for Mode 1 (5-block Palace) & Mode 2 (4-part Annual Pillar).
+ * 3. Rejects hypothetical brightness hedging contradicting actual chart brightness.
+ * 4. Blocks fake scores/percentages & sanitizes fatalistic/extreme judgment language.
  */
-export function validateZiWeiOutput(content: string, chart: ZiWeiChart): ValidationReport {
+export function validateZiWeiOutput(
+  content: string,
+  chart: ZiWeiChart,
+  options?: ValidateZiWeiOptions,
+): ValidationReport {
   const warnings: string[] = [];
+  const analytics = chart.deepAnalytics ?? computeZiWeiDeepAnalytics(chart);
+
+  // 1. Build expanded star allowlist (natal + borrowed + rulers + annual stars + Song Tinh)
+  const allowedStars = new Set<string>([chart.menhChu, chart.thanChu]);
+  const scopedPalaces =
+    options?.palaceKey && (options.mode === 'palace_deep' || options.mode === 'menh_palace')
+      ? (() => {
+          const target = chart.palaces.find((p) => p.palaceKey === options.palaceKey);
+          if (!target) return chart.palaces;
+          const flight = analytics.flyingStarsByPalace[target.palaceKey];
+          const allowedKeys = new Set<PalaceKey>([
+            target.palaceKey,
+            flight.locTo.targetPalaceKey,
+            flight.quyenTo.targetPalaceKey,
+            flight.khoaTo.targetPalaceKey,
+            flight.kyTo.targetPalaceKey,
+          ]);
+          const allowedBranches = new Set<number>([
+            target.branchIdx,
+            ...target.trineBranchIndices,
+            target.oppositeBranchIndex,
+            target.sixHarmonyBranchIndex,
+            ...target.flankingBranchIndices,
+          ]);
+          // Legitimate domain cross-references for specific palaces
+          if (target.palaceKey === 'phu_the') {
+            allowedKeys.add('menh');
+            allowedKeys.add('phuc_duc');
+            allowedKeys.add('tu_tuc');
+          } else if (target.palaceKey === 'tai_bach') {
+            allowedKeys.add('huynh_de');
+            allowedKeys.add('phuc_duc');
+          } else if (target.palaceKey === 'menh') {
+            allowedKeys.add('tat_ach');
+          }
+          return chart.palaces.filter(
+            (p) => allowedBranches.has(p.branchIdx) || allowedKeys.has(p.palaceKey),
+          );
+        })()
+      : chart.palaces;
+
+  for (const p of scopedPalaces) {
+    for (const s of p.stars) allowedStars.add(s.name);
+    for (const b of p.borrowedMajorStars ?? []) allowedStars.add(b.name);
+  }
+  // Always allow all computed annual stars & their base names from the active target year
+  for (const a of analytics.annualStars) {
+    allowedStars.add(a.name);
+    allowedStars.add(a.baseStarName);
+    if (a.targetStarName) allowedStars.add(a.targetStarName);
+  }
+  // Always allow natal star names of active Song Tinh pairs
+  for (const ds of analytics.doubleStarResonances) {
+    allowedStars.add(ds.natalStar);
+    allowedStars.add(ds.annualStar);
+  }
+
+  const allowedDoubleStars = new Set<string>(
+    analytics.doubleStarResonances.map((r) => r.pairName),
+  );
+
+  // Strip explicit "Lưu <Star>" and non-star school/ring/palace phrases before checking natal-only stars
+  let textWithoutAnnualMentions = content;
+  for (const phrase of NON_STAR_PHRASES_TO_STRIP) {
+    textWithoutAnnualMentions = textWithoutAnnualMentions.split(phrase).join('');
+  }
+  for (const annLabel of KNOWN_ANNUAL_STAR_LABELS) {
+    if (allowedStars.has(annLabel)) {
+      textWithoutAnnualMentions = textWithoutAnnualMentions.split(annLabel).join('');
+    }
+  }
+
+  const containsWholePhrase = (haystack: string, needle: string): boolean => {
+    let idx = haystack.indexOf(needle);
+    while (idx !== -1) {
+      const prevChar = idx > 0 ? haystack[idx - 1] : '';
+      const nextChar = idx + needle.length < haystack.length ? haystack[idx + needle.length] : '';
+      const prevIsLetter = prevChar ? /\p{L}/u.test(prevChar) : false;
+      const nextIsLetter = nextChar ? /\p{L}/u.test(nextChar) : false;
+      if (!prevIsLetter && !nextIsLetter) return true;
+      idx = haystack.indexOf(needle, idx + 1);
+    }
+    return false;
+  };
+
+  const hallucinatedStars: string[] = [];
+  for (const starName of ALL_CANONICAL_NATAL_STARS) {
+    if (!allowedStars.has(starName) && containsWholePhrase(textWithoutAnnualMentions, starName)) {
+      hallucinatedStars.push(starName);
+    }
+  }
+  if (hallucinatedStars.length > 0) {
+    warnings.push(
+      `Phát hiện tên sao ngoài phạm vi lá số/cung đang xét: ${hallucinatedStars.join(', ')}.`,
+    );
+  }
+
+  const hallucinatedDoubleStars: string[] = [];
+  for (const pairLabel of KNOWN_DOUBLE_STAR_LABELS) {
+    if (containsWholePhrase(content, pairLabel) && !allowedDoubleStars.has(pairLabel)) {
+      hallucinatedDoubleStars.push(pairLabel);
+    }
+  }
+  if (hallucinatedDoubleStars.length > 0) {
+    warnings.push(
+      `Phát hiện cặp Song Tinh không được kích hoạt trên lá số năm ${analytics.targetYear}: ${hallucinatedDoubleStars.join(', ')}.`,
+    );
+  }
+
+  // 2. Structural completeness check
+  const missingSections: string[] = [];
+  if (options?.mode === 'palace_deep' || options?.mode === 'menh_palace') {
+    const requiredPalaceBlocks: Array<[string, RegExp]> = [
+      ['Khí chất Bản cung, Ngũ hành & Nội lực', /khí\s+chất|ngũ\s+hành|nội\s+lực/i],
+      ['Tam phương tứ chính, Giáp cung & Nhị hợp', /tam\s+phương|giáp\s+cung|nhị\s+hợp/i],
+      ['Biểu hiện Đời thực', /biểu\s+hiện\s+đời\s+thực/i],
+      ['Điểm sáng Cứu giải & Phương pháp Chế hóa', /cứu\s+giải|chế\s+hóa/i],
+      ['Phân tích Phi Tinh Tứ Hóa từ Can bản cung', /phi\s+tinh|tứ\s+hóa/i],
+    ];
+    for (const [label, re] of requiredPalaceBlocks) {
+      if (!re.test(content)) missingSections.push(label);
+    }
+    if (options.palaceKey === 'phu_the') {
+      if (!/phối\s+ngẫu/i.test(content)) missingSections.push('Hình tượng người phối ngẫu');
+      if (!/hôn\s+nhân|cơ\s+duyên/i.test(content)) missingSections.push('Cơ duyên & diễn biến hôn nhân');
+    }
+  } else if (options?.mode === 'annual_pillar') {
+    if (!/^#{1,3}\s+[^\n]+\([^)\n]{6,}\)/m.test(content)) {
+      missingSections.push('Tiêu đề lĩnh vực kèm nhãn tóm tắt trong ngoặc đơn');
+    }
+    if (!/căn\s+cứ\s+đa\s+tầng/i.test(content)) missingSections.push('Căn cứ đa tầng');
+    if (!/sự\s+kiện\s+cụ\s+thể/i.test(content)) missingSections.push('Sự kiện cụ thể');
+    if (!/chế\s+hóa|kiêng\s+kỵ|lời\s+khuyên/i.test(content)) {
+      missingSections.push('Xu hướng kết quả & Lời khuyên Chế hóa / Kiêng kỵ');
+    }
+    if (options.domainKey === 'love') {
+      if (!/độc\s+thân/i.test(content)) missingSections.push('Nhánh: Nếu đương số đang độc thân');
+      if (!/đã\s+có\s+người\s+yêu|đã\s+lập\s+gia\s+đình/i.test(content)) {
+        missingSections.push('Nhánh: Nếu đương số đã có người yêu / đã lập gia đình');
+      }
+    }
+  }
+  if (missingSections.length > 0) {
+    warnings.push(`Bài luận còn thiếu cấu phần bắt buộc: ${missingSections.join('; ')}.`);
+  }
+
+  // 3. Hypothetical brightness hedging check
+  const hypotheticalHedgingMatches: string[] = [];
+  for (const re of HYPOTHETICAL_BRIGHTNESS_PATTERNS) {
+    const hits = content.match(re);
+    if (hits) hypotheticalHedgingMatches.push(...hits);
+  }
+  if (hypotheticalHedgingMatches.length > 0) {
+    warnings.push(
+      'Phát hiện cách diễn đạt giả định độ sáng mơ hồ ("nếu miếu... nếu hãm...") thay vì chốt theo độ sáng thực tế trên lá số.',
+    );
+  }
+
+  // 4. Fake score / percentage & fatalistic language checks + sanitization
   if (/\b\d{1,3}\s*\/\s*100\b/.test(content) || /độ chính xác\s*\d+%/i.test(content)) {
     warnings.push('Phát hiện con số điểm/xác suất định lượng không có nguồn kiểm định trong bài luận.');
   }
-  if (/chắc chắn\s+(sẽ\s+)?(ly hôn|ngoại tình|phát tài|mắc bệnh)/i.test(content)) {
-    warnings.push('Phát hiện ngôn ngữ khẳng định tuyệt đối về sự kiện nhạy cảm.');
+
+  const fatalisticMatches: string[] = [];
+  let sanitizedText = content;
+  for (const re of FATALISTIC_PATTERNS) {
+    const hits = sanitizedText.match(re);
+    if (hits && hits.length > 0) {
+      fatalisticMatches.push(...hits);
+      sanitizedText = sanitizedText.replace(
+        re,
+        'có xu hướng cần chủ động thận trọng và điều chỉnh sớm',
+      );
+    }
   }
+  if (fatalisticMatches.length > 0) {
+    warnings.push('Phát hiện ngôn ngữ khẳng định tuyệt đối/định mệnh về sự kiện nhạy cảm.');
+  }
+
   const checkedRuleIds = [
     ...new Set([
       ...chart.calculationTrace.map((t) => t.ruleId),
       ...chart.patterns.flatMap((p) => p.ruleIds),
+      'ZW_DEEP_ANALYTICS_SSOT',
     ]),
   ];
+
   return {
     valid: warnings.length === 0,
     warnings,
     checkedRuleIds,
+    hallucinatedStars,
+    hallucinatedDoubleStars,
+    missingSections,
+    hypotheticalHedgingMatches,
+    fatalisticMatches,
+    sanitizedText,
   };
 }
