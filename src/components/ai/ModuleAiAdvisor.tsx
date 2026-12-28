@@ -18,6 +18,7 @@ import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import { runUnifiedAiInterpretation } from '@/lib/ai/unifiedAiClient';
 import { runOfflineSmartRagSynthesis } from '@/lib/ai/offlineSmartRagEngine';
 import type { UnifiedAiModuleMode } from '@/lib/ai/modulePrompts';
+import type { AnnualDomainKey, PalaceKey, ZiWeiChart } from '@/lib/ziwei';
 import {
   buildAiCacheKey,
   getCachedAiReading,
@@ -33,8 +34,12 @@ interface ModuleAiAdvisorProps {
   title: string;
   subtitle?: string;
   buttonLabel?: string;
+  emptyHint?: string;
   profileId?: string;
   chartId?: string;
+  chart?: ZiWeiChart;
+  palaceKey?: PalaceKey;
+  annualDomainKey?: AnnualDomainKey;
   targetYear?: number;
   buildContext: () => string;
   userRequest: string;
@@ -57,8 +62,12 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
   title,
   subtitle,
   buttonLabel = 'Xem luận giải chuyên sâu',
+  emptyHint,
   profileId,
   chartId,
+  chart,
+  palaceKey,
+  annualDomainKey,
   targetYear,
   buildContext,
   userRequest,
@@ -141,6 +150,9 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
         title,
         profileId,
         chartId,
+        chart,
+        palaceKey,
+        annualDomainKey,
         targetYear,
         contextMarkdown: buildContext(),
         userRequest,
@@ -167,6 +179,9 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
             title,
             contextMarkdown: buildContext(),
             userRequest,
+            chart,
+            palaceKey,
+            annualDomainKey,
             signal: ctrl.signal,
           });
           setContent(postProcessText ? postProcessText(fallback.content) : fallback.content);
@@ -393,7 +408,11 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
         !loading &&
         !error && (
           <div className="rounded-xl border border-dashed border-border-gold/70 bg-card-soft/40 p-4 text-xs leading-relaxed text-muted-foreground">
-            Nhấn <strong>{buttonLabel}</strong> để nhận bài giải thích 4 lớp dễ hiểu (bức tranh chính → dịch thuật ngữ đời thường → nguyên nhân–kết quả → lời khuyên hành động) và tự động lưu vào bộ nhớ thiết bị.
+            {emptyHint ?? (
+              <>
+                Nhấn <strong>{buttonLabel}</strong> để biên soạn bài luận giải đa tầng (căn cứ sao gốc, Ngũ hành cung vị, Tam phương tứ chính, Phi Tinh Tứ Hóa, Sao Lưu & phương pháp chế hóa ứng tượng) và tự động lưu vào bộ nhớ thiết bị.
+              </>
+            )}
           </div>
         )
       )}

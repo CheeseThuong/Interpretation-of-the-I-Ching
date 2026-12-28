@@ -40,13 +40,39 @@ function parseTableCells(row: string): string[] {
     .map((c) => c.trim());
 }
 
+function renderEditorialH2(rawHeading: string): React.ReactNode {
+  const match = rawHeading.match(/^([^(]+?)\s*\(([^)]{6,})\)\s*$/);
+  if (!match) {
+    return renderInline(rawHeading);
+  }
+  const [, mainTitle, tagLine] = match;
+  return (
+    <span className="kd-h2-composite">
+      <span className="kd-h2-title">{renderInline(mainTitle.trim())}</span>
+      <span className="kd-headline-tag">{renderInline(tagLine.trim())}</span>
+    </span>
+  );
+}
+
+function isBranchSubheading(text: string): boolean {
+  return /^nếu\s+đương\s+số/i.test(text.trim());
+}
+
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
   streaming = false,
 }) => {
   const safeContent = sanitizeMarkdownForDisplay(content);
   const lines = safeContent.replace(/\r\n/g, '\n').split('\n');
-  const blocks: React.ReactNode[] = [];
+  const h2Count = lines.filter((l) => /^##\s+/.test(l.trim())).length;
+  const useSectionCards = h2Count >= 2;
+
+  interface BlockItem {
+    isH2: boolean;
+    node: React.ReactNode;
+    key: number;
+  }
+  const rawBlocks: BlockItem[] = [];
 
   let i = 0;
   let keySeq = 0;
@@ -61,28 +87,60 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     }
 
     if (/^---+$/.test(trimmed)) {
-      blocks.push(<hr key={keySeq++} className="my-5 border-border-gold/50" />);
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: <hr key={keySeq++} className="my-5 border-border-gold/50" />,
+      });
       i++;
       continue;
     }
 
     if (/^#{4,6}\s+/.test(trimmed)) {
-      blocks.push(<h4 key={keySeq++}>{renderInline(trimmed.replace(/^#{4,6}\s+/, ''))}</h4>);
+      const headingText = trimmed.replace(/^#{4,6}\s+/, '');
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: (
+          <h4
+            key={keySeq++}
+            className={isBranchSubheading(headingText) ? 'kd-branch-heading' : undefined}
+          >
+            {renderInline(headingText)}
+          </h4>
+        ),
+      });
       i++;
       continue;
     }
     if (trimmed.startsWith('### ')) {
-      blocks.push(<h3 key={keySeq++}>{renderInline(trimmed.slice(4))}</h3>);
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: <h3 key={keySeq++}>{renderInline(trimmed.slice(4))}</h3>,
+      });
       i++;
       continue;
     }
     if (trimmed.startsWith('## ')) {
-      blocks.push(<h2 key={keySeq++}>{renderInline(trimmed.slice(3))}</h2>);
+      rawBlocks.push({
+        isH2: true,
+        key: keySeq,
+        node: <h2 key={keySeq++}>{renderEditorialH2(trimmed.slice(3))}</h2>,
+      });
       i++;
       continue;
     }
     if (trimmed.startsWith('# ')) {
-      blocks.push(<h2 key={keySeq++}>{renderInline(trimmed.slice(2))}</h2>);
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: (
+          <h2 key={keySeq++} className="kd-doc-title">
+            {renderEditorialH2(trimmed.slice(2))}
+          </h2>
+        ),
+      });
       i++;
       continue;
     }
@@ -100,32 +158,36 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
         rows.push(parseTableCells(lines[i]));
         i++;
       }
-      blocks.push(
-        <div key={keySeq++} className="my-4 overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-card-soft text-xs font-semibold text-foreground">
-              <tr>
-                {headers.map((h, hi) => (
-                  <th key={hi} className="px-3.5 py-2.5">
-                    {renderInline(h)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {rows.map((r, ri) => (
-                <tr key={ri} className="bg-background/50">
-                  {r.map((cell, ci) => (
-                    <td key={ci} className="px-3.5 py-2.5 align-top leading-relaxed">
-                      {renderInline(cell)}
-                    </td>
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: (
+          <div key={keySeq++} className="my-4 overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-card-soft text-xs font-semibold text-foreground">
+                <tr>
+                  {headers.map((h, hi) => (
+                    <th key={hi} className="px-3.5 py-2.5">
+                      {renderInline(h)}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
-      );
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {rows.map((r, ri) => (
+                  <tr key={ri} className="bg-background/50">
+                    {r.map((cell, ci) => (
+                      <td key={ci} className="px-3.5 py-2.5 align-top leading-relaxed">
+                        {renderInline(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ),
+      });
       continue;
     }
 
@@ -136,15 +198,19 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
         quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
         i++;
       }
-      blocks.push(
-        <blockquote key={keySeq++}>
-          {quoteLines.map((ql, qi) => (
-            <p key={qi} className="my-1 leading-relaxed">
-              {renderInline(ql)}
-            </p>
-          ))}
-        </blockquote>,
-      );
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: (
+          <blockquote key={keySeq++}>
+            {quoteLines.map((ql, qi) => (
+              <p key={qi} className="my-1 leading-relaxed">
+                {renderInline(ql)}
+              </p>
+            ))}
+          </blockquote>
+        ),
+      });
       continue;
     }
 
@@ -155,13 +221,17 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
         items.push(lines[i].trim().replace(/^[-*•]\s+/, ''));
         i++;
       }
-      blocks.push(
-        <ul key={keySeq++} className="list-disc">
-          {items.map((item, idx) => (
-            <li key={idx}>{renderInline(item)}</li>
-          ))}
-        </ul>,
-      );
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: (
+          <ul key={keySeq++} className="list-disc">
+            {items.map((item, idx) => (
+              <li key={idx}>{renderInline(item)}</li>
+            ))}
+          </ul>
+        ),
+      });
       continue;
     }
 
@@ -172,13 +242,17 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
         items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
         i++;
       }
-      blocks.push(
-        <ol key={keySeq++} className="list-decimal">
-          {items.map((item, idx) => (
-            <li key={idx}>{renderInline(item)}</li>
-          ))}
-        </ol>,
-      );
+      rawBlocks.push({
+        isH2: false,
+        key: keySeq,
+        node: (
+          <ol key={keySeq++} className="list-decimal">
+            {items.map((item, idx) => (
+              <li key={idx}>{renderInline(item)}</li>
+            ))}
+          </ol>
+        ),
+      });
       continue;
     }
 
@@ -195,18 +269,52 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
       i++;
     }
     const isLastBlock = i >= lines.length;
-    blocks.push(
-      <p key={keySeq++}>
-        {renderInline(paraLines.join(' '))}
-        {streaming && isLastBlock && <span className="ink-cursor" />}
-      </p>,
-    );
+    rawBlocks.push({
+      isH2: false,
+      key: keySeq,
+      node: (
+        <p key={keySeq++}>
+          {renderInline(paraLines.join(' '))}
+          {streaming && isLastBlock && <span className="ink-cursor" />}
+        </p>
+      ),
+    });
+  }
+
+  // Group multi-section essays cleanly into Royal Heritage editorial cards per `##` section
+  const renderedBlocks: React.ReactNode[] = [];
+  if (useSectionCards) {
+    let currentCardNodes: React.ReactNode[] = [];
+    let cardIndex = 0;
+    const flushCard = () => {
+      if (currentCardNodes.length > 0) {
+        renderedBlocks.push(
+          <section key={`sec-${cardIndex++}`} className="kd-section-card">
+            {currentCardNodes}
+          </section>,
+        );
+        currentCardNodes = [];
+      }
+    };
+    for (const item of rawBlocks) {
+      if (item.isH2) {
+        flushCard();
+        currentCardNodes.push(item.node);
+      } else if (currentCardNodes.length > 0) {
+        currentCardNodes.push(item.node);
+      } else {
+        renderedBlocks.push(item.node);
+      }
+    }
+    flushCard();
+  } else {
+    for (const item of rawBlocks) renderedBlocks.push(item.node);
   }
 
   return (
     <div className="kd-markdown">
-      {blocks}
-      {streaming && blocks.length === 0 && <span className="ink-cursor" />}
+      {renderedBlocks}
+      {streaming && renderedBlocks.length === 0 && <span className="ink-cursor" />}
     </div>
   );
 };

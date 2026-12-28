@@ -22,6 +22,7 @@ import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import {
   STAR_REGISTRY_BY_NAME,
   buildSinglePalaceReport,
+  computeZiWeiDeepAnalytics,
   evaluatePalaceStarInteractions,
   extractPalaceSubgraph,
   getContextualStarMeaning,
@@ -45,6 +46,22 @@ import {
 import { localRagEngine } from '@/lib/rag-local/localRagEngine';
 import type { RagCitation } from '@/types/rag';
 import { cn } from '@/lib/utils';
+
+const STAR_RING_LABEL_VI: Record<string, string> = {
+  vong_tu_vi: 'Vòng Tử Vi (Chính tinh)',
+  vong_thien_phu: 'Vòng Thiên Phủ (Chính tinh)',
+  vong_thai_tue: 'Vòng Thái Tuế',
+  vong_bac_si: 'Vòng Bác Sĩ',
+  vong_loc_ton: 'Vòng Lộc Tồn',
+  vong_trang_sinh: 'Vòng Tràng Sinh',
+  theo_can_nam: 'An theo Thiên Can năm sinh',
+  theo_chi_nam: 'An theo Địa Chi năm sinh',
+  theo_thang: 'An theo Tháng sinh âm lịch',
+  theo_ngay: 'An theo Ngày sinh âm lịch',
+  theo_gio: 'An theo Giờ sinh',
+  co_dinh: 'An cố định trên địa bàn',
+  none: 'Phụ tinh chuyên biệt',
+};
 
 interface PalaceInspectorProps {
   chart: ZiWeiChart;
@@ -110,6 +127,20 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     () => evaluatePalaceStarInteractions(chart, selectedPalaceKey),
     [chart, selectedPalaceKey],
   );
+  const deepAnalytics = useMemo(
+    () => chart.deepAnalytics ?? computeZiWeiDeepAnalytics(chart),
+    [chart],
+  );
+  const palaceCtx = deepAnalytics.palaceContext[selectedPalaceKey];
+  const elemDyn = deepAnalytics.palaceElementDynamics[selectedPalaceKey];
+  const palaceFlight = deepAnalytics.flyingStarsByPalace[selectedPalaceKey];
+  const palaceDoubleStars = useMemo(
+    () =>
+      deepAnalytics.doubleStarResonances.filter(
+        (r) => r.activatedPalaceKey === selectedPalaceKey || r.natalPalaceKey === selectedPalaceKey,
+      ),
+    [deepAnalytics, selectedPalaceKey],
+  );
 
   // Keep activeAiSpec synchronized whenever user clicks a different palace on the 4×4 chart
   if (selectedPalaceKey !== lastSyncedPalaceKey) {
@@ -131,7 +162,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     }
   }
 
-  // Hydrate cached AI reading for the currently active AI scope from IndexedDB
+  // Hydrate cached reading for the currently active scope from IndexedDB
   const activeCacheKey = buildAiCacheKey({
     scopeId: chart.chartId,
     module: activeAiSpec.mode,
@@ -196,7 +227,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   };
 
   /**
-   * Unified live AI runner strictly routing each button to its dedicated prompt & cache key.
+   * Unified live runner strictly routing each button to its dedicated 5-block template & cache key.
    */
   const runAiTask = async (params: {
     mode: UnifiedAiModuleMode;
@@ -204,6 +235,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     scopeTitle: string;
     contextMarkdown: string;
     userRequest: string;
+    palaceKey?: PalaceKey;
     forceRefresh?: boolean;
   }) => {
     abortRef.current?.abort();
@@ -220,7 +252,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     setAiError('');
     setCachedLabel(null);
     if (params.forceRefresh) setAiContent('');
-    setStageLabel(`Đang tổng hợp luận giải ${params.scopeTitle.toLowerCase()}...`);
+    setStageLabel(`Đang biên soạn luận giải ${params.scopeTitle.toLowerCase()}...`);
 
     try {
       const res = await runUnifiedAiInterpretation({
@@ -230,6 +262,8 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
         title: `${params.scopeTitle} — ${chart.input.fullName || 'Lá số Tử Vi'}`,
         profileId,
         chartId: chart.chartId,
+        chart,
+        palaceKey: params.palaceKey,
         targetYear: chart.annualLayer.targetYear,
         contextMarkdown: params.contextMarkdown,
         userRequest: params.userRequest,
@@ -277,10 +311,11 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     void runAiTask({
       mode: 'menh_palace',
       subKey: 'menh',
+      palaceKey: 'menh',
       scopeTitle: 'Luận Chuyên Sâu Cung Mệnh',
       contextMarkdown: buildMenhPalaceContext(chart),
       userRequest:
-        'Hãy luận giải chuyên sâu riêng Cung Mệnh: giải mã bản chất con người, khí chất, nội tâm, lối tư duy, tác động từng chính tinh/phụ tinh, vòng Tràng Sinh, ngũ hành cung vị, ưu/nhược điểm tính cách và cách rèn luyện bản thân.',
+        'Hãy luận giải chuyên sâu riêng Cung Mệnh theo đúng 5 khối chuẩn: (1) Khí chất Bản cung, Ngũ hành & Nội lực; (2) Tam phương tứ chính, Giáp cung & Nhị hợp; (3) Biểu hiện Đời thực (vỏ ngoài vs nội tâm/thể lực, điểm mạnh, điểm yếu); (4) Điểm sáng Cứu giải & Phương pháp Chế hóa ứng tượng; (5) Phân tích Phi Tinh Tứ Hóa từ Can bản cung.',
       forceRefresh,
     });
 
@@ -288,12 +323,17 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     if (selectedPalaceKey === 'menh') {
       return triggerMenhPalace(forceRefresh);
     }
+    const extraPhuThe =
+      selectedPalaceKey === 'phu_the'
+        ? ' Riêng mục 3 bắt buộc tách rõ (a) Hình tượng, tính cách, nghề nghiệp & nền tảng người phối ngẫu và (b) Cơ duyên gặp gỡ & Diễn biến đời sống hôn nhân.'
+        : '';
     return void runAiTask({
       mode: 'palace_deep',
       subKey: selectedPalaceKey,
+      palaceKey: selectedPalaceKey,
       scopeTitle: `Luận Cung ${subgraph.target.palaceName}`,
       contextMarkdown: buildPalaceDeepContext(chart, selectedPalaceKey),
-      userRequest: `Hãy luận giải chuyên sâu cung ${subgraph.target.palaceName}, giải thích ngọn ngành từng sao tọa thủ và hội chiếu sang ngôn ngữ dễ hiểu, nêu rõ biểu hiện thực tế và lời khuyên hành động.`,
+      userRequest: `Hãy luận giải chuyên sâu cung ${subgraph.target.palaceName} theo đúng 5 khối chuẩn (Khí chất & Ngũ hành; Tam phương tứ chính, Giáp cung & Nhị hợp; Biểu hiện Đời thực; Điểm sáng Cứu giải & Chế hóa ứng tượng; Phân tích Phi Tinh Tứ Hóa từ Can bản cung).${extraPhuThe}`,
       forceRefresh,
     });
   };
@@ -378,14 +418,18 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
         {activeTab === 'palace' && (
           <>
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
+              <div className="space-y-0.5">
                 <h3 className="m-0 font-heading text-lg font-bold text-foreground">
                   Cung {target.palaceName} ({target.stem} {target.branch})
                 </h3>
                 <p className="m-0 text-xs text-muted-foreground">
-                  Hành {target.element} · Đại Hạn {target.majorPeriodStartAge}–{target.majorPeriodEndAge} tuổi
+                  Hành {target.element} · Đại Hạn {target.majorPeriodStartAge}–{target.majorPeriodEndAge} tuổi · Đất{' '}
+                  <strong className="text-foreground">{palaceCtx.trangSinhStage.name}</strong>
                   {target.isThan ? ' · An Thân' : ''}
                   {target.isVoChinhDieu ? ' · Vô Chính Diệu' : ''}
+                </p>
+                <p className="m-0 text-[11px] font-medium text-gold-soft">
+                  Vai trò mở rộng: {palaceCtx.extendedRoles.shortRole}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -419,11 +463,72 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
               </div>
             )}
 
-            {/* Tam phương tứ chính navigation */}
+            {/* Ngũ hành Địa Chi ↔ Sao, Vòng Tràng Sinh & Sao Lưu kích hoạt */}
+            <div className="space-y-2 rounded-xl border border-border-gold/70 bg-card-soft/55 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="font-semibold text-foreground">
+                  Ngũ Hành Địa Chi ({target.branch} · {target.element}) &amp; Nội Lực
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {elemDyn.hasConflictMediation && (
+                    <span className="rounded-full border border-gold bg-accent px-2 py-0.5 text-[10px] font-semibold text-gold-soft">
+                      Thông quan điều hòa
+                    </span>
+                  )}
+                  {elemDyn.hasMaleficElementBoost && (
+                    <span className="rounded-full border border-cinnabar/40 bg-cinnabar-soft px-2 py-0.5 text-[10px] font-semibold text-cinnabar-text">
+                      Địa Chi trợ lực Sát tinh
+                    </span>
+                  )}
+                </div>
+              </div>
+              <p className="m-0 leading-relaxed text-muted-foreground">{elemDyn.summaryVi}</p>
+              <div className="rounded-lg border border-border/70 bg-card px-2.5 py-2 text-[11px]">
+                <strong className="text-foreground">Vòng Tràng Sinh — Đất {palaceCtx.trangSinhStage.name}:</strong>{' '}
+                <span className="text-muted-foreground">{palaceCtx.trangSinhStage.meaningVi}</span>
+                {palaceCtx.trangSinhStage.contrastWarning && (
+                  <div className="mt-1 font-medium text-cinnabar-text">
+                    Lưu ý vỏ ngoài – nội lực: {palaceCtx.trangSinhStage.contrastWarning}
+                  </div>
+                )}
+              </div>
+              {(palaceCtx.annualStarsAtPalace.length > 0 || palaceDoubleStars.length > 0) && (
+                <div className="space-y-1 border-t border-border/60 pt-2 text-[11px]">
+                  {palaceCtx.annualStarsAtPalace.length > 0 && (
+                    <div>
+                      <span className="font-semibold text-foreground">Sao lưu năm {deepAnalytics.targetYear}:</span>{' '}
+                      <span className="text-muted-foreground">{palaceCtx.annualStarsAtPalace.join(', ')}</span>
+                    </div>
+                  )}
+                  {palaceDoubleStars.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      <span className="font-semibold text-primary">Song Tinh kích hoạt:</span>
+                      {palaceDoubleStars.slice(0, 4).map((ds) => (
+                        <span
+                          key={ds.id}
+                          className={cn(
+                            'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                            ds.polarity === 'cat'
+                              ? 'border-gold bg-accent text-gold-soft'
+                              : ds.polarity === 'hung'
+                                ? 'border-cinnabar/40 bg-cinnabar-soft text-cinnabar-text'
+                                : 'border-border bg-card text-foreground',
+                          )}
+                        >
+                          {ds.pairName} ({ds.matchTypeLabel})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Tam phương tứ chính, Giáp cung & Nhị hợp navigation */}
             <div className="space-y-2 rounded-xl border border-border bg-card-soft/50 p-3 text-xs">
               <div className="flex items-center gap-1.5 font-semibold text-foreground">
                 <GitBranch className="size-3.5 text-primary" />
-                Quan hệ Tam Phương Tứ Chính & Bổ Sung
+                Tam Phương Tứ Chính, Giáp Cung &amp; Nhị Hợp
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {subgraph.trines.map((t) => (
@@ -450,6 +555,62 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                 >
                   Nhị hợp: <strong>{subgraph.sixHarmony.palaceName}</strong> ({subgraph.sixHarmony.branch})
                 </button>
+                {subgraph.flanking.map((fl) => (
+                  <button
+                    key={fl.palaceKey}
+                    type="button"
+                    onClick={() => onSelectPalace(fl.palaceKey)}
+                    className="rounded-md border border-border bg-card px-2 py-1 text-[0.72rem] font-medium text-muted-foreground hover:border-gold hover:text-foreground"
+                  >
+                    Giáp cung: <strong className="text-foreground">{fl.palaceName}</strong> ({fl.branch})
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Phi Tinh Tứ Hóa từ Can bản cung */}
+            <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="font-semibold text-foreground">
+                  Phi Tinh Tứ Hóa từ Can {palaceFlight.sourceStem} (Cung {target.palaceName})
+                </span>
+                <Badge variant="outline" className="text-[10px]">
+                  4 Mũi tên nhân quả
+                </Badge>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {[palaceFlight.locTo, palaceFlight.quyenTo, palaceFlight.khoaTo, palaceFlight.kyTo].map((arrow) => (
+                  <button
+                    key={arrow.transformation}
+                    type="button"
+                    onClick={() => onSelectPalace(arrow.targetPalaceKey)}
+                    className={cn(
+                      'rounded-lg border p-2 text-left transition-colors hover:border-gold',
+                      arrow.transformation === 'Hóa Kỵ'
+                        ? 'border-cinnabar/35 bg-cinnabar-soft/35'
+                        : arrow.transformation === 'Hóa Lộc'
+                          ? 'border-border-gold bg-accent/35'
+                          : 'border-border bg-card-soft/45',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-foreground">
+                        {arrow.transformation} ({arrow.starName})
+                      </span>
+                      {arrow.isSelfTransformation && (
+                        <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                          Tự Hóa
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[11px] font-medium text-primary">
+                      → Cung {arrow.targetPalaceName} ({arrow.targetBranch})
+                    </div>
+                    <div className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
+                      {arrow.targetExtendedRole}
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -614,7 +775,9 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     </div>
                     <div>
                       <span className="text-muted-foreground">Vòng sao:</span>{' '}
-                      <strong className="text-foreground">{inspectedStarReg.ring}</strong>
+                      <strong className="text-foreground">
+                        {STAR_RING_LABEL_VI[inspectedStarReg.ring] ?? 'Phụ tinh chuyên biệt'}
+                      </strong>
                     </div>
                     <div className="col-span-2">
                       <span className="text-muted-foreground">Cách an sao truyền thống:</span>{' '}
@@ -834,20 +997,25 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             )}
 
             {aiContent ? (
-              <div className="rounded-xl border border-border bg-card p-4">
-                <div className="mb-3 border-b border-border pb-2 font-heading text-sm font-bold text-primary">
-                  {activeAiSpec.scopeTitle}
+              <div className="rounded-xl border border-border-gold/75 bg-card p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-gold/60 pb-2.5">
+                  <span className="font-heading text-base font-bold text-primary">
+                    {activeAiSpec.scopeTitle}
+                  </span>
+                  <span className="rounded-full border border-border-gold bg-accent px-2 py-0.5 text-[10px] font-semibold text-gold-soft">
+                    Năm xem hạn {chart.annualLayer.targetYear} ({chart.annualLayer.yearPillar.label})
+                  </span>
                 </div>
-                <div className="text-xs leading-relaxed">
-                  <MarkdownRenderer content={aiContent} />
+                <div className="text-[13.5px] leading-relaxed">
+                  <MarkdownRenderer content={aiContent} streaming={isStreaming} />
                 </div>
               </div>
             ) : (
               !isStreaming &&
               !aiError && (
                 <div className="rounded-xl border border-dashed border-border-gold bg-card/50 p-4 text-xs leading-relaxed text-muted-foreground">
-                  Chọn <strong>Tổng quan lá số</strong> để xem bức tranh toàn cảnh cuộc đời, hoặc{' '}
-                  <strong>Luận cung Mệnh</strong> để đào sâu bản chất con người, khí chất và cách rèn luyện bản thân.
+                  Chọn <strong>Luận cung {target.palaceName}</strong> (hoặc <strong>Luận cung Mệnh</strong> /{' '}
+                  <strong>Tổng quan lá số</strong>) để xem bài luận giải chuẩn 5 tầng: Khí chất &amp; Ngũ hành → Tam phương tứ chính &amp; Giáp cung → Biểu hiện đời thực → Điểm sáng cứu giải &amp; Chế hóa ứng tượng → Phi Tinh Tứ Hóa từ Can bản cung.
                 </div>
               )
             )}

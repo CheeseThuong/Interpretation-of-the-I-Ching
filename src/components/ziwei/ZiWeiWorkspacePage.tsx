@@ -646,6 +646,16 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     >
                       +
                     </button>
+                    {activeChart.annualLayer.targetYear !== 2027 && (
+                      <button
+                        type="button"
+                        onClick={() => setExactTargetYear(2027)}
+                        className="ml-1 rounded border border-border-gold bg-accent px-2 py-1 text-[11px] font-semibold text-gold-soft hover:bg-primary hover:text-primary-foreground"
+                        title="Chuyển nhanh sang vận hạn năm 2027"
+                      >
+                        2027
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -653,11 +663,21 @@ const ZiWeiWorkspacePage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {activeChart.validationReport && (
                     <span
-                      title={`Kiểm định tự động: ${activeChart.validationReport.overallStatus} (${activeChart.validationReport.totalChecksRun} tiêu chí)`}
+                      title={`Kiểm định tự động: ${
+                        activeChart.validationReport.overallStatus === 'PASS'
+                          ? 'Đạt chuẩn'
+                          : activeChart.validationReport.overallStatus === 'WARNING'
+                            ? 'Lưu ý quy ước'
+                            : 'Cần kiểm tra'
+                      } (${activeChart.validationReport.totalChecksRun} tiêu chí)`}
                       className="inline-flex items-center gap-1 rounded-lg border border-border-gold bg-accent px-2 py-1.5 text-[11px] font-semibold text-gold-soft"
                     >
                       <ShieldCheck className="size-3.5" />
-                      {activeChart.validationReport.overallStatus}
+                      {activeChart.validationReport.overallStatus === 'PASS'
+                        ? 'Đạt chuẩn'
+                        : activeChart.validationReport.overallStatus === 'WARNING'
+                          ? 'Lưu ý quy ước'
+                          : 'Cần kiểm tra'}
                     </span>
                   )}
                   {(
@@ -857,6 +877,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   buttonLabel="Luận Tổng Quan Lá Số"
                   profileId={activeProfileId ?? undefined}
                   chartId={activeChart.chartId}
+                  chart={activeChart}
                   targetYear={activeChart.annualLayer.targetYear}
                   buildContext={() => buildChartOverviewContext(activeChart)}
                   postProcessText={(raw) => validateEightStepOutput(activeChart, raw).sanitizedText}
@@ -871,16 +892,18 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   scopeId={activeChart.chartId}
                   subKey="menh"
                   title={`Luận Chuyên Sâu Cung Mệnh — ${activeChart.input.fullName || 'Mệnh chủ'}`}
-                  subtitle="Đào sâu riêng vào Cung Mệnh: giải mã bản chất con người, khí chất, nội tâm, tư duy, cách hành xử, ý nghĩa từng chính tinh/phụ tinh, vòng Tràng Sinh, ngũ hành cung vị, ưu/nhược điểm tính cách và lộ trình rèn luyện bản thân."
+                  subtitle="Đào sâu riêng vào Cung Mệnh theo đúng 5 khối chuẩn: Khí chất & Ngũ hành cung vị, Tam phương tứ chính – Giáp cung – Nhị hợp, Biểu hiện đời thực, Điểm sáng cứu giải & Chế hóa ứng tượng, và Phi Tinh Tứ Hóa từ Can bản cung."
                   buttonLabel="Luận Chuyên Sâu Cung Mệnh"
                   profileId={activeProfileId ?? undefined}
                   chartId={activeChart.chartId}
+                  chart={activeChart}
+                  palaceKey="menh"
                   targetYear={activeChart.annualLayer.targetYear}
                   buildContext={() => buildMenhPalaceContext(activeChart)}
                   postProcessText={(raw) =>
                     validateEightStepOutput(activeChart, raw, 'menh').sanitizedText
                   }
-                  userRequest="Hãy luận giải chuyên sâu riêng Cung Mệnh: giải thích cặn kẽ từng chính tinh, phụ tinh, độ sáng, Tứ Hóa, Tuần/Triệt, vòng Tràng Sinh và ngũ hành cung sang ngôn ngữ đời thường dễ hiểu, phân tích ưu/nhược điểm tính cách và cách rèn luyện bản thân."
+                  userRequest="Hãy luận giải chuyên sâu riêng Cung Mệnh theo đúng 5 khối chuẩn: (1) Khí chất Bản cung, Ngũ hành & Nội lực; (2) Tam phương tứ chính, Giáp cung & Nhị hợp; (3) Biểu hiện Đời thực (vỏ ngoài vs nội tâm/thể lực, điểm mạnh, điểm yếu); (4) Điểm sáng Cứu giải & Phương pháp Chế hóa ứng tượng; (5) Phân tích Phi Tinh Tứ Hóa từ Can bản cung."
                 />
               )}
 

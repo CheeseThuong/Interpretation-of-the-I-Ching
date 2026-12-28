@@ -98,3 +98,56 @@
   font-family: "Noto Serif SC", "Noto Serif", Georgia, serif;
   color: var(--text-primary);
 }
+
+/* Royal Heritage Scholarly Folio Cards for Multi-Section Readings */
+.kd-section-card {
+  margin-top: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--border-gold);
+  border-radius: 12px;
+  background: var(--bg-card-soft);
+}
+
+.kd-section-card:first-child {
+  margin-top: 0;
+}
+
+.kd-section-card > h2:first-child {
+  margin-top: 0;
+}
+
+.kd-h2-composite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem 0.65rem;
+}
+
+.kd-headline-tag {
+  display: inline-block;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cinnabar);
+  background: color-mix(in srgb, var(--border-gold) 16%, transparent);
+  border: 1px solid var(--border-gold);
+  border-radius: 9999px;
+  padding: 0.14rem 0.65rem;
+  line-height: 1.4;
+}
+
+.kd-branch-heading {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 1rem;
+  margin-bottom: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-gold);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
