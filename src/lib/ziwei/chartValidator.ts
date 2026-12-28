@@ -10,7 +10,7 @@
  */
 
 import { getFlankingBranches, getOppositeBranch, getTrineBranches } from './relationships.js';
-import { ZiWeiEightStepBundleSchemaV1 } from './schema.js';
+import { ZiWeiDeepAnalyticsSchemaV1, ZiWeiEightStepBundleSchemaV1 } from './schema.js';
 import type { PalaceData, ZiWeiChart } from './types.js';
 
 export type ValidationSeverity = 'CRITICAL' | 'ERROR' | 'WARNING' | 'UNSUPPORTED' | 'PASS';
@@ -227,7 +227,7 @@ export function validateZiWeiChart(chart: ZiWeiChart): ChartValidationReport {
     'ZW_LUU_NIEN',
   );
 
-  // 9. 8-Step Pre-Computation Zod Schema Verification
+  // 9. 8-Step & 5-Layer Deep Analytics Pre-Computation Zod Schema Verification
   const eightStepParsed = chart.eightStepData
     ? ZiWeiEightStepBundleSchemaV1.safeParse(chart.eightStepData)
     : null;
@@ -237,6 +237,17 @@ export function validateZiWeiChart(chart: ZiWeiChart): ChartValidationReport {
     'ERROR',
     'Dữ liệu tiền xử lý 8 bước chưa đạt chuẩn schema Zod (thiếu bước hoặc sai cấu trúc).',
     'ZW_EIGHT_STEP_SSOT',
+  );
+
+  const deepAnalyticsParsed = chart.deepAnalytics
+    ? ZiWeiDeepAnalyticsSchemaV1.safeParse(chart.deepAnalytics)
+    : null;
+  check(
+    Boolean(deepAnalyticsParsed && deepAnalyticsParsed.success),
+    'VAL_DEEP_ANALYTICS_SCHEMA',
+    'ERROR',
+    'Dữ liệu tiền tính toán 5 tầng chuyên sâu (Ngũ hành cung, Ngữ cảnh 12 cung, Song Tinh, Phi Tinh Tứ Hóa, 4 Trụ cột Vận năm) chưa đạt chuẩn schema Zod.',
+    'ZW_DEEP_ANALYTICS_SSOT',
   );
 
   // 10. School support & Leap month convention warning

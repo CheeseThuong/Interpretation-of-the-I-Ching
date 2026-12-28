@@ -311,7 +311,296 @@ export const ZiWeiEightStepBundleSchemaV1 = z.object({
   }),
 });
 
+export const PalaceKeySchemaV1 = z.enum([
+  'menh',
+  'huynh_de',
+  'phu_the',
+  'tu_tuc',
+  'tai_bach',
+  'tat_ach',
+  'thien_di',
+  'no_boc',
+  'quan_loc',
+  'dien_trach',
+  'phuc_duc',
+  'phu_mau',
+]);
+
+/* ============================================================================
+   5-LAYER DEEP ANALYTICS ZOD SCHEMA (Single Source of Truth)
+============================================================================ */
+
+export const StarElementInteractionSchemaV1 = z.object({
+  starName: z.string().min(1),
+  starRole: z.enum(['chinh_tinh', 'sat_tinh']),
+  starElement: FiveElementSchema,
+  brightness: z.enum(['M', 'V', 'Đ', 'B', 'H']).nullable(),
+  relation: z.enum([
+    'palace_generates_star',
+    'star_generates_palace',
+    'same_element',
+    'palace_controls_star',
+    'star_controls_palace',
+  ]),
+  relationLabel: z.string().min(1),
+  effectNote: z.string().min(1),
+});
+
+export const ElementConflictMediationSchemaV1 = z.object({
+  stars: z.tuple([z.string().min(1), z.string().min(1)]),
+  starElements: z.tuple([FiveElementSchema, FiveElementSchema]),
+  palaceBranch: z.string().min(1),
+  palaceElement: FiveElementSchema,
+  mechanismLabel: z.string().min(1),
+  explanationVi: z.string().min(1),
+});
+
+export const MaleficElementFlagSchemaV1 = z.object({
+  starName: z.string().min(1),
+  starElement: FiveElementSchema,
+  palaceBranch: z.string().min(1),
+  palaceElement: FiveElementSchema,
+  status: z.enum(['sinh_phu_dac_dia', 'ty_hoa_tang_luc', 'che_hoa_kiem_ham']),
+  label: z.string().min(1),
+  explanationVi: z.string().min(1),
+});
+
+export const PalaceElementDynamicsSchemaV1 = z.object({
+  palaceKey: PalaceKeySchemaV1,
+  palaceName: z.string().min(1),
+  branch: z.string().min(1),
+  branchElement: FiveElementSchema,
+  starInteractions: z.array(StarElementInteractionSchemaV1),
+  conflictMediations: z.array(ElementConflictMediationSchemaV1),
+  maleficSupportFlags: z.array(MaleficElementFlagSchemaV1),
+  hasConflictMediation: z.boolean(),
+  hasMaleficElementBoost: z.boolean(),
+  summaryVi: z.string().min(1),
+});
+
+export const PalaceRelationSummarySchemaV1 = z.object({
+  palaceKey: PalaceKeySchemaV1,
+  palaceName: z.string().min(1),
+  branch: z.string().min(1),
+  element: FiveElementSchema,
+  majorStars: z.array(z.string()),
+  keyAuspicious: z.array(z.string()),
+  keyMalefics: z.array(z.string()),
+  hasTuan: z.boolean(),
+  hasTriet: z.boolean(),
+});
+
+export const PalaceExtendedRoleSchemaV1 = z.object({
+  palaceKey: PalaceKeySchemaV1,
+  primaryRole: z.string().min(1),
+  secondaryRoles: z.array(z.string().min(1)).min(1),
+  shortRole: z.string().min(1),
+  practicalFocus: z.string().min(1),
+});
+
+export const PalaceContextSchemaV1 = z.object({
+  palaceKey: PalaceKeySchemaV1,
+  palaceName: z.string().min(1),
+  branchIdx: z.number().int().min(0).max(11),
+  branch: z.string().min(1),
+  stem: z.string().min(1),
+  element: FiveElementSchema,
+  isMenh: z.boolean(),
+  isThan: z.boolean(),
+  isVoChinhDieu: z.boolean(),
+  majorStars: z.array(
+    z.object({
+      name: z.string().min(1),
+      element: FiveElementSchema,
+      brightness: z.enum(['M', 'V', 'Đ', 'B', 'H']).nullable(),
+      brightnessLabel: z.string().min(1),
+      tuHoaNatal: TuHoaKindSchema.nullable(),
+      tuHoaDecade: TuHoaKindSchema.nullable(),
+      tuHoaAnnual: TuHoaKindSchema.nullable(),
+    }),
+  ),
+  borrowedMajorStars: z.array(
+    z.object({
+      name: z.string().min(1),
+      element: FiveElementSchema,
+      brightness: z.enum(['M', 'V', 'Đ', 'B', 'H']).nullable(),
+      brightnessLabel: z.string().min(1),
+      fromPalaceName: z.string().min(1),
+      fromBranch: z.string().min(1),
+    }),
+  ),
+  auxiliaryGroups: z.object({
+    auspiciousAndRescue: z.array(z.string()),
+    maleficAndChallenging: z.array(z.string()),
+    romanceAndMobility: z.array(z.string()),
+  }),
+  trangSinhStage: z.object({
+    name: z.string().min(1),
+    energyPhase: z.enum(['vượng', 'trung_bình', 'suy_tĩnh', 'chuyển_giao']),
+    meaningVi: z.string().min(1),
+    contrastWarning: z.string().nullable(),
+  }),
+  hasTuan: z.boolean(),
+  hasTriet: z.boolean(),
+  tuanTrietNote: z.string().nullable(),
+  relations: z.object({
+    tamHop: z.tuple([PalaceRelationSummarySchemaV1, PalaceRelationSummarySchemaV1]),
+    xungChieu: PalaceRelationSummarySchemaV1,
+    nhiHop: PalaceRelationSummarySchemaV1,
+    giapCung: z.tuple([PalaceRelationSummarySchemaV1, PalaceRelationSummarySchemaV1]),
+    giapNotes: z.array(z.string()),
+  }),
+  extendedRoles: PalaceExtendedRoleSchemaV1,
+  annualStarsAtPalace: z.array(z.string()),
+});
+
+export const AnnualStarPlacementSchemaV1 = z.object({
+  name: z.string().min(1),
+  baseStarName: z.string().min(1),
+  category: z.enum([
+    'thai_tue_luu',
+    'loc_ma_luu',
+    'sat_luu',
+    'cat_luu',
+    'dao_hoa_luu',
+    'tu_hoa_luu',
+  ]),
+  polarity: z.enum(['cat', 'hung', 'trung_tinh']),
+  branchIdx: z.number().int().min(0).max(11),
+  branch: z.string().min(1),
+  palaceKey: PalaceKeySchemaV1,
+  palaceName: z.string().min(1),
+  targetStarName: z.string().optional(),
+});
+
+export const DoubleStarResonanceSchemaV1 = z.object({
+  id: z.string().min(1),
+  pairName: z.string().min(1),
+  natalStar: z.string().min(1),
+  annualStar: z.string().min(1),
+  matchType: z.enum(['dong_cung', 'tam_hop', 'xung_chieu']),
+  matchTypeLabel: z.string().min(1),
+  activatedPalaceKey: PalaceKeySchemaV1,
+  activatedPalaceName: z.string().min(1),
+  activatedBranch: z.string().min(1),
+  natalPalaceKey: PalaceKeySchemaV1,
+  natalPalaceName: z.string().min(1),
+  polarity: z.enum(['cat', 'hung', 'bien_dong']),
+  practicalMeaning: z.string().min(1),
+  mitigationAdvice: z.string().min(1),
+});
+
+export const FlyingStarArrowSchemaV1 = z.object({
+  transformation: TuHoaKindSchema,
+  starName: z.string().min(1),
+  targetPalaceKey: PalaceKeySchemaV1,
+  targetPalaceName: z.string().min(1),
+  targetBranch: z.string().min(1),
+  targetExtendedRole: z.string().min(1),
+  isSelfTransformation: z.boolean(),
+  selfTransformationKind: z.enum(['none', 'tu_hoa_ban_cung', 'tu_hoa_xuat_doi_cung']),
+  causalSummaryVi: z.string().min(1),
+});
+
+export const PalaceFlyingStarsSchemaV1 = z.object({
+  sourcePalaceKey: PalaceKeySchemaV1,
+  sourcePalaceName: z.string().min(1),
+  sourceBranch: z.string().min(1),
+  sourceStem: z.string().min(1),
+  locTo: FlyingStarArrowSchemaV1,
+  quyenTo: FlyingStarArrowSchemaV1,
+  khoaTo: FlyingStarArrowSchemaV1,
+  kyTo: FlyingStarArrowSchemaV1,
+});
+
+export const AnnualDomainPackSchemaV1 = z.object({
+  domainKey: z.enum(['career', 'finance', 'love', 'family']),
+  domainTitle: z.string().min(1),
+  targetYear: z.number().int(),
+  yearPillarLabel: z.string().min(1),
+  lunarAge: z.number().int().min(1),
+  headlineTag: z.string().min(1),
+  linkedPalaceKeys: z.array(PalaceKeySchemaV1).min(4),
+  palaceSnapshots: z
+    .array(
+      z.object({
+        palaceKey: PalaceKeySchemaV1,
+        palaceName: z.string().min(1),
+        branch: z.string().min(1),
+        stem: z.string().min(1),
+        element: FiveElementSchema,
+        roleInDomain: z.string().min(1),
+        majorStars: z.array(z.string()),
+        auspiciousStars: z.array(z.string()),
+        maleficStars: z.array(z.string()),
+        trangSinh: z.string().min(1),
+        hasTuan: z.boolean(),
+        hasTriet: z.boolean(),
+        annualStars: z.array(z.string()),
+        elementHighlight: z.string().min(1),
+      }),
+    )
+    .min(4),
+  activeMajorPeriod: z.any().nullable(),
+  majorPeriodTouchesDomain: z.boolean(),
+  luuThaiTuePalaceKey: PalaceKeySchemaV1,
+  luuThaiTuePalaceName: z.string().min(1),
+  tieuHanPalaceKey: PalaceKeySchemaV1,
+  tieuHanPalaceName: z.string().min(1),
+  relevantDoubleStars: z.array(DoubleStarResonanceSchemaV1),
+  relevantFlyingStars: z.array(
+    z.object({
+      sourcePalaceName: z.string().min(1),
+      sourceStem: z.string().min(1),
+      arrow: FlyingStarArrowSchemaV1,
+    }),
+  ),
+  relevantLuuTuHoa: z.array(
+    z.object({
+      type: TuHoaKindSchema,
+      starName: z.string().min(1),
+      palaceKey: PalaceKeySchemaV1,
+      palaceName: z.string().min(1),
+    }),
+  ),
+  opportunityFlags: z.array(z.string()),
+  riskFlags: z.array(z.string()),
+});
+
+const twelvePalaceRecord = <T extends z.ZodTypeAny>(itemSchema: T) =>
+  z.object({
+    menh: itemSchema,
+    huynh_de: itemSchema,
+    phu_the: itemSchema,
+    tu_tuc: itemSchema,
+    tai_bach: itemSchema,
+    tat_ach: itemSchema,
+    thien_di: itemSchema,
+    no_boc: itemSchema,
+    quan_loc: itemSchema,
+    dien_trach: itemSchema,
+    phuc_duc: itemSchema,
+    phu_mau: itemSchema,
+  });
+
+export const ZiWeiDeepAnalyticsSchemaV1 = z.object({
+  targetYear: z.number().int(),
+  palaceElementDynamics: twelvePalaceRecord(PalaceElementDynamicsSchemaV1),
+  palaceContext: twelvePalaceRecord(PalaceContextSchemaV1),
+  annualStars: z.array(AnnualStarPlacementSchemaV1).min(20),
+  doubleStarResonances: z.array(DoubleStarResonanceSchemaV1),
+  flyingStarsByPalace: twelvePalaceRecord(PalaceFlyingStarsSchemaV1),
+  annualDomainPacks: z.object({
+    career: AnnualDomainPackSchemaV1,
+    finance: AnnualDomainPackSchemaV1,
+    love: AnnualDomainPackSchemaV1,
+    family: AnnualDomainPackSchemaV1,
+  }),
+});
+
 export type NatalChartJsonV1 = z.infer<typeof NatalChartSchemaV1>;
 export type PalaceJsonV1 = z.infer<typeof PalaceSchemaV1>;
 export type PalaceStarJsonV1 = z.infer<typeof PalaceStarSchemaV1>;
+export type ZiWeiDeepAnalyticsJsonV1 = z.infer<typeof ZiWeiDeepAnalyticsSchemaV1>;
+
 

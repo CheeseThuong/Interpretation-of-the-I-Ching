@@ -15,6 +15,16 @@ import type { NatalChartJsonV1 } from './schema.js';
 import type { ChartValidationReport } from './chartValidator.js';
 import type { StarGroupId, StarNature, StarRingId } from './stars.registry.js';
 import type { ZiWeiEightStepBundle } from './eightStepEngine.js';
+import type {
+  AnnualDomainKey,
+  AnnualDomainPack,
+  AnnualStarPlacement,
+  DoubleStarResonance,
+  PalaceElementDynamics,
+  PalaceExtendedContext,
+  PalaceFlyingStars,
+  ZiWeiDeepAnalytics,
+} from './deepAnalytics.js';
 
 export type ZiWeiSchoolId = 'nam_phai_vn_v1';
 
@@ -324,4 +334,11 @@ export interface ZiWeiChart {
   canonicalJson: NatalChartJsonV1;
   validationReport: ChartValidationReport;
   eightStepData?: ZiWeiEightStepBundle;
+  deepAnalytics?: ZiWeiDeepAnalytics;
+  palaceElementDynamics?: Record<PalaceKey, PalaceElementDynamics>;
+  palaceContext?: Record<PalaceKey, PalaceExtendedContext>;
+  annualStars?: AnnualStarPlacement[];
+  doubleStarResonances?: DoubleStarResonance[];
+  flyingStarsByPalace?: Record<PalaceKey, PalaceFlyingStars>;
+  annualDomainPacks?: Record<AnnualDomainKey, AnnualDomainPack>;
 }

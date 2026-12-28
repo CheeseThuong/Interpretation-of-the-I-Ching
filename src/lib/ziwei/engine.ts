@@ -45,6 +45,7 @@ import {
 } from './relationships.js';
 import {
   NatalChartSchemaV1,
+  ZiWeiDeepAnalyticsSchemaV1,
   ZiWeiEightStepBundleSchemaV1,
   type NatalChartJsonV1,
   type PalaceJsonV1,
@@ -60,6 +61,7 @@ import {
 } from './stars.registry.js';
 import { validateZiWeiChart } from './chartValidator.js';
 import { computeEightStepBundle } from './eightStepEngine.js';
+import { computeZiWeiDeepAnalytics } from './deepAnalytics.js';
 import type {
   AnnualLayerInfo,
   CalculationTraceStep,
@@ -776,6 +778,17 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
   const eightStepBundle = computeEightStepBundle(draftChart);
   ZiWeiEightStepBundleSchemaV1.parse(eightStepBundle);
   draftChart.eightStepData = eightStepBundle;
+
+  const deepAnalytics = computeZiWeiDeepAnalytics(draftChart);
+  ZiWeiDeepAnalyticsSchemaV1.parse(deepAnalytics);
+  draftChart.deepAnalytics = deepAnalytics;
+  draftChart.palaceElementDynamics = deepAnalytics.palaceElementDynamics;
+  draftChart.palaceContext = deepAnalytics.palaceContext;
+  draftChart.annualStars = deepAnalytics.annualStars;
+  draftChart.doubleStarResonances = deepAnalytics.doubleStarResonances;
+  draftChart.flyingStarsByPalace = deepAnalytics.flyingStarsByPalace;
+  draftChart.annualDomainPacks = deepAnalytics.annualDomainPacks;
+
   draftChart.validationReport = validateZiWeiChart(draftChart);
   return draftChart;
 }
