@@ -152,6 +152,11 @@ export default defineConfig(({ mode }) => {
                 priority: 30,
               },
               {
+                name: 'ziwei-kb',
+                test: /[\\/]src[\\/]lib[\\/]ziwei[\\/](kb[\\/]|deepKnowledgeRag\.)/,
+                priority: 28,
+              },
+              {
                 name: 'ziwei-engine',
                 test: /[\\/]src[\\/]lib[\\/](ziwei|bazi|synastry)[\\/]/,
                 priority: 25,

@@ -106,7 +106,7 @@ export async function tryServerInterpretationProxy(params: {
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 24_000);
+    const timer = setTimeout(() => controller.abort(), 38_000);
     const onParentAbort = () => controller.abort();
     params.signal?.addEventListener('abort', onParentAbort, { once: true });
 
@@ -234,13 +234,13 @@ export async function runUnifiedAiInterpretation(
 
   // 2. Neutral Server-Side Interpretation Proxy (works identically across iOS, Android, Desktop)
   const systemPrompt = getSystemPromptForMode(params.mode);
-  const userPrompt = `${params.contextMarkdown.slice(0, 11500)}\n\nYÊU CẦU:\n${params.userRequest}`;
+  const userPrompt = `${params.contextMarkdown.slice(0, 18000)}\n\nYÊU CẦU:\n${params.userRequest}`;
   const proxied = await tryServerInterpretationProxy({
     mode: params.mode,
     annualDomainKey: params.annualDomainKey,
     systemPrompt,
     userPrompt,
-    maxTokens: Math.min(3200, params.maxTokens ?? 2400),
+    maxTokens: Math.min(4096, params.maxTokens ?? 3200),
     signal: params.signal,
     onDelta: params.onDelta,
   });

@@ -272,6 +272,7 @@ const ALL_CANONICAL_NATAL_STARS: readonly string[] = Array.from(
 const NON_STAR_PHRASES_TO_STRIP: readonly string[] = [
   'Tử Vi Đẩu Số',
   'Tử Vi Nam Phái',
+  'Tử Vi thực chiến',
   'lá số Tử Vi',
   'Vòng Tử Vi',
   'Vòng Thiên Phủ',
@@ -325,75 +326,148 @@ export function validateZiWeiOutput(
     Boolean(options?.palaceKey) &&
     (options?.mode === 'palace_deep' || options?.mode === 'menh_palace');
 
-  const allowedStars = new Set<string>();
+  const coreAllowedStars = new Set<string>();
+  const clusterAllowedStars = new Set<string>();
   const phiTinhTargetStars = new Set<string>();
 
   if (isPalaceScoped && options?.palaceKey) {
     const scope = buildPalaceAllowedStars(chart, options.palaceKey, analytics.annualStars);
-    for (const st of scope.allowedStars) allowedStars.add(st);
-    // In Block 5 (Phi Tinh Tứ Hóa), the 4 exact transformation target stars from palace P's stem are valid
+    const pCtx = analytics.palaceContext[options.palaceKey];
+    for (const st of scope.coreScopeStars) {
+      coreAllowedStars.add(st);
+      clusterAllowedStars.add(st);
+    }
+    for (const st of scope.allowedStars) {
+      clusterAllowedStars.add(st);
+    }
+    // Confirmed Giáp-cung rules (e.g. Lộc Tồn giáp Kình Dương – Đà La, Giáp Tả Hữu, Giáp Không Kiếp)
+    // are explicitly valid in Part 2 & Part 5 remedies, while unconfirmed stray flanking stars stay blocked.
+    if (pCtx.relations.giapNotes.length > 0) {
+      const giapText = pCtx.relations.giapNotes.join(' ');
+      for (const fl of scope.flankingStars) {
+        if (giapText.includes(fl.name)) {
+          coreAllowedStars.add(fl.name);
+        }
+      }
+    }
+    // In the Phi Tinh section, the 4 exact transformation target stars from palace P's stem are valid
     const flight = analytics.flyingStarsByPalace[options.palaceKey];
     for (const arrow of [flight.locTo, flight.quyenTo, flight.khoaTo, flight.kyTo]) {
       phiTinhTargetStars.add(arrow.starName);
     }
-    // Also allow active Song Tinh stars touching this palace
+    // Also allow active Song Tinh stars touching this palace or its core cluster
+    const corePalaceSet = new Set<PalaceKey>([
+      options.palaceKey,
+      ...scope.tamPhuongStars.map((r) => r.sourcePalaceKey),
+    ]);
     for (const ds of analytics.doubleStarResonances) {
-      if (
-        ds.activatedPalaceKey === options.palaceKey ||
-        ds.natalPalaceKey === options.palaceKey
-      ) {
-        allowedStars.add(ds.natalStar);
-        allowedStars.add(ds.annualStar);
+      if (corePalaceSet.has(ds.activatedPalaceKey) || corePalaceSet.has(ds.natalPalaceKey)) {
+        coreAllowedStars.add(ds.natalStar);
+        coreAllowedStars.add(ds.annualStar);
+        clusterAllowedStars.add(ds.natalStar);
+        clusterAllowedStars.add(ds.annualStar);
       }
     }
   } else {
-    allowedStars.add(chart.menhChu);
-    allowedStars.add(chart.thanChu);
+    coreAllowedStars.add(chart.menhChu);
+    coreAllowedStars.add(chart.thanChu);
     for (const p of chart.palaces) {
-      for (const s of p.stars) allowedStars.add(s.name);
-      for (const b of p.borrowedMajorStars ?? []) allowedStars.add(b.name);
+      for (const s of p.stars) coreAllowedStars.add(s.name);
+      for (const b of p.borrowedMajorStars ?? []) coreAllowedStars.add(b.name);
     }
     for (const a of analytics.annualStars) {
-      allowedStars.add(a.name);
-      allowedStars.add(a.baseStarName);
-      if (a.targetStarName) allowedStars.add(a.targetStarName);
+      coreAllowedStars.add(a.name);
+      coreAllowedStars.add(a.baseStarName);
+      if (a.targetStarName) coreAllowedStars.add(a.targetStarName);
     }
     for (const ds of analytics.doubleStarResonances) {
-      allowedStars.add(ds.natalStar);
-      allowedStars.add(ds.annualStar);
+      coreAllowedStars.add(ds.natalStar);
+      coreAllowedStars.add(ds.annualStar);
     }
+    for (const st of coreAllowedStars) clusterAllowedStars.add(st);
   }
 
+  // Scope double stars to the palace's core cluster in single-palace modes
   const allowedDoubleStars = new Set<string>(
-    analytics.doubleStarResonances.map((r) => r.pairName),
+    isPalaceScoped && options?.palaceKey
+      ? analytics.doubleStarResonances
+          .filter((r) => {
+            const pCtx = analytics.palaceContext[options.palaceKey!];
+            const coreKeys = new Set<PalaceKey>([
+              options.palaceKey!,
+              pCtx.relations.tamHop[0].palaceKey,
+              pCtx.relations.tamHop[1].palaceKey,
+              pCtx.relations.xungChieu.palaceKey,
+            ]);
+            return coreKeys.has(r.activatedPalaceKey) || coreKeys.has(r.natalPalaceKey);
+          })
+          .map((r) => r.pairName)
+      : analytics.doubleStarResonances.map((r) => r.pairName),
   );
 
-  // For single-palace mode, separate Blocks 1–4 from Block 5 (Phi Tinh) so Block 5 target stars
-  // NEVER leak into Blocks 1–4 as fake resident/rescue stars!
+  // Separate Phi Tinh subsection (supports BOTH new "## 4. ... Phi Tinh" / "### Mạch Phi Tinh"
+  // AND legacy "## 5. Phân tích Phi Tinh") AND Section 3 (where Giáp/Nhị Hợp stars may appear cleanly)
   const stripNonStarPhrases = (text: string): string => {
     let cleaned = text;
     for (const phrase of NON_STAR_PHRASES_TO_STRIP) {
       cleaned = cleaned.split(phrase).join('');
     }
     for (const annLabel of KNOWN_ANNUAL_STAR_LABELS) {
-      if (allowedStars.has(annLabel)) {
+      if (clusterAllowedStars.has(annLabel)) {
         cleaned = cleaned.split(annLabel).join('');
       }
     }
     return cleaned;
   };
 
-  let blocks1to4Text = content;
-  let block5Text = '';
+  let coreText = content;
+  let relSectionText = '';
+  let phiTinhSectionText = '';
+
   if (isPalaceScoped) {
-    const b5Idx = content.search(/^##\s*5\.\s*Phân tích Phi Tinh/im);
-    if (b5Idx !== -1) {
-      blocks1to4Text = content.slice(0, b5Idx);
-      block5Text = content.slice(b5Idx);
+    // Split out top-level `## ` sections to isolate Section 3 (Relations/Giáp/Nhị Hợp) & Phi Tinh section
+    const headingRegex = /^##\s+[^\n]+/gm;
+    const matches = [...content.matchAll(headingRegex)];
+    if (matches.length > 0) {
+      const coreParts: string[] = [];
+      const relParts: string[] = [];
+      const phiParts: string[] = [];
+
+      if (matches[0].index! > 0) {
+        coreParts.push(content.slice(0, matches[0].index!));
+      }
+
+      for (let i = 0; i < matches.length; i++) {
+        const start = matches[i].index!;
+        const end = i + 1 < matches.length ? matches[i + 1].index! : content.length;
+        const block = content.slice(start, end);
+        const headerLine = matches[i][0];
+
+        if (/phi\s+tinh|tứ\s+hóa/i.test(headerLine)) {
+          phiParts.push(block);
+        } else if (/chiếu\s+về|tam\s+phương|giáp\s+cung|nhị\s+hợp/i.test(headerLine)) {
+          relParts.push(block);
+        } else {
+          // Check if a subsection inside this block discusses Phi Tinh (e.g. `### Mạch Phi Tinh`)
+          const subPhiIdx = block.search(/^###\s+[^\n]*(?:phi\s+tinh|tứ\s+hóa)/im);
+          if (subPhiIdx !== -1) {
+            coreParts.push(block.slice(0, subPhiIdx));
+            phiParts.push(block.slice(subPhiIdx));
+          } else {
+            coreParts.push(block);
+          }
+        }
+      }
+
+      coreText = coreParts.join('\n');
+      relSectionText = relParts.join('\n');
+      phiTinhSectionText = phiParts.join('\n');
     }
   }
-  const cleanBlocks1to4 = stripNonStarPhrases(blocks1to4Text);
-  const cleanBlock5 = stripNonStarPhrases(block5Text);
+
+  const cleanCoreText = stripNonStarPhrases(coreText);
+  const cleanRelText = stripNonStarPhrases(relSectionText);
+  const cleanPhiText = stripNonStarPhrases(phiTinhSectionText);
 
   const containsWholePhrase = (haystack: string, needle: string): boolean => {
     let idx = haystack.indexOf(needle);
@@ -410,11 +484,15 @@ export function validateZiWeiOutput(
 
   const hallucinatedStars: string[] = [];
   for (const starName of ALL_CANONICAL_NATAL_STARS) {
-    const in1to4 = containsWholePhrase(cleanBlocks1to4, starName);
-    const in5 = block5Text ? containsWholePhrase(cleanBlock5, starName) : false;
-    if (in1to4 && !allowedStars.has(starName)) {
+    const inCore = containsWholePhrase(cleanCoreText, starName);
+    const inRel = relSectionText ? containsWholePhrase(cleanRelText, starName) : false;
+    const inPhi = phiTinhSectionText ? containsWholePhrase(cleanPhiText, starName) : false;
+
+    if (inCore && !coreAllowedStars.has(starName)) {
       hallucinatedStars.push(starName);
-    } else if (in5 && !allowedStars.has(starName) && !phiTinhTargetStars.has(starName)) {
+    } else if (inRel && !clusterAllowedStars.has(starName)) {
+      hallucinatedStars.push(starName);
+    } else if (inPhi && !clusterAllowedStars.has(starName) && !phiTinhTargetStars.has(starName)) {
       hallucinatedStars.push(starName);
     }
   }
@@ -436,15 +514,15 @@ export function validateZiWeiOutput(
     );
   }
 
-  // 2. Structural completeness check
+  // 2. Structural completeness check (supports the upgraded 5-part "Đọc là hiểu ngay" structure)
   const missingSections: string[] = [];
   if (options?.mode === 'palace_deep' || options?.mode === 'menh_palace') {
     const requiredPalaceBlocks: Array<[string, RegExp]> = [
-      ['Khí chất Bản cung, Ngũ hành & Nội lực', /khí\s+chất|ngũ\s+hành|nội\s+lực/i],
-      ['Tam phương tứ chính, Giáp cung & Nhị hợp', /tam\s+phương|giáp\s+cung|nhị\s+hợp/i],
-      ['Biểu hiện Đời thực', /biểu\s+hiện\s+đời\s+thực/i],
-      ['Điểm sáng Cứu giải & Phương pháp Chế hóa', /cứu\s+giải|chế\s+hóa/i],
-      ['Phân tích Phi Tinh Tứ Hóa từ Can bản cung', /phi\s+tinh|tứ\s+hóa/i],
+      ['Tóm tắt nhanh / Khí chất Bản cung', /tóm\s+tắt\s+nhanh|khí\s+chất|ngũ\s+hành|nội\s+lực/i],
+      ['Giải mã chi tiết từng sao bản cung', /giải\s+mã\s+chi\s+tiết|chính\s+tinh|phụ\s+tinh|biểu\s+hiện\s+đời\s+thực/i],
+      ['Sức ảnh hưởng các cung chiếu về & Cách cục', /chiếu\s+về|tam\s+phương|giáp\s+cung|nhị\s+hợp/i],
+      ['Diễn biến năm xem hạn & Mạch Phi Tinh Tứ Hóa', /phi\s+tinh|tứ\s+hóa/i],
+      ['Cách ứng xử & Chế hóa thực tế', /ứng\s+xử|cứu\s+giải|chế\s+hóa/i],
     ];
     for (const [label, re] of requiredPalaceBlocks) {
       if (!re.test(content)) missingSections.push(label);

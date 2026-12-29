@@ -12,7 +12,7 @@
 import type { ZiWeiChartInput } from '../ziwei/types';
 import type { UnifiedAiModuleMode } from '../ai/modulePrompts';
 
-export const DEVICE_CACHE_SCHEMA_VERSION = '6.0.0';
+export const DEVICE_CACHE_SCHEMA_VERSION = '7.0.0';
 
 const DB_NAME = 'chudich_device_cache_v6';
 const DB_VERSION = 1;
@@ -409,7 +409,9 @@ export async function getCachedAiReading(
   cacheKey: string,
 ): Promise<CachedAiReadingRecord | null> {
   await ensureDeviceCacheReady();
-  return memReadings.get(cacheKey) ?? null;
+  const rec = memReadings.get(cacheKey) ?? null;
+  if (!rec || rec.schemaVersion !== DEVICE_CACHE_SCHEMA_VERSION) return null;
+  return rec;
 }
 
 export async function saveCachedAiReading(

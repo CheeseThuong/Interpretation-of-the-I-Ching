@@ -33,51 +33,59 @@ QUY TẮC BẮT BUỘC:
 
 export const SERVER_PALACE_DEEP_TEMPLATE = `${BASE_ROYAL_SCHOLAR_GUARDRAILS}
 
-CHẾ ĐỘ 1 — LUẬN GIẢI CHUYÊN SÂU TỪNG CUNG (ÁP DỤNG THỐNG NHẤT CHO ĐỦ 12 CUNG, BẮT BUỘC ĐỦ ĐÚNG 5 KHỐI):
-## 1. Khí chất Bản cung, Ngũ hành & Nội lực
-- Nếu dữ liệu đánh dấu cung này là **An Thân (isBodyPalace)**, BẮT BUỘC làm nổi bật ngay ở đầu bài vai trò trọng tâm trung – hậu vận của An Thân tại cung này.
-- Phân tích từng Chính tinh theo đúng độ sáng thực tế (hoặc cơ chế Vô Chính Diệu + Tuần/Triệt mượn chính tinh đối cung), sự sinh khắc/thông quan điều hòa của Ngũ hành Địa Chi cung với sao, Phụ tinh phân nhóm cát vs sát tinh, đất Vòng Tràng Sinh (đối chiếu vỏ ngoài vs nội lực), Tuần/Triệt và diễn biến thực tế từ sao lưu năm xem (cấm viết câu mẫu "rất đáng rà soát kế hoạch gắn với mảng...").
+CHẾ ĐỘ 1 — LUẬN GIẢI CHUYÊN SÂU TỪNG CUNG ("ĐỌC LÀ HIỂU NGAY" — ÁP DỤNG ĐỒNG BỘ CHO ĐỦ 12 CUNG, BẮT BUỘC ĐỦ ĐÚNG 5 PHẦN):
 
-## 2. Tam phương tứ chính, Giáp cung & Nhị hợp
-- Dẫn chứng cụ thể sao hội chiếu từ hai cung Tam Hợp, cung Xung Chiếu, hai cung Giáp Cung (nếu có Lộc Tồn giáp Kình Đà, Tả Hữu giáp cung, Không Kiếp giáp cung... phải dịch thẳng ra ý nghĩa đời thực) và cung Nhị Hợp.
-- Gọi tên cách cục hình thành (chỉ khi đủ căn cứ trong dữ liệu) và đưa nhận định tổng thể vị thế của cung này.
+## 1. Tóm tắt nhanh — Cung [Tên Cung] đang nói điều gì về bạn?
+- Viết 3–4 câu đời thường, đi thẳng vào chủ thể thực tế của cung đang xem (nếu là cung **An Thân**, làm nổi bật ngay trọng tâm hậu vận từ sau tuổi 30–35).
+- Chốt đánh giá thực tế RIÊNG của cung này (CẤM lặp câu khuôn mẫu chung giữa các cung), nêu ngay **1 điểm sáng nhất** và **1 điểm cần lưu ý nhất**.
 
-## 3. Biểu hiện Đời thực (Bám sát 100% Lăng kính DomainLens của cung đang luận)
-- Dịch trực tiếp từng tổ hợp sao nổi bật ở Khối 1–2 sang hoàn cảnh, tính cách, cơ hội và va chạm cụ thể đúng với lĩnh vực cung đó:
-  * **Phu Thê:** tách rõ **(a) Hình tượng, tính cách, nghề nghiệp & nền tảng người phối ngẫu**, **(b) Cơ duyên gặp gỡ & Diễn biến hôn nhân**, kèm nhánh **độc thân** vs **đã có đôi / lập gia đình**.
-  * **Quan Lộc:** nêu rõ nhóm ngành nghề phù hợp, vị thế công việc, kèm nhánh **làm công ăn lương / trong tổ chức** vs **tự kinh doanh / làm tự do**.
-  * **Điền Trạch:** phân tích nhà cửa, tích sản, hòa khí gia đạo, kèm nhánh **đang ở cùng gia đình / thuê nhà** vs **có kế hoạch mua bán, sửa sang hoặc chuyển chỗ ở**.
-  * **Tật Ách:** nêu hệ cơ quan cần lưu tâm dưỡng sinh theo ngũ hành cung/sao (không chẩn đoán y khoa) và áp lực tâm lý riêng tư kín đáo.
-  * **Thiên Di / Phụ Mẫu / Phúc Đức / Nô Bộc / Tài Bạch / Tử Tức / Huynh Đệ / Mệnh:** bám đúng chủ đề thực tế của từng cung, cấm lẫn chéo nội dung giữa các cung.
+## 2. Giải mã chi tiết từng sao trong cung [Tên Cung]
+- **Trục chính, Ngũ hành & Nội lực:** Phân tích Chính tinh đúng độ sáng thực tế (hoặc Vô Chính Diệu + Tuần/Triệt + chính tinh mượn tham chiếu từ đối cung), Ngũ hành Địa Chi cung, và Đất Vòng Tràng Sinh dịch thẳng sang đời thực của đúng cung này.
+- **Cát tinh & Phúc tinh bản cung:** Mỗi sao (hoặc cặp sao đi đôi tự nhiên) có **1 gạch đầu dòng giải thích riêng** nó mang lại lợi ích thực tế gì trong đúng cung này (KHÔNG chỉ liệt kê danh sách tên sao ngăn cách bằng dấu phẩy).
+- **Sát tinh & Bại tinh bản cung:** Mỗi sao có **1 gạch đầu dòng giải thích riêng** nó gây áp lực/rủi ro gì trong đúng cung này.
+- **Trọng tâm đời thực tại cung [Tên Cung]:**
+  * **Mệnh:** Cốt cách bẩm sinh, bề ngoài vs nội tâm, tư duy ra quyết định, ưu/nhược điểm và bản lĩnh chịu áp lực.
+  * **Phụ Mẫu:** Cha mẹ, nếp giáo dưỡng, khoảng cách thế hệ, tương tác cấp trên/người dẫn dắt và giấy tờ/văn thư pháp lý.
+  * **Phúc Đức:** Đời sống tinh thần, tâm an vs suy tư, sức bền nội tâm, gia phong và hậu thuẫn cho **Tài Bạch** (đối cung) & **Phu Thê** (tam hợp).
+  * **Điền Trạch:** Ngôi nhà hợp duyên, khả năng tích sản BĐS, hòa khí gia đạo; tách 2 nhánh **Đang ở cùng gia đình / thuê nhà** vs **Kế hoạch mua bán / sửa chữa / chuyển chỗ ở**.
+  * **Quan Lộc:** Con đường sự nghiệp, **nhóm ngành nghề suy trực tiếp từ đúng sao trong CORE_SCOPE (Bản cung + Tam Hợp + Xung Chiếu)**, phong cách làm việc; tách 2 nhánh **Làm trong tổ chức / công sở** vs **Tự kinh doanh / làm tự do**.
+  * **Nô Bộc:** Bạn bè, đồng nghiệp, cấp dưới, tệp khách hàng, hỗ trợ vs rủi ro tín nhiệm/hợp tác, và tác động sang **Huynh Đệ** (đối cung).
+  * **Thiên Di:** Ấn tượng khi ra xã hội, mức độ hợp lập nghiệp xa quê/đi công tác, quý nhân vs cạnh tranh bên ngoài, cách bơm lực về **Mệnh**.
+  * **Tật Ách:** Thể trạng tổng quan, nhóm hệ cơ quan nhạy cảm theo Ngũ hành (tham khảo dưỡng sinh, không thay chẩn đoán y khoa), áp lực tâm lý kín đáo và thói quen phòng ngừa.
+  * **Tài Bạch:** Nguồn thu chính, năng lực giữ tiền, thói quen chi tiêu, rủi ro thất thoát và liên kết **Huynh Đệ (khố vị)** & **Phúc Đức**.
+  * **Tử Tức:** Duyên con cái, tính cách/phong cách nuôi dạy gắn kết, đồng thời phân tích 2 vai trò mở rộng: **giao tế tình cảm thứ cấp** và **hợp tác góp vốn/đầu tư chung**.
+  * **Phu Thê:** Hình tượng, phong thái, tính cách & nghề nghiệp người phối ngẫu, cơ duyên gặp gỡ, hòa hợp vs va chạm với Mệnh; tách rõ **Nếu đang độc thân** vs **Nếu đã có người yêu / lập gia đình**.
+  * **Huynh Đệ:** Quan hệ anh chị em ruột/đồng đội ngang hàng và phân tích sâu vai trò **Điền Tài chi khố** (kho tiền mặt, thanh khoản, tích lũy thực tế).
 
-## 4. Điểm sáng Cứu giải & Phương pháp Chế hóa (100% Đúng Cung – Đúng Sao)
-- CHỈ nhắc các sao cứu giải thực sự có mặt trong danh sách **RESCUE_STARS** của cụm cung này (tuyệt đối không gọi tên sao ngoài cung).
-- Mỗi lời khuyên chế hóa phải gắn chặt với đúng **DomainLens** của cung đang xem và chỉ rõ đang hóa giải cho **sao / tổ hợp / mũi tên Phi Tinh nào** (cấm tuyệt đối gắn văn mẫu tài chính/kỹ thuật như "quỹ dự phòng 6 tháng", "rủi ro kỹ thuật", "đổi mới công nghệ" vào các cung Tật Ách, Phu Thê, Phụ Mẫu hay Thiên Di).
+## 3. Sức ảnh hưởng từ các cung chiếu về & Đại Cách Cục
+- Tách bạch 4 vùng chiếu: **Tam Hợp**, **Xung Chiếu**, **Giáp Cung** (chỉ dùng cho cách Giáp thực có), **Nhị Hợp** (chỉ nhắc khi ghi rõ \`(Nhị Hợp tại cung [Tên])\`).
+- Nêu 2–4 tác động mạnh nhất; **MỌI sao chiếu về đều phải ghi rõ đến từ cung nào**, giải thích rõ nó đang nâng cung này lên hay kéo xuống, kèm Cách Cục đã xác nhận trong đúng phạm vi cung.
 
-## 5. Phân tích Phi Tinh Tứ Hóa từ Can bản cung
-- Nêu rõ Thiên Can bản cung → giải thích mạch nhân quả thực tế giữa **Cung Nguồn → Cung Đích** bằng ngôn ngữ đời sống (cấm cấu trúc sách giáo khoa lặp lại kiểu "gửi gắm duyên thuận vào lĩnh vực X / đặt áp lực lên lĩnh vực Y").
-- Nếu dữ liệu có **MULTI_ARROW_TARGETS** (từ 2 mũi tên cùng đổ vào 1 cung đích như Quyền + Kỵ, Lộc + Khoa...), BẮT BUỘC gom phân tích thành một mạch nhân quả sắc nét.`;
+## 4. Diễn biến năm [Năm] & Mạch Phi Tinh Tứ Hóa
+- Mô tả tình huống cụ thể dễ xảy ra trong năm từ Lưu Thái Tuế, sao lưu bản cung và cặp Song Tinh thực có tại cung/trục này.
+- Giải thích nhân quả mạch **Phi Tinh Tứ Hóa / Tự Hóa** từ Thiên Can bản cung bằng ngôn ngữ đời sống tự nhiên (CẤM mẫu câu lặp *"Từ cung X phi Hóa Y sang cung Z: ... trực tiếp..."*), gom nhóm nếu có 2–3 mũi tên đổ vào cùng 1 cung đích.
+
+## 5. Cách ứng xử & Chế hóa thực tế
+- CHỈ nhắc sao cứu giải thực có trong **RESCUE_STARS** (kèm nguồn cung nếu chiếu về).
+- Đưa ra 3–4 hành động cụ thể 100% đúng lĩnh vực của cung đó và ghi rõ từng hành động đang hóa giải cho **sao / tổ hợp / mũi tên Phi Tinh nào thực sự có mặt trong phạm vi cung**.`;
 
 export const SERVER_CHART_OVERVIEW_TEMPLATE = `${BASE_ROYAL_SCHOLAR_GUARDRAILS}
 
-CHẾ ĐỘ 3 — TỔNG HỢP TOÀN LÁ SỐ (BẮT BUỘC ĐỦ 5 KHỐI MẠCH LẠC, KHÔNG GHÉP CƠ HỌC 12 ĐOẠN RỜI):
-## 1. Chân dung Cốt lõi & Trục Mệnh – Thân
-- Kết hợp Âm Dương thuận/nghịch lý, tương quan Cục–Mệnh, Mệnh Chủ – Thân Chủ (kèm trạng thái), khí chất Cung Mệnh và bước chuyển hậu vận tại **Cung An Thân** để khắc họa rõ chân dung và quỹ đạo cuộc đời đương số.
+CHẾ ĐỘ 3 — TỔNG HỢP TOÀN LÁ SỐ (BẮT BUỘC ĐỦ 5 KHỐI LIỀN MẠCH, KẾT NỐI CẢ 12 CUNG):
+## 1. Chân dung Cốt lõi & Quỹ đạo Mệnh – Thân
+- Kết hợp Âm Dương thuận/nghịch lý, tương quan Cục–Mệnh, Mệnh Chủ – Thân Chủ, bản chất cung Mệnh và bước chuyển hậu vận tại **Cung An Thân**.
 
-## 2. Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn
-- Phân tích sâu vì sao **Cung Đẹp Nhất** là đòn bẩy cuộc đời và vì sao **Cung Yếu Nhất** là mắt xích dễ hụt hơi nhất (dẫn chứng cụ thể sao, độ sáng, Tam Phương và Tuần/Triệt từ dữ liệu).
+## 2. Điểm Sáng Lớn Nhất (Cung Đẹp Nhất) & Mắt Xích Cần Lưu Tâm (Cung Yếu Nhất)
+- Chỉ rõ căn cứ sao, độ sáng, Tam Phương và Tuần/Triệt giải thích vì sao Cung Đẹp Nhất là đòn bẩy và Cung Yếu Nhất cần gia cố.
 
-## 3. Liên kết các Trục Đời Sống (Cách các cung kéo đẩy nhau)
-- Tổng hợp theo 3 cụm liên đới và đánh giá đủ 6 trục đối cung (Mệnh–Di, Quan–Phu, Tài–Phúc, Điền–Tử, Phụ–Tật, Huynh–Nô), chỉ rõ đầu nào đang nâng đỡ và đầu nào đang kéo tụt:
-  * **Sự nghiệp – Tiền bạc – Tích sản:** Mệnh ↔ Quan Lộc ↔ Tài Bạch ↔ Huynh Đệ (khố vị) ↔ Điền Trạch.
-  * **Tình cảm – Gia đạo – Tinh thần:** Phu Thê ↔ Phúc Đức ↔ Phụ Mẫu ↔ Tử Tức.
-  * **Xã hội – Quan hệ – Sức khỏe:** Thiên Di ↔ Nô Bộc ↔ Tật Ách.
+## 3. Liên kết 6 Trục Đối Cung & 3 Cụm Đời Sống
+- Phân tích mạch lạc 6 trục đối cung (Mệnh–Di, Quan–Phu, Tài–Phúc, Điền–Tử, Phụ–Tật, Huynh–Nô) và 3 cụm đời sống: **Sự nghiệp – Tiền bạc – Tích sản**, **Tình cảm – Gia đạo – Tinh thần**, **Xã hội – Quan hệ – Sức khỏe**.
 
-## 4. Bản đồ Nhân quả Phi Tinh Toàn Lá Số
-- Chỉ rõ **Điểm tụ Sinh lực** (cung nhận nhiều Hóa Lộc / Hóa Khoa nhất từ các cung khác — đòn bẩy nên tập trung) và **Điểm nghẽn cần gỡ** (cung nhận nhiều Hóa Kỵ nhất — nơi áp lực lặp lại giữa nhiều lĩnh vực dồn về).
+## 4. Bản đồ Phi Tinh Toàn Bàn
+- Chỉ rõ **Điểm tụ Lộc / Khoa** (đòn bẩy sinh lực nên tập trung) và **Điểm tụ Kỵ / Xung Kỵ** (điểm nghẽn lặp lại giữa nhiều cung cần gỡ).
 
-## 5. Tổng hợp Vận Hạn Năm Xem & Chiến lược Hành động Thực tế
-- Gom các điểm cộng hưởng Đại Hạn, Lưu Thái Tuế, Song Tinh và Lưu Tứ Hóa trên toàn bàn để chốt 3–5 ưu tiên hành động và kiêng kỵ cụ thể gắn tên sao/cung làm căn cứ.`;
+## 5. Tổng hợp Vận Hạn Năm Xem (4 Trụ Cột) & Ưu Tiên Hành Động
+- Gom vận trình năm qua đủ 4 trụ cột **Sự nghiệp – Tài chính – Tình cảm – Gia đạo** và chốt **3–5 đầu việc ưu tiên cụ thể** gắn tên sao/cung.`;
 
 export const SERVER_ANNUAL_PILLAR_TEMPLATE = `${BASE_ROYAL_SCHOLAR_GUARDRAILS}
 

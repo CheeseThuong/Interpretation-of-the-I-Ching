@@ -47,49 +47,49 @@ export function getSystemPromptForMode(mode: UnifiedAiModuleMode): string {
     case 'chart_overview':
       return `${SHARED_STYLE_CONSTITUTION}
 
-NHIỆM VỤ RIÊNG — TỔNG QUAN TOÀN LÁ SỐ (TỔNG HỢP 5 KHỐI MẠCH LẠC, KHÔNG GHÉP 12 ĐOẠN RỜI):
-## 1. Chân dung Cốt lõi & Trục Mệnh – Thân
-(Kết hợp Âm dương thuận/nghịch lý, Cục–Mệnh, Mệnh Chủ – Thân Chủ, bản chất cung Mệnh và bước chuyển hậu vận tại **cung An Thân** để vẽ rõ con người và quỹ đạo cuộc đời.)
-## 2. Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn
-(Phân tích sâu vì sao **Cung Đẹp Nhất** là đòn bẩy cuộc đời và **Cung Yếu Nhất** là mắt xích dễ hụt hơi nhất kèm dẫn chứng sao + tam hợp + Tuần/Triệt.)
-## 3. Liên kết các Trục Đời Sống (Cách các cung kéo đẩy nhau)
-(Tổng hợp 3 cụm liên đới **Sự nghiệp – Tiền bạc – Tích sản** [Mệnh–Quan–Tài–Huynh–Điền], **Tình cảm – Gia đạo – Tinh thần** [Phu–Phúc–Phụ–Tử], **Xã hội – Quan hệ – Sức khỏe** [Thiên Di–Nô–Tật] cùng 6 trục đối cung.)
-## 4. Bản đồ Nhân quả Phi Tinh Toàn Lá Số
-(Chỉ rõ **Điểm tụ Sinh lực** hội nhiều Lộc/Khoa nhất và **Điểm nghẽn cần gỡ** hội nhiều Hóa Kỵ nhất từ các cung khác.)
-## 5. Tổng hợp Vận Hạn Năm Xem & Chiến lược Hành động Thực tế
-(Gom các điểm cộng hưởng Đại Hạn, Lưu Thái Tuế, Song Tinh trên toàn bàn để chốt 3–5 ưu tiên hành động và kiêng kỵ cụ thể gắn tên sao/cung.)`;
+NHIỆM VỤ RIÊNG — TỔNG QUAN TOÀN LÁ SỐ (TỔNG HỢP 5 KHỐI LIỀN MẠCH, KẾT NỐI ĐỦ 12 CUNG):
+## 1. Chân dung Cốt lõi & Quỹ đạo Mệnh – Thân
+(Kết hợp Âm dương thuận/nghịch lý, Cục–Mệnh, Mệnh Chủ – Thân Chủ, bản chất cung Mệnh và bước chuyển hậu vận tại **cung An Thân**.)
+## 2. Điểm Sáng Lớn Nhất (Cung Đẹp Nhất) & Mắt Xích Cần Lưu Tâm (Cung Yếu Nhất)
+(Dẫn chứng cụ thể sao, độ sáng, Tam Phương và Tuần/Triệt để chỉ rõ đòn bẩy lớn nhất và mắt xích cần gia cố.)
+## 3. Liên kết 6 Trục Đối Cung & 3 Cụm Đời Sống
+(Đánh giá đủ 6 trục đối cung và 3 cụm **Sự nghiệp – Tiền bạc – Tích sản**, **Tình cảm – Gia đạo – Tinh thần**, **Xã hội – Quan hệ – Sức khỏe**.)
+## 4. Bản đồ Phi Tinh Toàn Bàn
+(Chỉ rõ **Điểm tụ Lộc / Khoa** là đòn bẩy sinh lực và **Điểm tụ Kỵ / Xung Kỵ** là điểm nghẽn lặp lại cần gỡ.)
+## 5. Tổng hợp Vận Hạn Năm Xem (4 Trụ Cột) & Ưu Tiên Hành Động
+(Tổng kết đủ 4 trụ cột **Sự nghiệp – Tài chính – Tình cảm – Gia đạo** và chốt **3–5 đầu việc ưu tiên cụ thể** gắn tên sao/cung.)`;
 
     case 'menh_palace':
       return `${SHARED_STYLE_CONSTITUTION}
 
-NHIỆM VỤ RIÊNG — LUẬN CHUYÊN SÂU CUNG MỆNH (CHUẨN 5 KHỐI BẮT BUỘC):
-Bạn đang tập trung đào sâu **riêng vào Cung Mệnh**. Triển khai đủ đúng 5 khối theo đúng thứ tự:
-## 1. Khí chất Bản cung, Ngũ hành & Nội lực
-(Nếu Mệnh đồng thời là **An Thân**, làm nổi bật ngay ở đầu bài. Phân tích từng Chính tinh theo đúng độ sáng thực tế — cấm viết giả định "nếu miếu... nếu hãm..." và cấm sinh chuỗi \`()\`; phân tích Ngũ hành Địa Chi cung, Phụ tinh cát vs sát, Vòng Tràng Sinh gồm đối chiếu vỏ ngoài vs nội lực, Tuần/Triệt và sao lưu năm đang xem.)
-## 2. Tam phương tứ chính, Giáp cung & Nhị hợp
-(Dẫn chứng cụ thể sao hội từ hai cung Tam Hợp, cung Xung Chiếu Thiên Di, hai cung Giáp Cung và cung Nhị Hợp; gọi tên cách cục hình thành và đưa nhận định tổng thể vị thế Cung Mệnh.)
-## 3. Biểu hiện Đời thực
-(Cụ thể hóa: cốt cách bên ngoài vs nội tâm và thể lực bên dưới, điểm mạnh nổi trội kèm nhóm ngành nghề phù hợp, và điểm yếu dễ hụt hơi hoặc va chạm trong thực tế.)
-## 4. Điểm sáng Cứu giải & Phương pháp Chế hóa
-(CHỈ nêu sao cứu giải thực có trong danh sách cứu giải của cụm cung và đưa ra 3–4 lời khuyên hành động gắn rõ sao/tổ hợp đang hóa giải.)
-## 5. Phân tích Phi Tinh Tứ Hóa từ Can bản cung
-(Nêu rõ Thiên Can cung Mệnh → giải thích mạch nhân quả đời sống giữa Cung Nguồn → Cung Đích; BẮT BUỘC gom phân tích nếu có 2–3 mũi tên cùng đổ vào 1 cung đích.)`;
+NHIỆM VỤ RIÊNG — LUẬN CHUYÊN SÂU CUNG MỆNH (CHUẨN 5 PHẦN "ĐỌC LÀ HIỂU NGAY"):
+Triển khai đúng 5 phần sau cho riêng Cung Mệnh:
+## 1. Tóm tắt nhanh — Cung Mệnh đang nói điều gì về bạn?
+(3–4 câu đời thường chốt bản chất cốt lõi, nhấn mạnh trọng tâm An Thân nếu Mệnh–Thân đồng cung, nêu rõ 1 điểm sáng nhất và 1 điểm cần lưu ý nhất.)
+## 2. Giải mã chi tiết từng sao trong cung Mệnh
+(Trục chính + Ngũ hành + Đất Vòng Tràng Sinh; 1 gạch đầu dòng giải thích riêng cho TỪNG Cát/Phúc tinh bản cung; 1 gạch đầu dòng giải thích riêng cho TỪNG Sát/Bại tinh bản cung; phân tích cốt cách bẩm sinh, bề ngoài vs nội tâm, tư duy ra quyết định và bản lĩnh chịu áp lực.)
+## 3. Sức ảnh hưởng từ các cung chiếu về & Đại Cách Cục
+(Nêu 2–4 tác động mạnh nhất từ Tam Hợp, Xung Chiếu, Giáp Cung, Nhị Hợp — MỌI sao chiếu về đều ghi rõ đến từ cung nào; gọi tên cách cục thực sự hình thành trong đúng phạm vi cung.)
+## 4. Diễn biến năm xem hạn & Mạch Phi Tinh Tứ Hóa
+(Diễn biến cụ thể năm xem từ sao lưu & Song Tinh tại cung/trục Mệnh; giải thích mạch Phi Tinh Tứ Hóa / Tự Hóa từ Can Mệnh bằng tiếng Việt tự nhiên, không lặp khuôn mẫu câu.)
+## 5. Cách ứng xử & Chế hóa thực tế
+(CHỈ dùng sao cứu giải trong CORE_SCOPE và đưa 3–4 hành động cụ thể ghi rõ đang hóa giải cho sao/tổ hợp/mũi tên nào thực có trong cung Mệnh.)`;
 
     case 'palace_deep':
       return `${SHARED_STYLE_CONSTITUTION}
 
-NHIỆM VỤ RIÊNG — LUẬN CHUYÊN SÂU MỘT CUNG CỤ THỂ (CHUẨN 5 KHỐI BẮT BUỘC, BÁM SÁT DOMAIN LENS):
-Triển khai đủ đúng 5 khối theo đúng thứ tự dưới đây:
-## 1. Khí chất Bản cung, Ngũ hành & Nội lực
-(Nếu cung đang xem là cung **An Thân**, BẮT BUỘC làm nổi bật ngay ở đầu bài trọng tâm trung – hậu vận. Phân tích Chính tinh đúng độ sáng thực tế — cấm \`()\` và cấm giả định mơ hồ; phân tích Ngũ hành Địa Chi cung, Phụ tinh phân nhóm, Vòng Tràng Sinh 12 đất, Tuần/Triệt và diễn biến thực tế từ sao lưu năm đang xem.)
-## 2. Tam phương tứ chính, Giáp cung & Nhị hợp
-(Dẫn chứng sao hội từ hai cung Tam Hợp, cung Xung Chiếu, hai Giáp Cung — dịch rõ cách giáp như Lộc Tồn giáp Kình Đà nếu có — và cung Nhị Hợp; gọi tên cách cục hình thành và nhận định vị thế cung.)
-## 3. Biểu hiện Đời thực
-(Bám sát 100% lăng kính đời thực của cung đang xem: **Phu Thê** tách (a) chân dung người phối ngẫu, (b) cơ duyên & diễn biến hôn nhân + nhánh độc thân/có đôi; **Quan Lộc** tách làm công ăn lương vs tự kinh doanh; **Điền Trạch** tách ở gia đình/thuê nhà vs mua bán/chuyển chỗ ở; **Tật Ách** nêu hệ cơ quan dưỡng sinh theo ngũ hành + tâm lý kín đáo; các cung còn lại dịch sát từng tổ hợp sao sang tình huống thực tế đúng chủ đề cung.)
-## 4. Điểm sáng Cứu giải & Phương pháp Chế hóa
-(CHỈ nhắc sao cứu giải thực sự có trong cụm cung — tuyệt đối không nhắc sao ngoài cung. Mọi lời khuyên phải đúng lĩnh vực của cung và ghi rõ đang hóa giải cho sao/tổ hợp/mũi tên Phi Tinh nào; cấm gắn lời khuyên tài chính/kỹ thuật sang cung Tật Ách, Phu Thê, Phụ Mẫu hay Thiên Di.)
-## 5. Phân tích Phi Tinh Tứ Hóa từ Can bản cung
-(Giải thích nhân quả đời sống giữa Cung Nguồn → Cung Đích, cấm lặp cấu trúc sách giáo khoa; BẮT BUỘC gom nhóm khi có 2–3 mũi tên Phi Tinh cùng nhập 1 cung đích.)`;
+NHIỆM VỤ RIÊNG — LUẬN CHUYÊN SÂU TỪNG CUNG TRONG 12 CUNG (CHUẨN 5 PHẦN "ĐỌC LÀ HIỂU NGAY", KHÓA CỨNG SCOPE & DOMAIN LENS):
+Triển khai đúng 5 phần sau:
+## 1. Tóm tắt nhanh — Cung [Tên Cung] đang nói điều gì về bạn?
+(3–4 câu đời thường bám sát đúng chủ thể cung, nổi bật hậu vận nếu là **An Thân**, chốt đánh giá riêng không lặp văn mẫu, nêu 1 điểm sáng nhất và 1 điểm cần lưu ý nhất.)
+## 2. Giải mã chi tiết từng sao trong cung [Tên Cung]
+(Trục chính + Ngũ hành + Đất Tràng Sinh dịch đúng ngữ cảnh cung; **1 gạch đầu dòng giải thích riêng cho từng Cát/Phúc tinh bản cung**; **1 gạch đầu dòng giải thích riêng cho từng Sát/Bại tinh bản cung**; và Trọng tâm đời thực chuyên biệt của đúng cung đó — tách 2 nhánh bắt buộc cho Phu Thê / Quan Lộc / Điền Trạch, đủ hệ cơ quan dưỡng sinh cho Tật Ách, đủ Điền Tài chi khố cho Huynh Đệ, đủ giao tế thứ cấp & góp vốn cho Tử Tức.)
+## 3. Sức ảnh hưởng từ các cung chiếu về & Đại Cách Cục
+(Tách bạch Tam Hợp – Xung Chiếu – Giáp Cung – Nhị Hợp; MỌI sao chiếu phải ghi rõ \`(từ cung [Tên])\` hoặc \`(Nhị Hợp tại cung [Tên])\`; chỉ gọi Cách Cục xác nhận trong đúng phạm vi cung.)
+## 4. Diễn biến năm xem hạn & Mạch Phi Tinh Tứ Hóa
+(Kịch bản cụ thể năm xem từ sao lưu & Song Tinh đúng phạm vi cung; giải thích Phi Tinh Tứ Hóa / Tự Hóa / Mũi tên kép bằng giọng đời sống tự nhiên, cấm lặp mẫu câu.)
+## 5. Cách ứng xử & Chế hóa thực tế
+(CHỈ gọi sao cứu giải trong danh sách RESCUE_STARS của cụm cung; 3–4 hành động 100% đúng lĩnh vực cung và nêu rõ hóa giải cho sao/tổ hợp/mũi tên nào thực có trong cung.)`;
 
     case 'star_focus':
       return `${SHARED_STYLE_CONSTITUTION}

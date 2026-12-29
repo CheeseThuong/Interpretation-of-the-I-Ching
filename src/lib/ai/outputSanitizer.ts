@@ -6,6 +6,8 @@
  * `[Dữ kiện lá số]`, `[Quy tắc truyền thống]`, `[Diễn giải Local Qwen]`, `<think>`).
  */
 
+import { cleanZiWeiDisplayText } from '../ziwei/formattingAndAllowlist.js';
+
 const FORBIDDEN_INLINE_PATTERNS: ReadonlyArray<RegExp> = [
   /<think>[\s\S]*?<\/think>/gi,
   /<\/?think>/gi,
@@ -32,8 +34,8 @@ export function sanitizeAiDisplayMarkdown(raw: string): string {
     text = text.replace(re, '');
   }
 
-  // Remove empty parentheses `()` & empty blockquote lines left after stripping system banners
-  text = text
+  // Clean ZiWei capitalization/boilerplate glitches & strip empty parens / double spaces
+  text = cleanZiWeiDisplayText(text)
     .replace(/\s*\(\s*\)/g, '')
     .replace(/^>\s*$/gm, '')
     // Collapse accidental double spaces inside lines (keep markdown indentation)
