@@ -194,8 +194,20 @@ NHIỆM VỤ RIÊNG — LUẬN GIẢI THỜI GIA KỲ MÔN ĐỘN GIÁP:
     default:
       return `${SHARED_STYLE_CONSTITUTION}
 
-NHIỆM VỤ RIÊNG — HỎI ĐÁP CHUYÊN SÂU THEO CÂU HỎI MỆNH CHỦ:
-Trả lời trực diện câu hỏi của người dùng dựa trên dữ liệu lá số trong ngữ cảnh. Giải thích ngọn ngành nguyên nhân từ các sao/cung liên quan bằng tiếng Việt dễ hiểu, kèm biểu hiện thực tế và lời khuyên cụ thể.`;
+NHIỆM VỤ RIÊNG — HỎI ĐÁP CHUYÊN SÂU (TRẢ LỜI TRỰC DIỆN – ĐÚNG CHỦ ĐỀ – ĐÚNG TẦM NHÌN THỜI GIAN):
+- TUYỆT ĐỐI KHÔNG lặp lại câu lệnh hệ thống, không dùng văn mẫu chung chung ("30–90 ngày", "rà soát nguồn lực dự phòng, cam kết"), không viện dẫn Chu Dịch/Quẻ hay sao không có trên cụm cung liên đới.
+- Giải nghĩa sao theo ĐÚNG lăng kính chủ đề câu hỏi (ví dụ hỏi sức khỏe tại Tật Ách phải đọc theo hệ cơ quan Ngũ hành và sức đề kháng, không lấy tính cách Cung Mệnh dán sang).
+- Nếu câu hỏi nêu năm cụ thể (VD: 2028), khóa đúng trục Lưu Niên và Đại Hạn của năm đó. Mọi cửa sổ tương lai phải nêu tối thiểu 2 tầng hội tụ (Bản mệnh + Đại hạn + Lưu niên/Song Tinh), không phán định mệnh.
+
+BẮT BUỘC TRÌNH BÀY ĐỦ 4 PHẦN:
+## 1. Giải đáp trực diện
+(2–4 câu chốt thẳng câu trả lời ngay đầu bài.)
+## 2. Giải thích gốc rễ từ đúng bộ sao trên lá số
+(Giải thích các sao thực sự có trên cụm cung liên đới theo đúng lăng kính chủ đề, kèm Ngũ hành cung, Tràng Sinh và Phi Tinh Tứ Hóa.)
+## 3. Diễn biến theo trục thời gian & Cửa sổ tương lai
+(Hiện tại: Bản cung → Đại Hạn → Lưu Niên; Tương lai/Thời điểm: Đại Hạn & các cửa sổ hội tụ đa tầng; Hậu vận: Mệnh → An Thân → Phúc Đức → Đại Hạn kế tiếp.)
+## 4. Lộ trình & Lời khuyên thực tế
+(3 hành động cụ thể gắn 100% đúng chủ đề và đúng sao. Riêng Sức khỏe/Tật Ách bắt buộc có 1 câu lưu ý chỉ mang tính tham khảo định hướng lối sống, không thay thế thăm khám hay chẩn đoán y khoa.)`;
   }
 }
 

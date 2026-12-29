@@ -898,6 +898,7 @@ class BrowserLocalRagEngine {
 
   /**
    * Structured browser-local retrieval tailored for a Tử Vi natal chart / palace / star query.
+   * Strictly isolated to `domain === 'ziwei'` so I Ching / Tarot / Poetry chunks can NEVER leak in.
    */
   async retrieveForZiWei(params: {
     chart: ZiWeiChart;
@@ -906,9 +907,20 @@ class BrowserLocalRagEngine {
     patternNames?: string[];
     question?: string;
     topK?: number;
+    minScore?: number;
+    excludeIntroDefinitions?: boolean;
   }): Promise<RagCitation[]> {
     await this.ensureInitialized();
-    const { chart, palaceName, starNames = [], patternNames = [], question = '', topK = 6 } = params;
+    const {
+      chart,
+      palaceName,
+      starNames = [],
+      patternNames = [],
+      question = '',
+      topK = 6,
+      minScore = 0,
+      excludeIntroDefinitions = false,
+    } = params;
 
     const queryParts: string[] = [];
     if (palaceName) queryParts.push(`Cung ${palaceName}`);
@@ -925,18 +937,34 @@ class BrowserLocalRagEngine {
     const res = await this.search({
       query: queryParts.join(' '),
       module: 'ziwei',
-      pageSize: Math.max(topK * 2, 12),
+      domain: 'ziwei',
+      pageSize: Math.max(topK * 3, 18),
     });
 
-    // Prioritize DIRECT_RULE_SOURCE & DOCTRINAL_SOURCE and avoid flooding with poetry
-    const prioritized = res.items.filter(
-      (c) =>
-        c.evidence_role === 'DIRECT_RULE_SOURCE' ||
-        c.evidence_role === 'DOCTRINAL_SOURCE' ||
-        (c.domains ?? []).includes('ziwei'),
-    );
+    const INTRO_GLOSSARY_IDS = new Set([
+      'zw-rule-12-cung-than',
+      'zw-rule-lien-cung',
+      'bazi-core-rules',
+    ]);
+    const FORBIDDEN_CROSS_DOMAINS = new Set([
+      'iching',
+      'liuyao',
+      'tarot',
+      'meihua',
+      'qimen',
+      'poetry',
+    ]);
 
-    return (prioritized.length > 0 ? prioritized : res.items).slice(0, topK);
+    const strictZiWei = res.items.filter((c) => {
+      const doms = c.domains ?? [];
+      if (!doms.includes('ziwei')) return false;
+      if (doms.some((d) => FORBIDDEN_CROSS_DOMAINS.has(d))) return false;
+      if (excludeIntroDefinitions && INTRO_GLOSSARY_IDS.has(c.id)) return false;
+      if (minScore > 0 && c.score < minScore) return false;
+      return true;
+    });
+
+    return strictZiWei.slice(0, topK);
   }
 }
 

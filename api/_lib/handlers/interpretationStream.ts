@@ -210,13 +210,22 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (!parsed.ok) return;
 
   const systemPrompt = sanitizeServerPromptText(parsed.body.systemPrompt, 9000);
-  const userPrompt = sanitizeServerPromptText(parsed.body.userPrompt, 20000);
+  const userPromptRaw = sanitizeServerPromptText(parsed.body.userPrompt, 20000);
+  const rawQuestion = sanitizeServerString(parsed.body.question, 1000);
   const mode = sanitizeServerString(parsed.body.mode, 64);
   const annualDomainKey = sanitizeServerString(parsed.body.annualDomainKey, 32);
+  const qaTopic = sanitizeServerString(parsed.body.qaTopic, 40);
+  const qaQuestionType = sanitizeServerString(parsed.body.qaQuestionType, 40);
+  const qaHorizon = sanitizeServerString(parsed.body.qaHorizon, 40);
   const maxTokensRaw = Number(parsed.body.maxTokens);
   const maxTokens = Number.isFinite(maxTokensRaw)
     ? Math.max(600, Math.min(4096, Math.round(maxTokensRaw)))
     : 3200;
+
+  const userPrompt =
+    rawQuestion && !userPromptRaw.includes(rawQuestion)
+      ? `${userPromptRaw}\n\nCÂU HỎI CỤ THỂ:\n${rawQuestion}`
+      : userPromptRaw;
 
   if (!userPrompt) {
     sendSecureJson(res, 400, { ok: false, error: 'Thiếu dữ liệu ngữ cảnh để tổng hợp luận giải.' });
@@ -236,6 +245,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     systemPrompt,
     mode || undefined,
     annualDomainKey || undefined,
+    {
+      topic: qaTopic || undefined,
+      questionType: qaQuestionType || undefined,
+      horizon: qaHorizon || undefined,
+    },
   );
 
   try {

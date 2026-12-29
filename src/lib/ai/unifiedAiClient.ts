@@ -18,7 +18,16 @@ import { getSystemPromptForMode, type UnifiedAiModuleMode } from './modulePrompt
 import { looksTruncated, sanitizeAiDisplayMarkdown } from './outputSanitizer.js';
 import { runOfflineSmartRagSynthesis } from './offlineSmartRagEngine.js';
 import { validateZiWeiOutput } from './ziweiPrompt.js';
-import type { AnnualDomainKey, PalaceKey, ZiWeiChart } from '../ziwei/index.js';
+import {
+  buildTargetedZiWeiQaContext,
+  extractCleanRawQuestion,
+  type AnnualDomainKey,
+  type PalaceKey,
+  type QaQuestionType,
+  type QaTimeHorizonKind,
+  type QaTopic,
+  type ZiWeiChart,
+} from '../ziwei/index.js';
 import {
   buildAiCacheKey,
   getCachedAiReading,
@@ -36,6 +45,11 @@ export interface RunUnifiedAiParams {
   chart?: ZiWeiChart;
   palaceKey?: PalaceKey;
   annualDomainKey?: AnnualDomainKey;
+  /** Pure user question without any system instructions or wrappers (used by expert_chat). */
+  rawQuestion?: string;
+  qaTopic?: QaTopic;
+  qaQuestionType?: QaQuestionType;
+  qaHorizon?: QaTimeHorizonKind;
   contextMarkdown: string;
   userRequest: string;
   maxTokens?: number;
@@ -65,6 +79,7 @@ export function isInvalidOrEchoOutput(output: string, userRequest: string): bool
   const normReq = userRequest.trim().toLowerCase().replace(/\s+/g, ' ');
   if (normOut === normReq) return true;
   if (normOut.length < 240 && /tiếp tục luận giải|hãy viết tiếp/i.test(normOut)) return true;
+  if (/câu hỏi của mệnh chủ:|hãy trả lời trực diện, giải thích tận gốc/i.test(normOut)) return true;
   if (looksTruncated(clean) && clean.length < 320) return true;
   return false;
 }
@@ -89,6 +104,10 @@ function getDevOnlyProxyHeaders(): Record<string, string> {
 export async function tryServerInterpretationProxy(params: {
   mode?: UnifiedAiModuleMode;
   annualDomainKey?: AnnualDomainKey;
+  question?: string;
+  qaTopic?: QaTopic;
+  qaQuestionType?: QaQuestionType;
+  qaHorizon?: QaTimeHorizonKind;
   systemPrompt: string;
   userPrompt: string;
   maxTokens: number;
@@ -122,6 +141,10 @@ export async function tryServerInterpretationProxy(params: {
         body: JSON.stringify({
           mode: params.mode,
           annualDomainKey: params.annualDomainKey,
+          question: params.question,
+          qaTopic: params.qaTopic,
+          qaQuestionType: params.qaQuestionType,
+          qaHorizon: params.qaHorizon,
           systemPrompt: params.systemPrompt,
           userPrompt: params.userPrompt,
           maxTokens: params.maxTokens,
@@ -204,11 +227,24 @@ export async function runUnifiedAiInterpretation(
   params: RunUnifiedAiParams,
 ): Promise<RunUnifiedAiResult> {
   const startedAt = performance.now();
+  const cleanRawQuestion =
+    params.mode === 'expert_chat'
+      ? extractCleanRawQuestion(params.rawQuestion || params.userRequest)
+      : params.rawQuestion;
+
+  // For ZiWei expert_chat with an active chart, auto-build targeted 3D-routed + future-scanned context
+  const qaBundle =
+    params.mode === 'expert_chat' && params.chart && cleanRawQuestion
+      ? buildTargetedZiWeiQaContext(params.chart, cleanRawQuestion, params.palaceKey)
+      : null;
+
+  const effectiveTargetYear =
+    qaBundle?.route.horizon.primaryTargetYear ?? params.targetYear;
   const cacheKey = buildAiCacheKey({
     scopeId: params.scopeId,
     module: params.mode,
     subKey: params.subKey,
-    targetYear: params.targetYear,
+    targetYear: effectiveTargetYear,
   });
 
   // 1. Instant recall from IndexedDB device cache unless user explicitly asks to regenerate
@@ -217,7 +253,7 @@ export async function runUnifiedAiInterpretation(
     if (
       cached &&
       cached.content.trim().length > 80 &&
-      !isInvalidOrEchoOutput(cached.content, params.userRequest)
+      !isInvalidOrEchoOutput(cached.content, cleanRawQuestion || params.userRequest)
     ) {
       const cleanCached = sanitizeAiDisplayMarkdown(cached.content);
       params.onDelta?.(cleanCached);
@@ -232,12 +268,20 @@ export async function runUnifiedAiInterpretation(
     }
   }
 
-  // 2. Neutral Server-Side Interpretation Proxy (works identically across iOS, Android, Desktop)
+  // 2. Neutral Server-Side Interpretation Proxy (clean separation of rawQuestion vs systemPrompt)
   const systemPrompt = getSystemPromptForMode(params.mode);
-  const userPrompt = `${params.contextMarkdown.slice(0, 18000)}\n\nYÊU CẦU:\n${params.userRequest}`;
+  const effectiveContext = qaBundle ? qaBundle.contextMarkdown : params.contextMarkdown;
+  const userPrompt =
+    params.mode === 'expert_chat' && cleanRawQuestion
+      ? `${effectiveContext.slice(0, 12500)}\n\nCÂU HỎI CỤ THỂ:\n${cleanRawQuestion}`
+      : `${effectiveContext.slice(0, 18000)}\n\nYÊU CẦU:\n${params.userRequest}`;
   const proxied = await tryServerInterpretationProxy({
     mode: params.mode,
     annualDomainKey: params.annualDomainKey,
+    question: cleanRawQuestion,
+    qaTopic: qaBundle?.route.topic ?? params.qaTopic,
+    qaQuestionType: qaBundle?.route.questionType ?? params.qaQuestionType,
+    qaHorizon: qaBundle?.route.horizon.kind ?? params.qaHorizon,
     systemPrompt,
     userPrompt,
     maxTokens: Math.min(4096, params.maxTokens ?? 3200),
@@ -245,32 +289,53 @@ export async function runUnifiedAiInterpretation(
     onDelta: params.onDelta,
   });
 
-  if (proxied && !isInvalidOrEchoOutput(proxied, params.userRequest) && !looksTruncated(proxied)) {
+  if (
+    proxied &&
+    !isInvalidOrEchoOutput(proxied, cleanRawQuestion || params.userRequest) &&
+    !looksTruncated(proxied)
+  ) {
     let finalProxied = proxied;
     let passedGuardrail = true;
 
-    if (params.chart) {
+    const chartForValidation = qaBundle?.futureScan.primaryYearChart ?? params.chart;
+    if (chartForValidation) {
       const valMode =
-        params.mode === 'palace_deep'
-          ? 'palace_deep'
-          : params.mode === 'menh_palace'
-            ? 'menh_palace'
-            : params.mode === 'annual_pillar'
-              ? 'annual_pillar'
-              : params.mode === 'temporal_rectification'
-                ? 'temporal'
-                : 'overview';
-      const check = validateZiWeiOutput(proxied, params.chart, {
+        params.mode === 'expert_chat'
+          ? 'expert_chat'
+          : params.mode === 'palace_deep'
+            ? 'palace_deep'
+            : params.mode === 'menh_palace'
+              ? 'menh_palace'
+              : params.mode === 'annual_pillar'
+                ? 'annual_pillar'
+                : params.mode === 'temporal_rectification'
+                  ? 'temporal'
+                  : 'overview';
+
+      const allowedDoubleStarsOverride = qaBundle
+        ? qaBundle.futureScan.yearSnapshots.flatMap((ys) =>
+            ys.relevantDoubleStars.map((d) => d.pairName),
+          )
+        : undefined;
+
+      const check = validateZiWeiOutput(proxied, chartForValidation, {
         mode: valMode,
-        palaceKey: params.palaceKey ?? (params.mode === 'menh_palace' ? 'menh' : undefined),
+        palaceKey:
+          qaBundle?.route.primaryPalaceKey ??
+          params.palaceKey ??
+          (params.mode === 'menh_palace' ? 'menh' : undefined),
         domainKey: params.annualDomainKey,
+        qaTopic: qaBundle?.route.topic ?? params.qaTopic,
+        allowedStarsOverride: qaBundle?.allowedStars,
+        allowedDoubleStarsOverride,
       });
       finalProxied = check.sanitizedText;
       if (
         check.hallucinatedStars.length > 0 ||
         check.hallucinatedDoubleStars.length > 0 ||
         check.missingSections.length >= 2 ||
-        check.hypotheticalHedgingMatches.length > 0
+        check.hypotheticalHedgingMatches.length > 0 ||
+        (valMode === 'expert_chat' && !check.valid)
       ) {
         passedGuardrail = false;
       }
@@ -285,7 +350,7 @@ export async function runUnifiedAiInterpretation(
         module: params.mode,
         subKey: params.subKey || 'default',
         title: params.title,
-        targetYear: params.targetYear,
+        targetYear: effectiveTargetYear,
         content: finalProxied,
       });
       return {
@@ -299,14 +364,15 @@ export async function runUnifiedAiInterpretation(
     }
   }
 
-  // 3. Graceful Zero-Failure Deterministic Synthesis over 5-layer SSOT & Local Knowledge Base
+  // 3. Graceful Zero-Failure Deterministic Synthesis over 5-layer SSOT, 3D Router & Strict ZiWei RAG
   const ragRes = await runOfflineSmartRagSynthesis({
     mode: params.mode,
     title: params.title,
-    contextMarkdown: params.contextMarkdown,
-    userRequest: params.userRequest,
+    contextMarkdown: effectiveContext,
+    userRequest: cleanRawQuestion || params.userRequest,
+    rawQuestion: cleanRawQuestion,
     chart: params.chart,
-    palaceKey: params.palaceKey,
+    palaceKey: qaBundle?.route.primaryPalaceKey ?? params.palaceKey,
     annualDomainKey: params.annualDomainKey,
     signal: params.signal,
     onDelta: params.onDelta,
@@ -319,7 +385,7 @@ export async function runUnifiedAiInterpretation(
     module: params.mode,
     subKey: params.subKey || 'default',
     title: params.title,
-    targetYear: params.targetYear,
+    targetYear: effectiveTargetYear,
     content: ragRes.content,
   });
 

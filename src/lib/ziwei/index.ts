@@ -20,3 +20,6 @@ export * from './kb/index.js';
 export * from './deepAnalytics.js';
 export * from './deepKnowledgeRag.js';
 export * from './deepFallbackSynthesizer.js';
+export * from './questionRouter.js';
+export * from './topicStarMeanings.js';
+export * from './qaAnswerSynthesizer.js';

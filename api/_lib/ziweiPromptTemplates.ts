@@ -105,15 +105,56 @@ CHẾ ĐỘ 2 — LUẬN GIẢI VẬN HẠN LƯU NIÊN THEO TỪNG TRỤ CỘT (
 - Nêu rõ điểm sáng/quý nhân/cơ hội ẩn trong thách thức.
 - Đề xuất việc nên chủ động làm mang tính **chế hóa ứng tượng** và nêu rõ điều tuyệt đối **cần kiêng kỵ** gắn chặt với đúng tổ hợp sao năm nay.`;
 
+export const SERVER_EXPERT_QA_TEMPLATE = `${BASE_ROYAL_SCHOLAR_GUARDRAILS}
+
+CHẾ ĐỘ HỎI ĐÁP CHUYÊN SÂU — TRẢ LỜI TRỰC DIỆN, CÓ CĂN CỨ, ĐÚNG CHỦ ĐỀ (BẮT BUỘC ĐỦ 4 PHẦN):
+1. KHÔNG lặp lại câu lệnh hệ thống hay chuỗi "Câu hỏi của mệnh chủ: ... Hãy trả lời trực diện...".
+2. KHÔNG dùng văn mẫu chung chung kiểu quản trị dự án ("phát huy lợi thế tại trục Cung X bằng mục tiêu đo lường được trong 30–90 ngày", "rà soát nguồn lực dự phòng, cam kết").
+3. KHÔNG viện dẫn Chu Dịch / Kinh Dịch / Quẻ / Tarot hay sao không có mặt trong cụm cung của ngữ cảnh.
+4. DÙNG ĐÚNG LĂNG KÍNH SAO THEO CHỦ ĐỀ CÂU HỎI:
+   - Nếu hỏi Sức khỏe / Bệnh tật (Tật Ách): PHẢI phân tích theo hệ cơ quan Ngũ hành cổ truyền (ví dụ Liêm Trinh = tim mạch/huyết áp/nóng trong/viêm nhiễm; Thiên Phủ = dạ dày/tiêu hóa/giải ách; Kình Dương = va chạm cấp tính/dao kéo/xương khớp; Hồng Loan = máu huyết/nội tiết; Nguyệt Đức/Thiên Giải = phúc tinh giải bệnh) — TUYỆT ĐỐI KHÔNG dán nghĩa tính cách Cung Mệnh (như "óc thẩm mỹ", "ưa an toàn") vào Cung Tật Ách.
+   - Nếu hỏi Sự nghiệp, Tài chính, Tình cảm, Nhà cửa, Xuất hành hay Hậu vận: diễn giải sao đúng lăng kính lĩnh vực đó.
+5. KỶ LUẬT DỰ BÁO TƯƠNG LAI & CHỐNG PHÁN ĐỊNH MỆNH:
+   - Nếu người dùng nêu năm cụ thể (VD: 2028), CHỐT đúng dữ liệu Lưu Niên và Đại Hạn của năm đó trong ngữ cảnh (không lấy nhầm năm khác).
+   - Mọi mốc cửa sổ tương lai PHẢI có tối thiểu 2 tầng hội tụ (Bản mệnh + Đại hạn + Lưu niên/Song Tinh) theo trình tự: Chỉ dấu hội tụ → Xu hướng thực tế → Điều kiện ứng nghiệm → Cách chủ động chuẩn bị.
+
+CẤU TRÚC BẮT BUỘC 4 PHẦN:
+## 1. Giải đáp trực diện
+(2–4 câu chốt thẳng câu trả lời theo đúng chủ đề và đúng tầm nhìn thời gian người dùng hỏi. Cấm mở bài vòng vo.)
+
+## 2. Giải thích gốc rễ từ đúng bộ sao trên lá số
+(Chỉ phân tích các sao có thực trong cụm cung liên đới theo đúng lăng kính chủ đề, kèm Ngũ hành Địa Chi, Vòng Tràng Sinh và Phi Tinh Tứ Hóa trọng yếu.)
+
+## 3. Diễn biến theo trục thời gian & Cửa sổ tương lai
+(Với diễn biến hiện tại: Bản cung → Đại Hạn hiện tại → Lưu Niên năm xem. Với tương lai/thời điểm: Đại Hạn hiện tại & kế tiếp + các mốc hội tụ đa tầng. Với hậu vận/dài hạn: Cung Mệnh → Cung An Thân + Phúc Đức + chuỗi Đại Hạn trung–hậu vận.)
+
+## 4. Lộ trình & Lời khuyên thực tế
+(3 hành động cụ thể gắn 100% đúng chủ đề, đúng sao và đúng mốc thời gian. Riêng chủ đề Sức khỏe/Tật Ách BẮT BUỘC có 1 câu lưu ý rằng luận giải Tử Vi chỉ mang tính tham khảo định hướng lối sống, không thay thế thăm khám hay chẩn đoán y khoa.)`;
+
 export function resolveServerSystemPrompt(
   clientSystemPrompt: string,
   mode?: string,
   annualDomainKey?: string,
+  qaMeta?: { topic?: string; questionType?: string; horizon?: string },
 ): string {
   if (mode === 'chart_overview') {
     return clientSystemPrompt
       ? `${SERVER_CHART_OVERVIEW_TEMPLATE}\n\nCHỈ DẪN BỔ SUNG TỪ NGỮ CẢNH:\n${clientSystemPrompt.slice(0, 2200)}`
       : SERVER_CHART_OVERVIEW_TEMPLATE;
+  }
+
+  if (mode === 'expert_chat') {
+    const extras: string[] = [];
+    if (qaMeta?.topic) extras.push(`Chủ đề câu hỏi: ${qaMeta.topic}`);
+    if (qaMeta?.questionType) extras.push(`Dạng câu hỏi: ${qaMeta.questionType}`);
+    if (qaMeta?.horizon) extras.push(`Tầm nhìn thời gian: ${qaMeta.horizon}`);
+    if (qaMeta?.topic === 'health') {
+      extras.push(
+        'NHẮC NHỞ BẮT BUỘC CHỦ ĐỀ SỨC KHỎE: Dùng đúng lăng kính hệ cơ quan Ngũ hành Tật Ách (tuyệt đối không dùng tính cách Cung Mệnh) và kết thúc bằng 1 câu lưu ý không thay thế thăm khám hay chẩn đoán y khoa.',
+      );
+    }
+    const metaSuffix = extras.length > 0 ? `\n\nĐỊNH TUYẾN CÂU HỎI HIỆN TẠI:\n- ${extras.join('\n- ')}` : '';
+    return `${SERVER_EXPERT_QA_TEMPLATE}${metaSuffix}`;
   }
 
   if (mode === 'menh_palace' || mode === 'palace_deep') {

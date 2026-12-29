@@ -169,9 +169,12 @@ export function buildZiWeiContextPrompt(params: {
 }
 
 export interface ValidateZiWeiOptions {
-  mode?: 'palace_deep' | 'menh_palace' | 'annual_pillar' | 'temporal' | 'overview';
+  mode?: 'palace_deep' | 'menh_palace' | 'annual_pillar' | 'temporal' | 'overview' | 'expert_chat';
   palaceKey?: PalaceKey;
   domainKey?: AnnualDomainKey;
+  qaTopic?: string;
+  allowedStarsOverride?: string[];
+  allowedDoubleStarsOverride?: string[];
 }
 
 export interface ValidationReport {
@@ -386,6 +389,12 @@ export function validateZiWeiOutput(
     }
     for (const st of coreAllowedStars) clusterAllowedStars.add(st);
   }
+  if (options?.allowedStarsOverride) {
+    for (const s of options.allowedStarsOverride) {
+      coreAllowedStars.add(s);
+      clusterAllowedStars.add(s);
+    }
+  }
 
   // Scope double stars to the palace's core cluster in single-palace modes
   const allowedDoubleStars = new Set<string>(
@@ -404,6 +413,9 @@ export function validateZiWeiOutput(
           .map((r) => r.pairName)
       : analytics.doubleStarResonances.map((r) => r.pairName),
   );
+  if (options?.allowedDoubleStarsOverride) {
+    for (const ds of options.allowedDoubleStarsOverride) allowedDoubleStars.add(ds);
+  }
 
   // Separate Phi Tinh subsection (supports BOTH new "## 4. ... Phi Tinh" / "### Mạch Phi Tinh"
   // AND legacy "## 5. Phân tích Phi Tinh") AND Section 3 (where Giáp/Nhị Hợp stars may appear cleanly)
@@ -545,6 +557,20 @@ export function validateZiWeiOutput(
       if (!/đã\s+có\s+người\s+yêu|đã\s+lập\s+gia\s+đình/i.test(content)) {
         missingSections.push('Nhánh: Nếu đương số đã có người yêu / đã lập gia đình');
       }
+    }
+  } else if (options?.mode === 'expert_chat') {
+    // Reject prompt wrapper echo, cross-domain I Ching leaks, or 30-90 day boilerplate
+    if (/câu\s+hỏi\s+của\s+mệnh\s+chủ:|hãy\s+trả\s+lời\s+trực\s+diện/i.test(content)) {
+      warnings.push('Phát hiện lặp lại chuỗi câu lệnh hệ thống trong bài trả lời.');
+    }
+    if (/thủy\s+phong\s+tỉnh|quẻ\s+\d+|chu\s+dịch|kinh\s+dịch|tarot/i.test(content)) {
+      warnings.push('Phát hiện trích dẫn lạc phân hệ (Chu Dịch/Quẻ/Tarot) trong Hỏi Đáp Tử Vi.');
+    }
+    if (/phát\s+huy\s+lợi\s+thế\s+tại\s+trục\s+cung|mục\s+tiêu\s+đo\s+lường\s+được\s+trong\s+30[–-]90\s+ngày/i.test(content)) {
+      warnings.push('Phát hiện văn mẫu quản trị dự án 30–90 ngày lạc đề.');
+    }
+    if (options.qaTopic === 'health' && /óc\s+thẩm\s+mỹ\s+sắc\s+sảo|ưa\s+an\s+toàn\s+quá\s+mức/i.test(content)) {
+      warnings.push('Phát hiện dán nghĩa tính cách Cung Mệnh vào câu hỏi sức khỏe Tật Ách.');
     }
   }
   if (missingSections.length > 0) {

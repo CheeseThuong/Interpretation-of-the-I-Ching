@@ -22,12 +22,17 @@ import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import {
   STAR_REGISTRY_BY_NAME,
   buildSinglePalaceReport,
+  buildTargetedZiWeiQaContext,
   computeZiWeiDeepAnalytics,
   evaluatePalaceStarInteractions,
+  extractCleanRawQuestion,
   extractPalaceSubgraph,
   getContextualStarMeaning,
   type PalaceKey,
   type PlacedStar,
+  type QaQuestionType,
+  type QaTimeHorizonKind,
+  type QaTopic,
   type ZiWeiChart,
 } from '@/lib/ziwei';
 import { runUnifiedAiInterpretation } from '@/lib/ai/unifiedAiClient';
@@ -235,7 +240,12 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     scopeTitle: string;
     contextMarkdown: string;
     userRequest: string;
+    rawQuestion?: string;
     palaceKey?: PalaceKey;
+    targetYearOverride?: number;
+    qaTopic?: QaTopic;
+    qaQuestionType?: QaQuestionType;
+    qaHorizon?: QaTimeHorizonKind;
     forceRefresh?: boolean;
   }) => {
     abortRef.current?.abort();
@@ -264,7 +274,11 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
         chartId: chart.chartId,
         chart,
         palaceKey: params.palaceKey,
-        targetYear: chart.annualLayer.targetYear,
+        rawQuestion: params.rawQuestion,
+        qaTopic: params.qaTopic,
+        qaQuestionType: params.qaQuestionType,
+        qaHorizon: params.qaHorizon,
+        targetYear: params.targetYearOverride ?? chart.annualLayer.targetYear,
         contextMarkdown: params.contextMarkdown,
         userRequest: params.userRequest,
         maxTokens: 4096,
@@ -349,13 +363,27 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     });
 
   const triggerExpertQuestion = (q: string, forceRefresh = true) => {
-    setLastQuestion(q);
+    const cleanQuestion = extractCleanRawQuestion(q);
+    if (!cleanQuestion) return;
+    setLastQuestion(cleanQuestion);
+
+    const qaBundle = buildTargetedZiWeiQaContext(chart, cleanQuestion, selectedPalaceKey);
+    const routedPalace =
+      chart.palaces.find((p) => p.palaceKey === qaBundle.route.primaryPalaceKey) ?? subgraph.target;
+
     return void runAiTask({
       mode: 'expert_chat',
-      subKey: `chat_${selectedPalaceKey}_${q.slice(0, 32)}`,
-      scopeTitle: `Hỏi Đáp Chuyên Sâu (Cung ${subgraph.target.palaceName})`,
-      contextMarkdown: `${buildPalaceDeepContext(chart, selectedPalaceKey)}\n\n${buildChartOverviewContext(chart)}`,
-      userRequest: `Câu hỏi của mệnh chủ: "${q}"\nHãy trả lời trực diện, giải thích tận gốc rễ nguyên nhân từ lá số bằng ngôn ngữ đời thường dễ hiểu và đưa ra lời khuyên thực tế.`,
+      subKey: `chat_${qaBundle.route.primaryPalaceKey}_${qaBundle.route.horizon.primaryTargetYear}_${cleanQuestion.slice(0, 32)}`,
+      scopeTitle: `Hỏi Đáp Chuyên Sâu · ${routedPalace.palaceName}`,
+      palaceKey: qaBundle.route.primaryPalaceKey,
+      targetYearOverride: qaBundle.route.horizon.primaryTargetYear,
+      rawQuestion: cleanQuestion,
+      qaTopic: qaBundle.route.topic,
+      qaQuestionType: qaBundle.route.questionType,
+      qaHorizon: qaBundle.route.horizon.kind,
+      contextMarkdown: qaBundle.contextMarkdown,
+      // Strictly send ONLY rawQuestion — zero system prompt wrappers!
+      userRequest: cleanQuestion,
       forceRefresh,
     });
   };
@@ -1006,6 +1034,12 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     Năm xem hạn {chart.annualLayer.targetYear} ({chart.annualLayer.yearPillar.label})
                   </span>
                 </div>
+                {activeAiSpec.mode === 'expert_chat' && lastQuestion && (
+                  <div className="mb-3 rounded-lg border border-border-gold/50 bg-card-soft/70 px-3 py-2 text-xs text-foreground">
+                    <span className="font-semibold text-gold-soft">Câu hỏi của bạn:</span>{' '}
+                    <span>“{lastQuestion}”</span>
+                  </div>
+                )}
                 <div className="text-[13.5px] leading-relaxed">
                   <MarkdownRenderer content={aiContent} streaming={isStreaming} />
                 </div>

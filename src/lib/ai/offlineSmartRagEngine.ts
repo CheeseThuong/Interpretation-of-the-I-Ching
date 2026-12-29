@@ -23,7 +23,12 @@ import {
   buildAnnualPillarFallbackMarkdown,
   buildDeepPalaceFallbackMarkdown,
   buildFullChartSynthesisFallbackMarkdown,
+  buildStructuredQaFallbackMarkdown,
   cleanZiWeiDisplayText,
+  explainStarForTopic,
+  extractCleanRawQuestion,
+  routeZiWeiQuestion,
+  truncateAtSentenceBoundary,
   type AnnualDomainKey,
   type PalaceKey,
   type ZiWeiChart,
@@ -369,30 +374,87 @@ function explainStarPlain(name: string, brightness?: string, tuHoa?: string): st
 function formatCleanRagInspiration(chunks: ClassicalRagChunk[]): string {
   if (!chunks.length) return '';
   const picked = chunks.slice(0, 2);
-  const lines = picked.map((c) => {
-    const cleanVi = sanitizeAiDisplayMarkdown(c.content_vi || '').slice(0, 280);
-    const cleanZh = sanitizeAiDisplayMarkdown(c.content_zh || '').slice(0, 140);
-    const quote = cleanZh ? `> *“${cleanZh}”*\n>\n` : '';
-    return `${quote}- **Góc nhìn từ ${c.source_book} (${c.chapter || c.title}):** ${cleanVi || 'Cổ nhân nhấn mạnh việc giữ tâm trung chính, biết thời thế và tu dưỡng bền bỉ để chuyển hóa thử thách thành cơ hội.'}`;
-  });
+  const lines = picked
+    .map((c) => {
+      const cleanVi = truncateAtSentenceBoundary(
+        sanitizeAiDisplayMarkdown(c.content_vi || ''),
+        280,
+      );
+      const cleanZh = truncateAtSentenceBoundary(
+        sanitizeAiDisplayMarkdown(c.content_zh || ''),
+        140,
+      );
+      if (!cleanVi && !cleanZh) return '';
+      const quote = cleanZh ? `> *“${cleanZh}”*\n>\n` : '';
+      return `${quote}- **Góc nhìn từ ${c.source_book} (${c.chapter || c.title}):** ${cleanVi}`;
+    })
+    .filter(Boolean);
+  if (lines.length === 0) return '';
   return `\n## Góc đối chiếu cổ thư\n\n${lines.join('\n\n')}`;
 }
 
-async function retrieveCleanRag(query: string, preferredDomains?: RagDomain[]): Promise<ClassicalRagChunk[]> {
+const INTRO_GLOSSARY_CHUNK_IDS = new Set([
+  'zw-rule-12-cung-than',
+  'zw-rule-lien-cung',
+  'bazi-core-rules',
+]);
+
+async function retrieveCleanRag(
+  query: string,
+  preferredDomains?: RagDomain[],
+  options?: { strictDomain?: boolean; minScore?: number; excludeIntroDefinitions?: boolean },
+): Promise<ClassicalRagChunk[]> {
   try {
     await localRagEngine.ensureInitialized();
+    const strictDomain = options?.strictDomain ?? false;
+    const minScore = options?.minScore ?? 0;
+    const excludeIntro = options?.excludeIntroDefinitions ?? false;
+
+    const primaryDomain =
+      strictDomain && preferredDomains && preferredDomains.length === 1
+        ? preferredDomains[0]
+        : undefined;
+
     const res = await localRagEngine.search({
       query,
+      domain: primaryDomain,
+      module: primaryDomain === 'ziwei' ? 'ziwei' : undefined,
       page: 1,
-      pageSize: 4,
+      pageSize: 12,
     });
+
     let items = res.items;
+
     if (preferredDomains && preferredDomains.length > 0) {
-      const domainFiltered = items.filter((it) =>
-        preferredDomains.some((d) => it.domains?.includes(d)),
-      );
-      if (domainFiltered.length > 0) items = domainFiltered;
+      const allowedSet = new Set<RagDomain>(preferredDomains);
+      const domainFiltered = items.filter((it) => {
+        const doms = it.domains ?? [];
+        const matchesAllowed = doms.some((d) => allowedSet.has(d));
+        if (!matchesAllowed) return false;
+        // Strict cross-domain isolation: ZiWei queries must NEVER include I Ching / Tarot / Poetry chunks
+        if (
+          strictDomain &&
+          allowedSet.has('ziwei') &&
+          !allowedSet.has('iching') &&
+          doms.some((d) =>
+            ['iching', 'liuyao', 'tarot', 'meihua', 'qimen', 'poetry'].includes(d),
+          )
+        ) {
+          return false;
+        }
+        return true;
+      });
+      items = strictDomain ? domainFiltered : domainFiltered.length > 0 ? domainFiltered : items;
     }
+
+    if (excludeIntro) {
+      items = items.filter((it) => !INTRO_GLOSSARY_CHUNK_IDS.has(it.id));
+    }
+
+    if (minScore > 0) {
+      items = items.filter((it) => it.score >= minScore);
+    }
+
     return items.slice(0, 3);
   } catch {
     return [];
@@ -909,52 +971,84 @@ function buildExpertChatMarkdown(ctx: string, userRequest: string, ragChunks: Cl
       .join('\n');
   }
 
-  // Contextual Follow-up Q&A on active ZiWei / BaZi / Divination chart
-  const qLower = q.toLowerCase();
+  // Contextual Follow-up Q&A when full ZiWeiChart object is unavailable (context-only fallback)
+  const cleanQ = extractCleanRawQuestion(q);
+  const route = routeZiWeiQuestion(cleanQ);
   const palaces = parsePalacesFromContext(ctx);
-  let focusPalaceName = 'Mệnh';
-  if (/sự nghiệp|công việc|chuyển việc|thăng tiến|nghề/i.test(qLower)) focusPalaceName = 'Quan Lộc';
-  else if (/tiền|tài chính|đầu tư|kinh doanh|thu nhập|giàu/i.test(qLower)) focusPalaceName = 'Tài Bạch';
-  else if (/tình duyên|hôn nhân|vợ|chồng|người yêu|gia đạo/i.test(qLower)) focusPalaceName = 'Phu Thê';
-  else if (/nhà|đất|bất động sản|chỗ ở/i.test(qLower)) focusPalaceName = 'Điền Trạch';
-  else if (/sức khỏe|bệnh|mệt|stress|ngủ/i.test(qLower)) focusPalaceName = 'Tật Ách';
-  else if (/đi xa|xuất ngoại|chuyển nơi|xã hội|đối ngoại/i.test(qLower)) focusPalaceName = 'Thiên Di';
-  else if (/con cái|sinh con/i.test(qLower)) focusPalaceName = 'Tử Tức';
-  else if (/bạn bè|đồng nghiệp|đối tác|nhân sự/i.test(qLower)) focusPalaceName = 'Nô Bộc';
-  else if (/phúc|tâm linh|tinh thần|bình an/i.test(qLower)) focusPalaceName = 'Phúc Đức';
-  else if (/cha mẹ|sếp|cấp trên/i.test(qLower)) focusPalaceName = 'Phụ Mẫu';
-
-  const target = palaces.find((p) => p.name.toLowerCase() === focusPalaceName.toLowerCase()) ?? palaces[0];
-  const fullName = extractLineValue(ctx, /Họ tên:\s*([^|\n]+)/i);
+  const PALACE_NAME_BY_KEY: Record<PalaceKey, string> = {
+    menh: 'Mệnh',
+    huynh_de: 'Huynh Đệ',
+    phu_the: 'Phu Thê',
+    tu_tuc: 'Tử Tức',
+    tai_bach: 'Tài Bạch',
+    tat_ach: 'Tật Ách',
+    thien_di: 'Thiên Di',
+    no_boc: 'Nô Bộc',
+    quan_loc: 'Quan Lộc',
+    dien_trach: 'Điền Trạch',
+    phuc_duc: 'Phúc Đức',
+    phu_mau: 'Phụ Mẫu',
+  };
+  const focusPalaceName = PALACE_NAME_BY_KEY[route.primaryPalaceKey] || 'Mệnh';
+  const target =
+    palaces.find((p) => p.name.toLowerCase() === focusPalaceName.toLowerCase()) ?? palaces[0];
   const activeDaiHan = extractLineValue(ctx, /Đại Hạn hiện tại:\s*([^|\n]+)/i);
+  const targetYearLabel = extractLineValue(ctx, /Năm đang xem vận hạn:\s*([^|\n]+)/i);
+
+  const starLines = target
+    ? [
+        `- **Trục cung chính:** **Cung ${target.name}** (${target.headerMeta}).`,
+        target.majors.length
+          ? target.majors
+              .map((s) => `- ${explainStarForTopic(s.name, route.topic, s.brightness, s.tuHoa ? [s.tuHoa] : undefined)}`)
+              .join('\n')
+          : `- **Vô Chính Diệu:** Cung **${target.name}** mượn lực chính tinh từ đối cung (${target.borrowedText || 'chịu ảnh hưởng mạnh từ môi trường Tam Phương'}).`,
+        target.goodStars.length
+          ? `- **Điểm sáng trợ lực:** ${target.goodStars.slice(0, 4).map((s) => `**${s}**`).join(', ')}.`
+          : '',
+        target.badStars.length
+          ? `- **Yếu tố áp lực cần kiểm soát:** ${target.badStars.slice(0, 4).map((s) => `**${s}**`).join(', ')}.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : `- Dữ liệu ngữ cảnh cho thấy cần bám sát cụm cung **${route.topicLabelVi}** và nhịp vận hạn hiện tại.`;
+
+  const topicAdvice =
+    route.topic === 'health'
+      ? [
+          `1. **Khám tầm soát đúng nhóm cơ quan nhạy cảm:** Kiểm tra định kỳ các chỉ số liên quan trực tiếp tới bộ sao tọa thủ tại cung Tật Ách thay vì chờ cơ thể báo mệt mới xử lý.`,
+          `2. **Điều hòa nhịp ngủ nghỉ & ăn uống:** Duy trì giờ ngủ trước 23 giờ, ăn uống đúng bữa bảo vệ tỳ vị và dành thời gian vận động nhẹ xả căng thẳng thần kinh.`,
+          `3. **Chủ động phòng ngừa khi áp lực tăng:** Giữ an toàn di chuyển và chia nhỏ khối lượng công việc trong các đợt cao điểm.`,
+          ``,
+          `*Lưu ý: Luận giải Tử Vi về cung Tật Ách chỉ mang tính tham khảo định hướng lối sống, không thay thế việc thăm khám hay chẩn đoán y khoa.*`,
+        ]
+      : [
+          `1. **Bám sát bản chất cụm cung ${focusPalaceName}:** Tập trung vào đúng thế mạnh thực chất của bộ sao chính và tránh hành động bốc đồng khi chịu áp lực sát tinh.`,
+          `2. **Kiểm soát điểm rủi ro theo đúng lĩnh vực ${route.topicLabelVi.toLowerCase()}:** Giữ kỷ luật minh bạch, có phương án dự phòng rõ trước khi ra quyết định quan trọng.`,
+          `3. **Đi đúng nhịp thời vận:** Chủ động chuẩn bị nền tảng từ sớm để đón cửa sổ thuận lợi ở Đại Hạn và Lưu Niên kế tiếp.`,
+        ];
 
   return [
-    `## Giải đáp trực tiếp câu hỏi của bạn`,
+    `## 1. Giải đáp trực diện`,
     ``,
-    `Với câu hỏi **“${q}”**${fullName ? ` trên hồ sơ **${fullName}**` : ''}, yếu tố cần soi chiếu trực tiếp nhất là **Cung ${target?.name || focusPalaceName}** (${PALACE_LIFE_ROLE[focusPalaceName]?.domain || 'lĩnh vực bạn đang quan tâm'})${activeDaiHan ? ` đặt trong bối cảnh **Đại Hạn ${activeDaiHan}**` : ''}.`,
+    `Trực diện vào chủ đề **${route.topicLabelVi}**: trục cần soi chiếu chính là **Cung ${target?.name || focusPalaceName}**${activeDaiHan ? ` trong bối cảnh **Đại Hạn ${activeDaiHan}**` : ''}${targetYearLabel ? ` và **Lưu Niên ${targetYearLabel}**` : ''}, đòi hỏi cân bằng giữa điểm tựa cát tinh sẵn có và kỷ luật kiểm soát các sát tinh đang tác động.`,
     ``,
-    `## 1. Dữ kiện cốt lõi liên quan trực tiếp câu hỏi`,
+    `## 2. Giải thích gốc rễ từ đúng bộ sao trên lá số`,
     ``,
-    target
-      ? [
-          `- **Vị trí & trạng thái:** Cung **${target.name}** (${target.headerMeta}).`,
-          target.majors.length
-            ? target.majors.map((s) => `- ${explainStarPlain(s.name, s.brightness, s.tuHoa)}`).join('\n')
-            : `- **Vô Chính Diệu:** Cung này linh hoạt theo hoàn cảnh và chịu tác động mạnh từ chính tinh đối cung (${target.borrowedText || 'cần ưu tiên chọn môi trường thuận lợi'}).`,
-          target.goodStars.length ? `- **Điểm tựa trợ lực:** ${target.goodStars.slice(0, 4).join(', ')} giúp bạn có thêm cơ hội và người hỗ trợ khi chủ động nắm bắt.` : '',
-          target.badStars.length ? `- **Lực cản cần tránh:** ${target.badStars.slice(0, 3).join(', ')} nhắc bạn kiểm soát rủi ro và không hành động vội vàng.` : '',
-        ]
-          .filter(Boolean)
-          .join('\n')
-      : `- Từ dữ liệu ngữ cảnh hiện có, trục chính cần cân bằng là kết hợp năng lực cốt lõi của bạn với nhịp thời vận hiện tại thay vì quyết định theo cảm tính ngắn hạn.`,
+    starLines,
+    ``,
+    `## 3. Diễn biến theo trục thời gian & Cửa sổ tương lai`,
+    ``,
+    `- **Nền tảng gốc → Đại Hạn → Lưu Niên:** Khí chất tại **Cung ${target?.name || focusPalaceName}** là gốc rễ lâu dài; **${activeDaiHan || 'Đại Hạn hiện hành'}** tạo phông nền 10 năm; còn **${targetYearLabel || `năm ${route.horizon.primaryTargetYear}`}** kích hoạt trực tiếp diễn biến ngắn hạn.`,
+    ``,
+    `## 4. Lộ trình & Lời khuyên thực tế`,
+    ``,
+    ...topicAdvice,
     formatCleanRagInspiration(ragChunks),
-    ``,
-    `## 2. Gợi ý hành động thực tế cho câu hỏi này`,
-    ``,
-    `1. **Bước nên làm ngay:** Tập trung phát huy lợi thế tại trục **Cung ${target?.name || focusPalaceName}** bằng mục tiêu đo lường được trong 30–90 ngày tới.`,
-    `2. **Điểm cần kiểm tra trước khi chốt:** Rà soát kỹ nguồn lực dự phòng, thời điểm thực hiện và các cam kết liên quan để hạn chế tối đa rủi ro ngoài ý muốn.`,
-    `3. **Hỏi sâu hơn nếu cần:** Bạn có thể hỏi tiếp về một năm cụ thể, một quyết định nghề nghiệp hoặc một cung khác để hệ thống đối chiếu sát tình huống hơn nữa.`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 /* ============================================================================
@@ -1049,6 +1143,7 @@ export async function runOfflineSmartRagSynthesis(params: {
   title: string;
   contextMarkdown: string;
   userRequest: string;
+  rawQuestion?: string;
   chart?: ZiWeiChart;
   palaceKey?: PalaceKey;
   annualDomainKey?: AnnualDomainKey;
@@ -1060,15 +1155,16 @@ export async function runOfflineSmartRagSynthesis(params: {
     throw new DOMException('Aborted', 'AbortError');
   }
 
-  // 1. Clean Semantic RAG query over all 4/4 local IndexedDB knowledge packs
+  // 1. Clean Strict-Domain Semantic RAG query over local IndexedDB knowledge packs
   const domainMap: Partial<Record<UnifiedAiModuleMode | 'iching', RagDomain[]>> = {
-    chart_overview: ['ziwei', 'confucian_classics'],
-    menh_palace: ['ziwei', 'confucian_classics'],
-    palace_deep: ['ziwei', 'confucian_classics'],
+    chart_overview: ['ziwei'],
+    menh_palace: ['ziwei'],
+    palace_deep: ['ziwei'],
     star_focus: ['ziwei'],
-    report_chapter: ['ziwei', 'confucian_classics'],
+    report_chapter: ['ziwei'],
     temporal_rectification: ['ziwei'],
     annual_pillar: ['ziwei'],
+    expert_chat: ['ziwei'],
     bazi_synthesis: ['bazi', 'ziwei'],
     hop_ban: ['ziwei', 'bazi'],
     trach_nhat: ['bazi', 'ziwei'],
@@ -1077,10 +1173,42 @@ export async function runOfflineSmartRagSynthesis(params: {
     iching: ['iching', 'liuyao', 'confucian_classics'],
   };
 
-  const ragQuery = `${params.title} ${params.userRequest.slice(0, 120)}`;
-  const ragChunks = await retrieveCleanRag(ragQuery, domainMap[params.mode]);
+  const cleanRawQuestion = extractCleanRawQuestion(params.rawQuestion || params.userRequest || '');
+  const isStrictZiWeiQa = params.mode === 'expert_chat' && Boolean(params.chart || /tử vi|cung\s+/i.test(params.contextMarkdown));
 
-  // 2. Synthesize structured Markdown (prefer 6-layer SSOT chart synthesizer whenever chart is provided!)
+  let ragChunks: ClassicalRagChunk[] = [];
+  if (isStrictZiWeiQa && params.chart) {
+    const route = routeZiWeiQuestion(
+      cleanRawQuestion,
+      params.palaceKey,
+      params.chart.annualLayer.targetYear,
+    );
+    const primaryPalace =
+      params.chart.palaces.find((p) => p.palaceKey === route.primaryPalaceKey) ??
+      params.chart.palaces[0];
+    const starNames = primaryPalace.stars
+      .filter((s) => s.category === 'chinh_tinh' || s.category === 'luc_sat' || s.category === 'luc_cat')
+      .map((s) => s.name);
+    ragChunks = await localRagEngine.retrieveForZiWei({
+      chart: params.chart,
+      palaceName: primaryPalace.palaceName,
+      starNames,
+      question: cleanRawQuestion,
+      topK: 2,
+      minScore: 3.5,
+      excludeIntroDefinitions: true,
+    });
+  } else {
+    const ragQuery = `${params.title} ${(cleanRawQuestion || params.userRequest || '').slice(0, 120)}`;
+    const isZiWeiMode = domainMap[params.mode]?.length === 1 && domainMap[params.mode]?.[0] === 'ziwei';
+    ragChunks = await retrieveCleanRag(ragQuery, domainMap[params.mode], {
+      strictDomain: isZiWeiMode,
+      minScore: isZiWeiMode ? 3.0 : 0,
+      excludeIntroDefinitions: params.mode === 'expert_chat',
+    });
+  }
+
+  // 2. Synthesize structured Markdown (prefer 6-layer SSOT & 3D Q&A synthesizer whenever chart is provided!)
   let rawMarkdown: string;
   switch (params.mode) {
     case 'chart_overview':
@@ -1160,7 +1288,14 @@ export async function runOfflineSmartRagSynthesis(params: {
       break;
     case 'expert_chat':
     default:
-      rawMarkdown = buildExpertChatMarkdown(params.contextMarkdown, params.userRequest, ragChunks);
+      rawMarkdown = params.chart
+        ? buildStructuredQaFallbackMarkdown(
+            params.chart,
+            cleanRawQuestion,
+            params.palaceKey,
+            ragChunks,
+          )
+        : buildExpertChatMarkdown(params.contextMarkdown, cleanRawQuestion, ragChunks);
       break;
   }
 
