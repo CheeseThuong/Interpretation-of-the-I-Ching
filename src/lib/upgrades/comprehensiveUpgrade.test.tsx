@@ -143,12 +143,12 @@ describe('1. Multi-Device Server Interpretation Proxy (/api/interpretation/strea
     expect(res.statusCode).toBe(400);
   });
 
-  it('rejects oversized payload (>32KB) with 413', async () => {
+  it('rejects oversized payload (>64KB) with 413', async () => {
     const req = createMockReq({
       method: 'POST',
       ip: '198.51.100.13',
-      headers: { 'content-length': String(40 * 1024) },
-      body: { userPrompt: 'a'.repeat(40 * 1024) },
+      headers: { 'content-length': String(72 * 1024) },
+      body: { userPrompt: 'a'.repeat(72 * 1024) },
     });
     const res = createMockRes();
     await interpretationHandler(req as never, res as never);

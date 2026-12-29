@@ -217,11 +217,11 @@ describe('Overhaul Verification — All 12 Palaces, Strict Allowlist & 5-Block F
     const directMd = buildFullChartSynthesisFallbackMarkdown(chart);
 
     expect(md).toBe(directMd);
-    expect(md).toContain('## 1. Chân dung Cốt lõi & Trục Mệnh – Thân');
-    expect(md).toContain('## 2. Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn');
-    expect(md).toContain('## 3. Liên kết các Trục Đời Sống');
-    expect(md).toContain('## 4. Bản đồ Nhân quả Phi Tinh Toàn Lá Số');
-    expect(md).toContain('## 5. Tổng hợp Vận Hạn Năm 2026 & Chiến lược Hành động Thực tế');
+    expect(md).toContain('## 1. Chân dung Cốt lõi & Quỹ đạo Mệnh – Thân');
+    expect(md).toContain('## 2. Điểm Sáng Lớn Nhất (Cung Đẹp Nhất) & Mắt Xích Cần Lưu Tâm (Cung Yếu Nhất)');
+    expect(md).toContain('## 3. Liên kết 6 Trục Đối Cung & 3 Cụm Đời Sống');
+    expect(md).toContain('## 4. Bản đồ Phi Tinh Toàn Bàn');
+    expect(md).toContain('## 5. Tổng hợp Vận Hạn Năm 2026 (4 Trụ Cột) & Ưu Tiên Hành Động');
 
     // Covers An Thân + all 6 opposite axes + Vitality/Bottleneck hubs
     expect(md).toContain('Thân cư Thiên Di');
@@ -231,8 +231,8 @@ describe('Overhaul Verification — All 12 Palaces, Strict Allowlist & 5-Block F
     expect(md).toContain('Điền Trạch – Tử Tức');
     expect(md).toContain('Phụ Mẫu – Tật Ách');
     expect(md).toContain('Huynh Đệ – Nô Bộc');
-    expect(md).toContain('Điểm tụ Sinh lực');
-    expect(md).toContain('Điểm nghẽn cần chủ động gỡ');
+    expect(md).toContain('Điểm tụ Lộc / Khoa');
+    expect(md).toContain('Điểm tụ Kỵ / Xung Kỵ');
 
     for (const re of GLOBAL_ANTI_TEMPLATE_PATTERNS) {
       expect(md).not.toMatch(re);
@@ -262,15 +262,15 @@ describe('Overhaul Verification — All 12 Palaces, Strict Allowlist & 5-Block F
         }
       }
 
-      // Context builder also injects domainLens & allowlist cleanly
+      // Context builder also injects domainLens & 4-region scope cleanly
       const ctxStr = buildPalaceDeepContext(chart, pk);
-      expect(ctxStr).toContain('ALLOWLIST sao cụm 7 cung');
+      expect(ctxStr).toContain('PHÂN VÙNG PHẠM VI SAO BẤT BIẾN');
       expect(ctxStr).toContain('Lăng kính đời thực');
 
-      // Ensure Block 4 mitigation advice is genuinely unique per palace (zero shared boilerplate)
-      const b4Match = md.match(/## 4\. Điểm sáng Cứu giải[\s\S]*?(?=## 5\.)/);
-      expect(b4Match, `Block 4 missing on ${pk}`).not.toBeNull();
-      block4Signatures.add(b4Match![0].trim());
+      // Ensure Part 5 mitigation advice is genuinely unique per palace (zero shared boilerplate)
+      const p5Match = md.match(/## 5\. Cách ứng xử & Chế hóa thực tế[\s\S]*$/);
+      expect(p5Match, `Part 5 missing on ${pk}`).not.toBeNull();
+      block4Signatures.add(p5Match![0].trim());
     }
 
     // All 12 palaces must produce 12 distinct Block 4 mitigation sections!

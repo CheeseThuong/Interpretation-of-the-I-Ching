@@ -75,9 +75,9 @@ describe('Stage 3 — Deep Palace (5-block) & Annual Pillar (4-component) Interp
 
   it('enforces Phu Thê 2-subpart breakdown (a: spousal portrait & b: marriage dynamics)', () => {
     const md = buildDeepPalaceFallbackMarkdown(sampleChart2027, 'phu_the');
-    expect(md).toContain('### (a) Hình tượng, tính cách, nghề nghiệp & nền tảng người phối ngẫu');
+    expect(md).toContain('### (a) Hình tượng, tính cách, nghề nghiệp & phong thái người phối ngẫu');
     expect(md).toContain('### (b) Cơ duyên gặp gỡ & Diễn biến đời sống hôn nhân');
-    expect(md).toContain('## 5. Phân tích Phi Tinh Tứ Hóa từ Can bản cung');
+    expect(md).toContain('### Mạch Phi Tinh Tứ Hóa từ Can');
   });
 
   it('produces 4-component Annual Pillar essays (>= 300 words each) for all 4 domains with zero guardrail violations', () => {
@@ -196,8 +196,8 @@ describe('Stage 3 — Deep Palace (5-block) & Annual Pillar (4-component) Interp
       chart: sampleChart2027,
       palaceKey: 'menh',
     });
-    expect(fallbackPalace.content).toContain('## 1. Khí chất Bản cung, Ngũ hành & Nội lực');
-    expect(fallbackPalace.content).toContain('## 5. Phân tích Phi Tinh Tứ Hóa từ Can bản cung');
+    expect(fallbackPalace.content).toContain('## 1. Tóm tắt nhanh — Cung Mệnh đang nói điều gì về bạn?');
+    expect(fallbackPalace.content).toContain('## 5. Cách ứng xử & Chế hóa thực tế');
 
     const fallbackLove = await runOfflineSmartRagSynthesis({
       mode: 'annual_pillar',
@@ -214,7 +214,7 @@ describe('Stage 3 — Deep Palace (5-block) & Annual Pillar (4-component) Interp
   it('enforces server-side templates in api/_lib/ziweiPromptTemplates.ts while keeping exactly 1 serverless entrypoint in api/', () => {
     const palacePrompt = resolveServerSystemPrompt('', 'palace_deep');
     expect(palacePrompt).toContain('CHẾ ĐỘ 1 — LUẬN GIẢI CHUYÊN SÂU TỪNG CUNG');
-    expect(palacePrompt).toContain('## 5. Phân tích Phi Tinh Tứ Hóa từ Can bản cung');
+    expect(palacePrompt).toContain('## 5. Cách ứng xử & Chế hóa thực tế');
 
     const lovePrompt = resolveServerSystemPrompt('', 'annual_pillar', 'love');
     expect(lovePrompt).toContain('CHẾ ĐỘ 2 — LUẬN GIẢI VẬN HẠN LƯU NIÊN');

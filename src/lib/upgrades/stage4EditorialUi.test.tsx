@@ -69,7 +69,7 @@ describe('Stage 4 — Royal Heritage Editorial UI, 4 Annual Pillars & Zero Techn
     const palaceMd = buildDeepPalaceFallbackMarkdown(chart2027, 'phu_the');
     const palaceHtml = renderToStaticMarkup(<MarkdownRenderer content={palaceMd} />);
     expect(palaceHtml).toContain('kd-section-card');
-    expect(palaceHtml).toContain('Phân tích Phi Tinh Tứ Hóa từ Can bản cung');
+    expect(palaceHtml).toContain('Mạch Phi Tinh Tứ Hóa từ Can');
     expect(palaceHtml).toContain('Hình tượng, tính cách, nghề nghiệp');
 
     const loveMd = buildAnnualPillarFallbackMarkdown(chart2027, 'love');
