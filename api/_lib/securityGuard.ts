@@ -484,6 +484,25 @@ function hasTriggeredHoneypot(body: Record<string, unknown>): boolean {
 }
 
 /**
+ * Sanitizes multi-line prompt text on the server side while preserving Markdown line breaks.
+ * Strips dangerous HTML tags, scripts, control chars, and javascript:/data: URIs.
+ */
+export function sanitizeServerPromptText(val: unknown, maxLen = 18000): string {
+  if (typeof val !== 'string') return '';
+  return val
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/<\s*(script|style|iframe|object|embed)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\/?(?:script|style|iframe|object|embed|img|svg|link|meta|form|input|button)\b[^>]*>/gi, '')
+    .replace(/(?:javascript|vbscript|data)\s*:/gi, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{4,}/g, '\n\n\n')
+    .trim()
+    .slice(0, maxLen);
+}
+
+/**
  * Sanitizes string values on the server side (strips HTML tags, scripts, control chars).
  */
 export function sanitizeServerString(val: unknown, maxLen = 200): string {

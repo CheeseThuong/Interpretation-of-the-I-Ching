@@ -16,6 +16,7 @@ export * from './temporalEngine.js';
 export * from './eightStepEngine.js';
 export * from './eightStepKnowledge.js';
 export * from './formattingAndAllowlist.js';
+export * from './kb/index.js';
 export * from './deepAnalytics.js';
 export * from './deepKnowledgeRag.js';
 export * from './deepFallbackSynthesizer.js';

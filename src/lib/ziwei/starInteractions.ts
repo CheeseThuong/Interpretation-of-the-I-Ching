@@ -234,20 +234,64 @@ export function evaluatePalaceStarInteractions(
     });
   }
 
-  if (tamPhuongMap.has('Lộc Tồn') && tamPhuongMap.has('Thiên Mã')) {
-    push({
-      interactionId: `INT_LOC_MA_HOI_${target.palaceKey}`,
-      name: 'Lộc Mã Giao Trì',
-      interactionType: 'tam_hop',
-      polarity: 'supporting',
-      starsInvolved: ['Lộc Tồn', 'Thiên Mã'],
-      palacesInvolved: [tamPhuongMap.get('Lộc Tồn')!, tamPhuongMap.get('Thiên Mã')!],
-      ruleId: 'ZW_INT_LOC_MA',
-      conditions: 'Lộc Tồn và Thiên Mã đồng cung hoặc hội chiếu trong Tam phương tứ chính',
-      explanation: 'Tài lộc gắn liền với sự năng động, luân chuyển, đi xa hoặc mở rộng thị trường ("Lộc Mã giao trì, phát tài viễn quận").',
-      source: SOURCE_TTL,
-      scope: 'natal',
-    });
+  // Strict classical Lộc Mã Giao Trì: Lộc Tồn (or Hóa Lộc) & Thiên Mã MUST be đồng cung,
+  // directly opposite each other, or one in bản cung + other in Tam phương tứ chính.
+  // Two stars sitting in two non-opposite outer palaces (e.g., Dậu & Hợi from Tỵ) DO NOT qualify!
+  if ((tamPhuongMap.has('Lộc Tồn') || tamPhuongMap.has('Hóa Lộc')) && tamPhuongMap.has('Thiên Mã')) {
+    const locPals = tamPhuongPalaces.filter((p) =>
+      p.stars.some((s) => s.name === 'Lộc Tồn' || s.name === 'Hóa Lộc' || s.tuHoa === 'Hóa Lộc'),
+    );
+    const maPals = tamPhuongPalaces.filter((p) => p.stars.some((s) => s.name === 'Thiên Mã'));
+    let qualifiedPair: { locP: PalaceData; maP: PalaceData; cond: string } | null = null;
+    for (const lp of locPals) {
+      for (const mp of maPals) {
+        if (lp.branchIdx === mp.branchIdx) {
+          qualifiedPair = {
+            locP: lp,
+            maP: mp,
+            cond: `Sao Lộc và Thiên Mã đồng cung tại ${lp.palaceName} (${lp.branch})`,
+          };
+          break;
+        }
+        if (lp.oppositeBranchIndex === mp.branchIdx) {
+          qualifiedPair = {
+            locP: lp,
+            maP: mp,
+            cond: `Sao Lộc (tại ${lp.palaceName}) và Thiên Mã (tại ${mp.palaceName}) đối xung trực tiếp`,
+          };
+          break;
+        }
+        if (lp.palaceKey === target.palaceKey || mp.palaceKey === target.palaceKey) {
+          qualifiedPair = {
+            locP: lp,
+            maP: mp,
+            cond: `Bản cung ${target.palaceName} tọa thủ ${lp.palaceKey === target.palaceKey ? 'sao Lộc' : 'Thiên Mã'} hội trực tiếp sao còn lại từ ${lp.palaceKey === target.palaceKey ? mp.palaceName : lp.palaceName}`,
+          };
+          break;
+        }
+      }
+      if (qualifiedPair) break;
+    }
+    if (qualifiedPair) {
+      const locName = qualifiedPair.locP.stars.some((s) => s.name === 'Lộc Tồn')
+        ? 'Lộc Tồn'
+        : 'Hóa Lộc';
+      push({
+        interactionId: `INT_LOC_MA_HOI_${target.palaceKey}`,
+        name: 'Lộc Mã Giao Trì',
+        interactionType:
+          qualifiedPair.locP.branchIdx === qualifiedPair.maP.branchIdx ? 'dong_cung' : 'tam_hop',
+        polarity: 'supporting',
+        starsInvolved: [locName, 'Thiên Mã'],
+        palacesInvolved: [qualifiedPair.locP.palaceName, qualifiedPair.maP.palaceName],
+        ruleId: 'ZW_INT_LOC_MA',
+        conditions: qualifiedPair.cond,
+        explanation:
+          'Tài lộc gắn liền với sự năng động, luân chuyển, đi xa hoặc mở rộng thị trường ("Lộc Mã giao trì, phát tài viễn quận").',
+        source: SOURCE_TTL,
+        scope: 'natal',
+      });
+    }
   }
 
   if (tamPhuongMap.has('Lộc Tồn') && tamPhuongMap.has('Hóa Lộc')) {

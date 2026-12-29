@@ -11,6 +11,10 @@
 
 import { STAR_REGISTRY_BY_ID, STAR_REGISTRY_BY_NAME, type StarRegistryEntry } from './stars.registry.js';
 import type { PalaceKey, StarBrightness } from './types.js';
+import {
+  MAJOR_STAR_IN_PALACE_KB,
+  getAuxiliaryStarInPalaceMeaning,
+} from './kb/index.js';
 
 export interface StarKnowledgeEntry {
   starId: string;
@@ -366,18 +370,17 @@ function buildMajorKnowledgeMap(): Map<string, StarKnowledgeEntry> {
   for (const seed of MAJOR_SEEDS) {
     const reg = STAR_REGISTRY_BY_ID.get(seed.id)!;
     const palaceMeanings = {} as Record<PalaceKey, string>;
-    for (const [pKey, focus] of Object.entries(PALACE_CONTEXT_FOCUS) as Array<
+    const matrixByPalace = MAJOR_STAR_IN_PALACE_KB[reg.name];
+    for (const [pKey] of Object.entries(PALACE_CONTEXT_FOCUS) as Array<
       [PalaceKey, { domain: string; action: string }]
     >) {
-      if (seed.keyPalaces[pKey]) {
+      const matrixEntry = matrixByPalace?.[pKey];
+      if (matrixEntry) {
+        palaceMeanings[pKey] = matrixEntry.coreInPalace;
+      } else if (seed.keyPalaces[pKey]) {
         palaceMeanings[pKey] = seed.keyPalaces[pKey]!;
       } else {
-        const cleanArch = seed.archetype
-          .replace(/Chính Đào Hoa/g, 'sức hút giao tế mạnh')
-          .replace(/Đào Hoa Thứ/g, 'sức hút cá tính mạnh');
-        const loweredArch = cleanArch.charAt(0).toLowerCase() + cleanArch.slice(1);
-        palaceMeanings[pKey] =
-          `${reg.name} đóng tại cung này soi chiếu trực tiếp tới ${focus.domain}, đem lại khí chất ${loweredArch} và ${focus.action}.`;
+        palaceMeanings[pKey] = `${reg.name} đóng tại cung này thể hiện khí chất ${seed.archetype}.`;
       }
     }
 
@@ -432,8 +435,13 @@ function buildAuxiliaryKnowledge(reg: StarRegistryEntry): StarKnowledgeEntry {
   for (const [pKey, focus] of Object.entries(PALACE_CONTEXT_FOCUS) as Array<
     [PalaceKey, { domain: string; action: string }]
   >) {
-    palaceMeanings[pKey] =
-      `Tại lĩnh vực ${focus.domain}, phụ tinh ${reg.name} (${reg.nameZh}, hành ${reg.element === 'cuc_element' ? 'theo Cục' : reg.element}) đóng vai trò ${rolePhrase}; hiệu lực thực tế luôn đi kèm chính tinh tọa thủ hoặc hệ chính tinh chiếu về.`;
+    const kbRes = getAuxiliaryStarInPalaceMeaning(reg.name, pKey);
+    if (kbRes.meaning) {
+      palaceMeanings[pKey] = kbRes.meaning;
+    } else {
+      palaceMeanings[pKey] =
+        `Tại lĩnh vực ${focus.domain}, phụ tinh ${reg.name} (${reg.nameZh}, hành ${reg.element === 'cuc_element' ? 'theo Cục' : reg.element}) đóng vai trò ${rolePhrase}; hiệu lực thực tế luôn đi kèm chính tinh tọa thủ hoặc hệ chính tinh chiếu về.`;
+    }
   }
 
   return {

@@ -422,6 +422,17 @@ export const PalaceDomainLensSchemaV1 = z.object({
     .optional(),
 });
 
+export const ScopedStarRefSchemaV1 = z.object({
+  name: z.string().min(1),
+  sourcePalaceKey: PalaceKeySchemaV1,
+  sourcePalaceName: z.string().min(1),
+  sourceBranch: z.string().min(1),
+  region: z.enum(['own', 'tam_hop', 'xung_chieu', 'giap_cung', 'nhi_hop']),
+  layer: z.enum(['natal', 'borrowed', 'annual']),
+  brightness: z.enum(['M', 'V', 'Đ', 'B', 'H']).nullable(),
+  tuHoa: TuHoaKindSchema.nullable(),
+});
+
 export const PalaceContextSchemaV1 = z.object({
   palaceKey: PalaceKeySchemaV1,
   palaceName: z.string().min(1),
@@ -460,6 +471,16 @@ export const PalaceContextSchemaV1 = z.object({
     auspiciousAndRescue: z.array(z.string()),
     maleficAndChallenging: z.array(z.string()),
     romanceAndMobility: z.array(z.string()),
+  }),
+  /** Strict 4-region star scope isolation */
+  scope: z.object({
+    ownStars: z.array(ScopedStarRefSchemaV1),
+    tamPhuongStars: z.array(ScopedStarRefSchemaV1),
+    flankingStars: z.array(ScopedStarRefSchemaV1),
+    nhiHopStars: z.array(ScopedStarRefSchemaV1),
+    coreScopeStars: z.array(z.string().min(1)),
+    rescueStarsDetailed: z.array(ScopedStarRefSchemaV1),
+    pressureStarsDetailed: z.array(ScopedStarRefSchemaV1),
   }),
   allowedStars: z.array(z.string().min(1)).min(1),
   rescueStars: z.array(z.string()),

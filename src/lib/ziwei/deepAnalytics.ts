@@ -34,7 +34,14 @@ import {
   getBodyPalaceFocus,
   type BodyPalaceFocusMeta,
   type PalaceDomainLens,
+  type ScopedStarRef,
 } from './formattingAndAllowlist.js';
+import {
+  buildNaturalMultiArrowNarrative,
+  buildNaturalPhiTinhSentence,
+  getDoubleStarInPalaceMeaning,
+  getTrangSinhInPalaceMeaning,
+} from './kb/index.js';
 import type {
   MajorPeriodInfo,
   PalaceData,
@@ -532,11 +539,21 @@ export interface PalaceExtendedContext {
     maleficAndChallenging: string[];
     romanceAndMobility: string[];
   };
+  /** Strict 4-region star scope isolation (`ownStars`, `tamPhuongStars`, `flankingStars`, `nhiHopStars`) */
+  scope: {
+    ownStars: ScopedStarRef[];
+    tamPhuongStars: ScopedStarRef[];
+    flankingStars: ScopedStarRef[];
+    nhiHopStars: ScopedStarRef[];
+    coreScopeStars: string[];
+    rescueStarsDetailed: ScopedStarRef[];
+    pressureStarsDetailed: ScopedStarRef[];
+  };
   /** Strict per-palace star allowlist (Bản cung + 2 Tam Hợp + 1 Xung Chiếu + 2 Giáp Cung + 1 Nhị Hợp + Sao lưu cụm cung) */
   allowedStars: string[];
-  /** Strictly verified rescue stars present within allowedStars(P) */
+  /** Strictly verified rescue stars present within coreScopeStars(P) = ownStars ∪ tamPhuongStars */
   rescueStars: string[];
-  /** Strictly verified pressure/malefic stars present within allowedStars(P) */
+  /** Strictly verified pressure/malefic stars present within coreScopeStars(P) = ownStars ∪ tamPhuongStars */
   pressureStars: string[];
   trangSinhStage: {
     name: string;
@@ -1074,13 +1091,18 @@ function summarizePalaceRelation(p: PalaceData): PalaceRelationSummary {
     .filter((s) => s.category === 'chinh_tinh')
     .map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}`);
   const keyAuspicious = p.stars
-    .filter((s) => s.category !== 'chinh_tinh' && AUSPICIOUS_RESCUE_STARS.has(s.name))
+    .filter(
+      (s) =>
+        s.category !== 'chinh_tinh' &&
+        (AUSPICIOUS_RESCUE_STARS.has(s.name) ||
+          (ROMANCE_MOBILITY_STARS.has(s.name) && s.name !== 'Thiên Riêu')),
+    )
     .map((s) => s.name)
-    .slice(0, 8);
+    .slice(0, 10);
   const keyMalefics = p.stars
     .filter((s) => s.category !== 'chinh_tinh' && MALEFIC_CHALLENGING_STARS.has(s.name))
     .map((s) => s.name)
-    .slice(0, 8);
+    .slice(0, 10);
   return {
     palaceKey: p.palaceKey,
     palaceName: p.palaceName,
@@ -1209,6 +1231,8 @@ export function computePalaceContext(
     }
 
     const allowedScope = buildPalaceAllowedStars(chart, p.palaceKey, annualStars);
+    const contextualTrangSinhMeaning =
+      getTrangSinhInPalaceMeaning(tsMeta.name, p.palaceKey) || tsMeta.meaningVi;
 
     out[p.palaceKey] = {
       palaceKey: p.palaceKey,
@@ -1230,13 +1254,22 @@ export function computePalaceContext(
         maleficAndChallenging,
         romanceAndMobility,
       },
+      scope: {
+        ownStars: allowedScope.ownStars,
+        tamPhuongStars: allowedScope.tamPhuongStars,
+        flankingStars: allowedScope.flankingStars,
+        nhiHopStars: allowedScope.nhiHopStars,
+        coreScopeStars: allowedScope.coreScopeStars,
+        rescueStarsDetailed: allowedScope.rescueStarsDetailed,
+        pressureStarsDetailed: allowedScope.pressureStarsDetailed,
+      },
       allowedStars: allowedScope.allowedStars,
       rescueStars: allowedScope.rescueStars,
       pressureStars: allowedScope.pressureStars,
       trangSinhStage: {
         name: tsMeta.name,
         energyPhase: tsMeta.energyPhase,
-        meaningVi: tsMeta.meaningVi,
+        meaningVi: contextualTrangSinhMeaning,
         contrastWarning,
       },
       hasTuan: p.hasTuan,
@@ -1511,6 +1544,7 @@ export function computeDoubleStarResonances(
                 ? 'Xung chiếu đối cung'
                 : 'Tam hợp hội chiếu';
 
+          const dsKb = getDoubleStarInPalaceMeaning(spec.pairName, activatedPalace.palaceKey);
           resonances.push({
             id: `dsr_${spec.pairName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${activatedPalace.palaceKey}_${matchType}`,
             pairName: spec.pairName,
@@ -1526,8 +1560,10 @@ export function computeDoubleStarResonances(
             natalPalaceKey: nh.palace.palaceKey,
             natalPalaceName: nh.palace.palaceName,
             polarity: spec.polarity,
-            practicalMeaning: spec.practicalMeaning(activatedPalace.palaceName, matchTypeLabel),
-            mitigationAdvice: spec.mitigationAdvice,
+            practicalMeaning: dsKb.meaning
+              ? `${spec.pairName} (${matchTypeLabel} tại cung ${activatedPalace.palaceName}): ${dsKb.meaning}`
+              : spec.practicalMeaning(activatedPalace.palaceName, matchTypeLabel),
+            mitigationAdvice: dsKb.mitigation || spec.mitigationAdvice,
           });
         }
       }
@@ -1544,96 +1580,6 @@ export function computeDoubleStarResonances(
    LAYER 4: FLYING STARS MATRIX BY PALACE (CAUSAL PHI TINH & MULTI-ARROW GROUPING)
 ============================================================================ */
 
-const SOURCE_DOMAIN_SUBJECT: Record<PalaceKey, string> = {
-  menh: 'lối sống, tính cách và lựa chọn cá nhân của đương số',
-  phu_mau: 'nền tảng gia đình gốc, kỳ vọng cha mẹ hoặc mối quan hệ với cấp trên',
-  phuc_duc: 'trạng thái tinh thần, nếp nghĩ và phúc ấm nội tâm',
-  dien_trach: 'chuyện nhà cửa, môi trường sống và nề nếp gia đạo',
-  quan_loc: 'công việc, định hướng sự nghiệp và áp lực chuyên môn',
-  no_boc: 'mối quan hệ bạn bè, đồng nghiệp, đối tác và khách hàng',
-  thien_di: 'môi trường xã hội bên ngoài, các chuyến đi xa và giao tế công việc',
-  tat_ach: 'nhịp sức khỏe, thể lực và tâm lý kín đáo bên trong',
-  tai_bach: 'dòng tiền, cách kiếm tiền và thói quen chi tiêu – đầu tư',
-  tu_tuc: 'chuyện con cái, giao tế cảm xúc thứ cấp hoặc các khoản hùn hạp',
-  phu_the: 'đời sống hôn nhân, cách ứng xử của người phối ngẫu và chuyện tình cảm',
-  huynh_de: 'quan hệ anh chị em, cộng sự ngang hàng và kho tiền mặt tích lũy',
-};
-
-const TARGET_EFFECT_BY_TRANSFORMATION: Record<PalaceKey, Record<TransformationType, string>> = {
-  menh: {
-    'Hóa Lộc': 'giúp đương số cảm thấy hứng khởi, mở rộng cơ hội và tự tin phát huy thế mạnh bản thân',
-    'Hóa Quyền': 'thúc đẩy đương số phải đứng ra cầm trịch, chủ động nắm quyền kiểm soát và khẳng định vị thế',
-    'Hóa Khoa': 'nâng đỡ uy tín cá nhân, mang lại sự tỉnh táo và cách tháo gỡ êm thấm bằng tri thức',
-    'Hóa Kỵ': 'dồn áp lực trực tiếp về phía bản thân, khiến đương số dễ nặng tâm, tự gánh vác hoặc phải tự điều chỉnh thói quen cũ',
-  },
-  phu_mau: {
-    'Hóa Lộc': 'tạo thuận lợi khi làm việc với cha mẹ, trưởng bối, cấp trên và giúp hồ sơ, thủ tục văn thư trôi chảy',
-    'Hóa Quyền': 'làm tăng tiếng nói nguyên tắc với cấp trên hoặc gia đình gốc, dễ phát sinh cuộc trao đổi thẳng về quyền tự chủ',
-    'Hóa Khoa': 'được bậc đi trước, lãnh đạo hoặc cố vấn tôn trọng, hỗ trợ rõ ràng về danh nghĩa và bằng cấp, giấy tờ',
-    'Hóa Kỵ': 'dễ nảy sinh khác biệt quan điểm với cha mẹ/cấp trên hoặc đòi hỏi rà soát kỹ lưỡng từng điều khoản giấy tờ, pháp lý',
-  },
-  phuc_duc: {
-    'Hóa Lộc': 'bồi đắp niềm vui tinh thần, giúp tâm thế thư thái và gián tiếp mở rộng nguồn sinh tài cho bản mệnh',
-    'Hóa Quyền': 'kích hoạt tham vọng tinh thần cao, muốn sắp đặt nề nếp gia đạo và tiêu chuẩn sống theo ý mình',
-    'Hóa Khoa': 'giữ được chiều sâu sáng suốt nội tâm, gặp việc căng thẳng vẫn biết tự cân bằng và có phúc ấm nâng đỡ',
-    'Hóa Kỵ': 'dễ kéo theo tâm lý lo xa, trăn trở âm thầm về tinh thần và ảnh hưởng gián tiếp đến độ thoáng của dòng tiền lẫn hòa khí hôn nhân',
-  },
-  dien_trach: {
-    'Hóa Lộc': 'tạo duyên thuận tích sản, cải thiện không gian sống và mang lại sinh khí ấm êm cho tổ ấm gia đạo',
-    'Hóa Quyền': 'thúc đẩy nhu cầu làm chủ nhà cửa, chỉnh trang nơi ở hoặc thay đổi sắp xếp trong gia đình theo kỷ cương rõ ràng',
-    'Hóa Khoa': 'giúp chuyện nhà đất, giấy tờ cư trú minh bạch và giữ nề nếp gia đình hài hòa, văn minh',
-    'Hóa Kỵ': 'dễ phát sinh bận tâm về chỗ ở, chi phí sửa sang hoặc sự căng thẳng dồn vào bầu không khí trong nhà',
-  },
-  quan_loc: {
-    'Hóa Lộc': 'mở rộng cơ hội nghề nghiệp, tạo duyên gặp dự án thuận lợi và tăng sức hứng thú với chuyên môn',
-    'Hóa Quyền': 'đẩy mạnh tính quyết đoán trong công việc, thúc ép đương số gánh vai trò dẫn dắt hoặc cạnh tranh vị thế rõ rệt',
-    'Hóa Khoa': 'củng cố danh tiếng chuyên môn, dễ được công nhận năng lực qua thành tích, chứng chỉ và phong cách làm việc bài bản',
-    'Hóa Kỵ': 'dồn áp lực trách nhiệm, khối lượng việc hoặc sự khắt khe vào công việc, buộc phải xử lý dứt điểm từng nút thắt quy trình',
-  },
-  no_boc: {
-    'Hóa Lộc': 'mở rộng nhân duyên với bạn bè, khách hàng và cộng sự, dễ nhận thiện chí hỗ trợ từ mạng lưới bên ngoài',
-    'Hóa Quyền': 'tạo vị thế áp đảo hoặc sự cạnh tranh ảnh hưởng với đồng nghiệp, đối tác và đội ngũ cấp dưới',
-    'Hóa Khoa': 'thu hút những người bạn, cộng sự có học thức và đáng tin cậy, giúp hóa giải hiểu lầm trong hợp tác',
-    'Hóa Kỵ': 'dễ phát sinh vướng mắc tín nhiệm với bạn bè, đối tác hoặc cấp dưới; cần rạch ròi quyền lợi để tránh mang tiếng hoặc chịu thiệt',
-  },
-  thien_di: {
-    'Hóa Lộc': 'giúp bước ra ngoài xã hội gặp nhiều duyên lành, dễ tạo thiện cảm công chúng và thuận lợi khi đi xa công tác',
-    'Hóa Quyền': 'thể hiện phong thái chủ động, bản lĩnh rõ nét trước đối tác bên ngoài nhưng cũng dễ gặp môi trường cạnh tranh mạnh',
-    'Hóa Khoa': 'xây dựng hình ảnh công chúng lịch thiệp, uy tín và hay gặp quý nhân chỉ đường khi rời khỏi vùng an toàn',
-    'Hóa Kỵ': 'tạo áp lực thích nghi ở môi trường bên ngoài, dễ vấp phải cạnh tranh ngầm hoặc cảm giác mỏi mệt khi giao tế xã hội kéo dài',
-  },
-  tat_ach: {
-    'Hóa Lộc': 'giúp thể chất và nội tâm dễ chịu, phục hồi sức lực tốt và giữ được tâm trạng lạc quan kín đáo',
-    'Hóa Quyền': 'khiến cơ thể và thần kinh dễ rơi vào trạng thái gồng cứng khi chịu áp lực cao, cần chủ động xả căng thẳng bằng vận động',
-    'Hóa Khoa': 'tăng ý thức chăm sóc dưỡng sinh, dễ tìm đúng phương pháp phục hồi sức khỏe và giữ nội tâm điềm tĩnh',
-    'Hóa Kỵ': 'chuyển hóa áp lực trực tiếp thành mệt mỏi cơ thể, rối loạn giấc ngủ hoặc nỗi lo kín đáo giấu trong lòng',
-  },
-  tai_bach: {
-    'Hóa Lộc': 'tạo dòng tiền lưu thông thuận lợi, mở thêm kênh thu nhập gắn trực tiếp với nguồn lực đang xét',
-    'Hóa Quyền': 'thúc đẩy tham vọng tài chính mạnh, chủ động xoay vốn hoặc kiểm soát chặt chiến lược kiếm tiền',
-    'Hóa Khoa': 'giúp quản trị dòng tiền minh bạch, kế hoạch thu chi có kỷ luật và tránh rơi vào khủng hoảng thanh khoản',
-    'Hóa Kỵ': 'gây áp lực xoay vòng dòng tiền, dễ phát sinh khoản chi ngoài dự tính hoặc tâm lý sốt ruột khi kiếm và giữ tiền',
-  },
-  tu_tuc: {
-    'Hóa Lộc': 'tăng sự ấm áp gắn kết với con cái/thế hệ sau, đồng thời mở duyên giao tế vui vẻ và thuận lợi trong các dự án sáng tạo chung',
-    'Hóa Quyền': 'tạo kỳ vọng và tính kiểm soát cao đối với con cái hoặc cách điều hành các thương vụ hùn hạp, hợp tác',
-    'Hóa Khoa': 'giúp việc giáo dục con cái đi vào nề nếp nhẹ nhàng và tạo sự minh bạch trong giao tế hay hợp tác đầu tư',
-    'Hóa Kỵ': 'dễ phát sinh nỗi lo về con cái, vướng bận trong giao tế cảm xúc thứ cấp hoặc rủi ro kẹt vốn khi hùn hạp làm ăn chung',
-  },
-  phu_the: {
-    'Hóa Lộc': 'nuôi dưỡng thiện cảm, sự quan tâm ấm áp và mở ra cơ duyên thuận lợi trong chuyện tình cảm – hôn nhân',
-    'Hóa Quyền': 'làm tăng cái tôi, nhu cầu dẫn dắt hoặc sự quyết liệt trong cách hai người trao đổi và định đoạt việc chung',
-    'Hóa Khoa': 'giúp đời sống tình cảm giữ được sự tôn trọng, biết lắng nghe lý lẽ và hóa giải bất đồng bằng đối thoại văn minh',
-    'Hóa Kỵ': 'dồn áp lực, sự nhạy cảm hoặc kỳ vọng khắt khe vào chuyện tình cảm – hôn nhân, dễ sinh hiểu lầm nếu thiếu lắng nghe',
-  },
-  huynh_de: {
-    'Hóa Lộc': 'bổ trợ tốt cho tình cảm anh chị em, cộng sự ngang hàng và giúp kho tiền mặt (Điền Tài chi khố) dễ tích đọng hơn',
-    'Hóa Quyền': 'tạo cá tính mạnh và sự chủ động rõ trong mối quan hệ anh em/đồng nghiệp ngang hàng lẫn việc quản lý quỹ tiền mặt',
-    'Hóa Khoa': 'giữ hòa khí anh em minh bạch, đồng đội tin cậy và duy trì mức thanh khoản tài chính ổn định',
-    'Hóa Kỵ': 'dễ phát sinh khoảng cách quan điểm với anh chị em/đồng đội ngang hàng hoặc gây áp lực rút tiền mặt đột xuất khỏi kho dự trữ',
-  },
-};
-
 function buildCausalPhiTinhSentence(
   srcP: PalaceData,
   targetP: PalaceData,
@@ -1641,26 +1587,15 @@ function buildCausalPhiTinhSentence(
   starName: string,
   selfKind: FlyingStarArrow['selfTransformationKind'],
 ): string {
-  const srcSubject = SOURCE_DOMAIN_SUBJECT[srcP.palaceKey];
-  const targetEffect = TARGET_EFFECT_BY_TRANSFORMATION[targetP.palaceKey][transformation];
-
-  if (selfKind === 'tu_hoa_ban_cung') {
-    const selfMeaning =
-      transformation === 'Hóa Lộc'
-        ? 'cơ hội đến nhanh nhưng cũng dễ tan hoặc tiêu tán nhanh nếu thiếu kế hoạch giữ thành quả'
-        : transformation === 'Hóa Quyền'
-          ? 'ý chí tự chủ bộc phát mạnh tại chỗ, dễ nóng vội tự quyết rồi đổi nhịp giữa chừng'
-          : transformation === 'Hóa Khoa'
-            ? 'có khả năng tự điều chỉnh bằng sự tỉnh táo và uy tín học thuật ngay khi gặp vướng mắc'
-            : 'năng lượng dễ tự tạo áp lực và tự phá vỡ kế hoạch cũ, cần kỷ luật để tránh làm đi làm lại';
-    return `Cung ${srcP.palaceName} (Can ${srcP.stem}) **Tự Hóa ${transformation}** tại sao **${starName}** ngay tại bản cung: ${srcSubject} tự xoay chuyển rất nhanh — ${selfMeaning}.`;
-  }
-
-  if (selfKind === 'tu_hoa_xuat_doi_cung') {
-    return `Cung ${srcP.palaceName} (Can ${srcP.stem}) phóng **${transformation}** (**${starName}**) thẳng sang đối cung **${targetP.palaceName} (${targetP.branch})** (Tự Hóa xuất đối cung): ${srcSubject} tác động trực diện sang trục đối diện, ${targetEffect}.`;
-  }
-
-  return `Từ cung ${srcP.palaceName} (Can ${srcP.stem}) phi **${transformation}** (**${starName}**) sang cung **${targetP.palaceName} (${targetP.branch})**: ${srcSubject} trực tiếp ${targetEffect}.`;
+  return buildNaturalPhiTinhSentence({
+    sourcePalaceKey: srcP.palaceKey,
+    sourceStem: srcP.stem,
+    targetPalaceKey: targetP.palaceKey,
+    targetBranch: targetP.branch,
+    transformation,
+    starName,
+    selfKind,
+  });
 }
 
 function buildMultiArrowCombinedNarrative(
@@ -1668,58 +1603,13 @@ function buildMultiArrowCombinedNarrative(
   targetP: PalaceData,
   arrows: FlyingStarArrow[],
 ): { label: string; narrative: string } {
-  const types = arrows.map((a) => a.transformation);
-  const typeSet = new Set(types);
-  const starPairStr = arrows.map((a) => `${a.transformation} (${a.starName})`).join(' + ');
-  const srcSubject = SOURCE_DOMAIN_SUBJECT[srcP.palaceKey];
-  const targetRole = PALACE_EXTENDED_ROLES[targetP.palaceKey].shortRole;
-
-  if (typeSet.has('Hóa Quyền') && typeSet.has('Hóa Kỵ')) {
-    const hasExtraLoc = typeSet.has('Hóa Lộc');
-    const hasExtraKhoa = typeSet.has('Hóa Khoa');
-    return {
-      label: hasExtraLoc
-        ? 'Lộc + Quyền + Kỵ đồng nhập (Cơ hội lớn đi kèm tranh chấp kiểm soát)'
-        : hasExtraKhoa
-          ? 'Quyền + Khoa + Kỵ đồng nhập (Áp lực cao nhưng có tri thức hóa giải)'
-          : 'Quyền + Kỵ đồng nhập (Áp lực kiểm soát & va chạm trực diện)',
-      narrative: `Cung **${srcP.palaceName}** cùng lúc phóng **${starPairStr}** dồn vào cung **${targetP.palaceName} (${targetP.branch} — ${targetRole})**. Trong đời thực, điều này tạo nên mạch nhân quả hai mặt rất rõ: ${srcSubject} vừa đẩy mạnh tính chủ động, cái tôi và nhu cầu kiểm soát sang chuyện của cung **${targetP.palaceName}**, vừa mang theo áp lực, sự khắt khe và dễ sinh va chạm trực diện${hasExtraKhoa ? ' (may có **Hóa Khoa** đi cùng làm cầu nối đối thoại tỉnh táo)' : hasExtraLoc ? ' (đi kèm **Hóa Lộc** nên vừa có duyên gắn kết lớn vừa dễ sinh tranh luận về quyền chủ động)' : ' — cần chủ động hạ tông giọng kiểm soát để chuyển áp lực thành tinh thần trách nhiệm chung'}.`,
-    };
-  }
-
-  if (typeSet.has('Hóa Lộc') && typeSet.has('Hóa Kỵ')) {
-    return {
-      label: 'Lộc + Kỵ đồng nhập (Có duyên và kỳ vọng lớn nhưng đi kèm lo toan, hao tổn)',
-      narrative: `Cung **${srcP.palaceName}** cùng lúc phóng **${starPairStr}** vào cung **${targetP.palaceName} (${targetP.branch} — ${targetRole})**. Đây là mạch "Lộc Kỵ đồng cung" điển hình: ${srcSubject} mở ra nhiều duyên thuận và sự đầu tư tâm sức cho cung **${targetP.palaceName}**, nhưng càng kỳ vọng sâu lại càng dễ phát sinh băn khoăn, áp lực giữ gìn hoặc hao tổn công sức/tài nguyên nếu thiếu ranh giới chừng mực.`,
-    };
-  }
-
-  if (typeSet.has('Hóa Lộc') && typeSet.has('Hóa Khoa')) {
-    return {
-      label: 'Lộc + Khoa đồng nhập (Quý nhân trợ lực & duyên lành minh bạch)',
-      narrative: `Cung **${srcP.palaceName}** hội tụ cả **${starPairStr}** cùng đổ vào cung **${targetP.palaceName} (${targetP.branch} — ${targetRole})**. Đây là luồng nhân quả rất đẹp: ${srcSubject} vừa mở rộng cơ hội thuận lợi, vừa đem lại sự minh bạch, uy tín và quý nhân nâng đỡ bền vững cho cung **${targetP.palaceName}**.`,
-    };
-  }
-
-  if (typeSet.has('Hóa Lộc') && typeSet.has('Hóa Quyền')) {
-    return {
-      label: 'Lộc + Quyền đồng nhập (Mở rộng quy mô & nắm quyền chủ động)',
-      narrative: `Cung **${srcP.palaceName}** đồng thời phóng **${starPairStr}** vào cung **${targetP.palaceName} (${targetP.branch} — ${targetRole})**: ${srcSubject} tạo lực đẩy rất mạnh giúp chủ động nắm bắt cơ hội, mở rộng tầm ảnh hưởng và chuyển hóa kỳ vọng thành thành quả rõ rệt tại cung **${targetP.palaceName}**.`,
-    };
-  }
-
-  if (typeSet.has('Hóa Khoa') && typeSet.has('Hóa Kỵ')) {
-    return {
-      label: 'Khoa + Kỵ đồng nhập (Có nút thắt nhưng luôn kèm lối gỡ bằng lý lẽ & học hỏi)',
-      narrative: `Cung **${srcP.palaceName}** phóng song song **${starPairStr}** vào cung **${targetP.palaceName} (${targetP.branch} — ${targetRole})**: dù ${srcSubject} tạo ra sự bận tâm hay vướng mắc nhất định cho cung **${targetP.palaceName}**, song **Hóa Khoa** đi kèm giúp đương số giữ được tỉnh táo, có quý nhân tư vấn và giải quyết ổn thỏa bằng đối thoại minh bạch thay vì bế tắc.`,
-    };
-  }
-
-  // Hóa Quyền + Hóa Khoa
-  return {
-    label: 'Quyền + Khoa đồng nhập (Uy tín chuyên môn đi đôi năng lực điều phối)',
-    narrative: `Cung **${srcP.palaceName}** đồng thời phóng **${starPairStr}** vào cung **${targetP.palaceName} (${targetP.branch} — ${targetRole})**: ${srcSubject} vừa tạo vị thế chủ động vừa bảo chứng bằng sự chuẩn mực và uy tín cho cung **${targetP.palaceName}**.`,
-  };
+  return buildNaturalMultiArrowNarrative({
+    sourcePalaceKey: srcP.palaceKey,
+    targetPalaceKey: targetP.palaceKey,
+    targetBranch: targetP.branch,
+    targetShortRole: PALACE_EXTENDED_ROLES[targetP.palaceKey].shortRole,
+    arrows: arrows.map((a) => ({ transformation: a.transformation, starName: a.starName })),
+  });
 }
 
 export function computeFlyingStarsByPalace(

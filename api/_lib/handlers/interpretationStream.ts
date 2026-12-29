@@ -3,53 +3,84 @@ import {
   applyPrivateNoCacheHeaders,
   enforceApiSecurityGuard,
   readBoundedJsonBody,
+  sanitizeServerPromptText,
   sanitizeServerString,
   sendSecureJson,
 } from '../securityGuard.js';
 import { resolveServerSystemPrompt } from '../ziweiPromptTemplates.js';
+import { ThinkTagStreamParser } from '../../../src/lib/ai/thinkParser.js';
 
 interface UpstreamProvider {
+  providerId: 'groq' | 'dashscope' | 'openrouter' | 'custom' | 'ollama';
   endpoint: string;
   apiKey: string;
-  model: string;
-  isOllama?: boolean;
+  models: string[];
+  extraHeaders?: Record<string, string>;
+}
+
+function cleanEnv(raw: string | undefined): string {
+  const v = (raw || '').trim();
+  return !v || v === 'undefined' || v === 'null' ? '' : v;
 }
 
 function resolveServerProvider(req: IncomingMessage): UpstreamProvider | null {
-  const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  if (groqKey) {
+  const groqKey = cleanEnv(process.env.GROQ_API_KEY);
+  if (groqKey && groqKey !== 'your_groq_api_key_here') {
+    const configured = cleanEnv(process.env.GROQ_MODEL);
+    const defaults = ['qwen/qwen3-32b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-120b'];
+    const models = configured
+      ? [configured, ...defaults.filter((m) => m !== configured)]
+      : defaults;
     return {
+      providerId: 'groq',
       endpoint: 'https://api.groq.com/openai/v1/chat/completions',
       apiKey: groqKey,
-      model: (process.env.GROQ_MODEL || 'qwen/qwen3-32b').trim(),
+      models,
     };
   }
 
-  const qwenKey = (process.env.QWEN_API_KEY || process.env.DASHSCOPE_API_KEY || '').trim();
+  const qwenKey = cleanEnv(process.env.QWEN_API_KEY) || cleanEnv(process.env.DASHSCOPE_API_KEY);
   if (qwenKey) {
+    const configured = cleanEnv(process.env.QWEN_CLOUD_MODEL);
+    const defaults = ['qwen-plus', 'qwen3-32b', 'qwen-turbo'];
+    const models = configured
+      ? [configured, ...defaults.filter((m) => m !== configured)]
+      : defaults;
     return {
+      providerId: 'dashscope',
       endpoint: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
       apiKey: qwenKey,
-      model: (process.env.QWEN_CLOUD_MODEL || 'qwen-plus').trim(),
+      models,
     };
   }
 
-  const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const openRouterKey = cleanEnv(process.env.OPENROUTER_API_KEY);
   if (openRouterKey) {
+    const configured = cleanEnv(process.env.OPENROUTER_MODEL);
+    const defaults = ['qwen/qwen3-32b', 'qwen/qwen-2.5-72b-instruct'];
+    const models = configured
+      ? [configured, ...defaults.filter((m) => m !== configured)]
+      : defaults;
     return {
+      providerId: 'openrouter',
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
       apiKey: openRouterKey,
-      model: (process.env.OPENROUTER_MODEL || 'qwen/qwen3-32b').trim(),
+      models,
+      extraHeaders: {
+        'HTTP-Referer': 'https://chudichthuvien.vercel.app',
+        'X-Title': 'Chu Dich Thu Vien',
+      },
     };
   }
 
-  const customUrl = (process.env.AI_API_BASE_URL || '').trim();
-  const customKey = (process.env.AI_API_KEY || '').trim();
+  const customUrl = cleanEnv(process.env.AI_API_BASE_URL);
+  const customKey = cleanEnv(process.env.AI_API_KEY);
   if (customUrl && customKey) {
     return {
+      providerId: 'custom',
       endpoint: `${customUrl.replace(/\/+$/, '')}/chat/completions`,
       apiKey: customKey,
-      model: (process.env.AI_MODEL || 'qwen-plus').trim(),
+      models: [cleanEnv(process.env.AI_MODEL) || 'qwen-plus'],
     };
   }
 
@@ -61,19 +92,20 @@ function resolveServerProvider(req: IncomingMessage): UpstreamProvider | null {
     const devByokModel = String(req.headers['x-dev-upstream-model'] || '').trim();
     if (devByokUrl && devByokKey && /^https?:\/\//i.test(devByokUrl)) {
       return {
+        providerId: 'custom',
         endpoint: `${devByokUrl.replace(/\/+$/, '')}/chat/completions`,
         apiKey: devByokKey,
-        model: devByokModel || 'qwen-plus',
+        models: [devByokModel || 'qwen-plus'],
       };
     }
 
-    const ollamaUrl = (process.env.OLLAMA_BASE_URL || '').trim();
+    const ollamaUrl = cleanEnv(process.env.OLLAMA_BASE_URL);
     if (ollamaUrl && process.env.ENABLE_LOCAL_OLLAMA === 'true') {
       return {
+        providerId: 'ollama',
         endpoint: `${ollamaUrl.replace(/\/+$/, '')}/v1/chat/completions`,
         apiKey: 'ollama',
-        model: (process.env.OLLAMA_CHAT_MODEL || 'qwen3:8b').trim(),
-        isOllama: true,
+        models: [cleanEnv(process.env.OLLAMA_CHAT_MODEL) || 'qwen3:8b'],
       };
     }
   }
@@ -81,43 +113,70 @@ function resolveServerProvider(req: IncomingMessage): UpstreamProvider | null {
   return null;
 }
 
-async function fetchUpstreamWithRetry(
+async function fetchUpstreamWithCascade(
   provider: UpstreamProvider,
-  payload: Record<string, unknown>,
+  basePayload: {
+    temperature: number;
+    max_tokens: number;
+    messages: Array<{ role: 'system' | 'user'; content: string }>;
+  },
 ): Promise<Response | null> {
-  const maxAttempts = 2;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      const upstream = await fetch(provider.endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${provider.apiKey}`,
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(25_000),
-      });
+  for (const model of provider.models) {
+    const isQwen3 = model.toLowerCase().includes('qwen3');
+    const isGptOss = model.toLowerCase().includes('gpt-oss');
 
-      if (upstream.ok && upstream.body) {
-        return upstream;
-      }
+    const payload: Record<string, unknown> = {
+      model,
+      stream: true,
+      temperature: basePayload.temperature,
+      max_tokens: basePayload.max_tokens,
+      messages: basePayload.messages,
+    };
 
-      const retryableStatus =
-        upstream.status === 429 ||
-        upstream.status === 502 ||
-        upstream.status === 503 ||
-        upstream.status === 504;
-      if (attempt < maxAttempts && retryableStatus) {
-        await new Promise((r) => setTimeout(r, 350));
-        continue;
+    // Disable slow hidden reasoning burn on Groq Qwen3 / GPT-OSS so 100% of token budget
+    // goes directly into complete, fast Vietnamese Markdown without mid-sentence truncation.
+    if (provider.providerId === 'groq' && isQwen3) {
+      payload.reasoning_effort = 'none';
+    } else if (provider.providerId === 'groq' && isGptOss) {
+      payload.reasoning_effort = 'low';
+    }
+
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const upstream = await fetch(provider.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${provider.apiKey}`,
+            ...(provider.extraHeaders ?? {}),
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(34_000),
+        });
+
+        if (upstream.ok && upstream.body) {
+          return upstream;
+        }
+
+        const retryableStatus =
+          upstream.status === 429 ||
+          upstream.status === 502 ||
+          upstream.status === 503 ||
+          upstream.status === 504;
+        if (attempt < maxAttempts && retryableStatus) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        // Try next model in cascade on 400/404/429/5xx
+        break;
+      } catch {
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        break;
       }
-      return null;
-    } catch {
-      if (attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 350));
-        continue;
-      }
-      return null;
     }
   }
   return null;
@@ -127,12 +186,13 @@ async function fetchUpstreamWithRetry(
  * Neutral Server-Side Interpretation Proxy (`POST /api/interpretation/stream`).
  *
  * Guarantees:
- * - Zero heavy client-side model downloads on production mobile/desktop browsers.
- * - Zero `localhost` calls from production browsers.
- * - Protected by Sliding-Window Rate Limiter, CSRF Origin check, 32 KB body cap, and `no-store` CDN headers.
- * - Graceful fallback: if no provider key is configured or upstream times out/errors, responds HTTP 200
- *   with `{ ok: true, mode: "deterministic_fallback" }` so the client seamlessly renders the deterministic
- *   synthesis from the chart JSON + local knowledge base without showing any error screen.
+ * - Preserves full Markdown structure & line breaks in prompts (`sanitizeServerPromptText`).
+ * - Supports up to 64 KB structured Vietnamese context + RAG payloads without false 413 rejects.
+ * - Disables Qwen3 hidden thinking burn on Groq & strips any `<think>` tags via `ThinkTagStreamParser`.
+ * - Automatic model cascade + retry across configured upstream models.
+ * - Protected by Sliding-Window Rate Limiter, CSRF Origin check, and `no-store` CDN headers.
+ * - Graceful fallback: if no provider key is configured or upstream is unavailable, responds HTTP 200
+ *   with `{ ok: true, mode: "deterministic_fallback" }`.
  */
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const guard = await enforceApiSecurityGuard(req, res, {
@@ -146,17 +206,17 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const parsed = await readBoundedJsonBody(req, res, 32 * 1024);
+  const parsed = await readBoundedJsonBody(req, res, 64 * 1024);
   if (!parsed.ok) return;
 
-  const systemPrompt = sanitizeServerString(parsed.body.systemPrompt, 7500);
-  const userPrompt = sanitizeServerString(parsed.body.userPrompt, 16000);
+  const systemPrompt = sanitizeServerPromptText(parsed.body.systemPrompt, 9000);
+  const userPrompt = sanitizeServerPromptText(parsed.body.userPrompt, 20000);
   const mode = sanitizeServerString(parsed.body.mode, 64);
   const annualDomainKey = sanitizeServerString(parsed.body.annualDomainKey, 32);
   const maxTokensRaw = Number(parsed.body.maxTokens);
   const maxTokens = Number.isFinite(maxTokensRaw)
-    ? Math.max(400, Math.min(3200, Math.round(maxTokensRaw)))
-    : 2200;
+    ? Math.max(600, Math.min(4096, Math.round(maxTokensRaw)))
+    : 3200;
 
   if (!userPrompt) {
     sendSecureJson(res, 400, { ok: false, error: 'Thiếu dữ liệu ngữ cảnh để tổng hợp luận giải.' });
@@ -179,9 +239,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   );
 
   try {
-    const upstream = await fetchUpstreamWithRetry(provider, {
-      model: provider.model,
-      stream: true,
+    const upstream = await fetchUpstreamWithCascade(provider, {
       temperature: 0.35,
       max_tokens: maxTokens,
       messages: [
@@ -205,9 +263,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
 
     const reader = upstream.body.getReader();
     const decoder = new TextDecoder();
+    const thinkParser = new ThinkTagStreamParser();
     let buffer = '';
 
     while (true) {
@@ -226,9 +286,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           const parsedChunk = JSON.parse(payload) as {
             choices?: Array<{ delta?: { content?: string } }>;
           };
-          const delta = parsedChunk.choices?.[0]?.delta?.content;
-          if (typeof delta === 'string' && delta.length > 0) {
-            res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+          const rawDelta = parsedChunk.choices?.[0]?.delta?.content;
+          if (typeof rawDelta === 'string' && rawDelta.length > 0) {
+            const { contentDelta } = thinkParser.push(rawDelta);
+            if (contentDelta.length > 0) {
+              res.write(`data: ${JSON.stringify({ delta: contentDelta })}\n\n`);
+            }
           }
         } catch {
           // ignore partial SSE JSON fragments
@@ -236,8 +299,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
-    res.write('data: [DONE]\n\n');
-    res.end();
+    const flushed = thinkParser.flush();
+    if (flushed.contentDelta.length > 0 && !res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ delta: flushed.contentDelta })}\n\n`);
+    }
+
+    if (!res.writableEnded) {
+      res.write('data: [DONE]\n\n');
+      res.end();
+    }
   } catch {
     if (!res.headersSent) {
       sendSecureJson(res, 200, {
@@ -250,4 +320,3 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
   }
 }
-

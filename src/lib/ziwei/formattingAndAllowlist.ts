@@ -1,11 +1,17 @@
 /**
- * Shared Formatting, 12-Palace Domain Lenses, An Thân Semantics & Strict Per-Palace Allowlist.
+ * Shared Formatting, 12-Palace Domain Lenses, An Thân Semantics,
+ * Anti-Boilerplate Post-Processor & Strict 4-Region Per-Palace Scope Isolation.
  *
  * Guarantees across ALL 12 palaces and Full-Chart Synthesis:
- * 1. Zero empty parentheses `()` when formatting stars (especially Vô Chính Diệu borrowed stars).
- * 2. Proper capitalized Vietnamese palace names (zero `mảng thiên di`, zero `snake_case` enums).
- * 3. Strict `allowedStars(P)` scoped ONLY to: Bản cung P + 2 Tam Hợp + 1 Xung Chiếu +
- *    2 Giáp Cung + 1 Nhị Hợp + Sao lưu năm xem tại cụm 7 cung đó.
+ * 1. Zero empty parentheses `()`, zero `snake_case`, zero broken capitalization (`mưu Tinh`, `đế Tinh`, etc.),
+ *    zero repeated consecutive words (`trực tiếp ... trực tiếp`, `và ... và`).
+ * 2. Strict 4-region Star Scope Isolation for palace `P`:
+ *    - `ownStars`: natal + annual stars residing directly inside palace `P` (+ borrowed refs marked explicitly).
+ *    - `tamPhuongStars`: stars in 2 Tam Hợp palaces + 1 Xung Chiếu palace (EVERY star carries `sourcePalaceKey` & `sourcePalaceName`).
+ *    - `flankingStars`: stars in 2 Giáp Cung palaces (ONLY for flanking pair rules: Giáp Tả Hữu, Giáp Kình Đà, Giáp Nhật Nguyệt, Giáp Không Kiếp, etc.).
+ *    - `nhiHopStars`: stars in 1 Nhị Hợp palace (strictly separated; NEVER leaks into remedies, careers, or formations).
+ * 3. Invariant: `coreScopeStars(P)` = `ownStars ∪ tamPhuongStars`. All formations (except explicit flanking pairs),
+ *    career inference, rescue stars, pressure stars, and remedy builders read ONLY from `coreScopeStars(P)` (+ flanking pairs).
  * 4. Dedicated `isBodyPalace` (An Thân) mid-to-late-life focus for all 6 valid Body Palaces.
  * 5. Distinct `domainLens` for all 12 palaces preventing cross-domain boilerplate leakage.
  */
@@ -17,10 +23,10 @@ import {
   getSixHarmonyBranch,
   getTrineBranches,
 } from './relationships.js';
-import type { PalaceData, PalaceKey, StarBrightness, ZiWeiChart } from './types.js';
+import type { PalaceData, PalaceKey, StarBrightness, TransformationType, ZiWeiChart } from './types.js';
 
 /* ============================================================================
-   1. CANONICAL PALACE NAMES & SAFE STAR FORMATTERS (ZERO `()` / ZERO SNAKE_CASE)
+   1. CANONICAL PALACE NAMES, SAFE STAR FORMATTERS & ANTI-BOILERPLATE CLEANER
 ============================================================================ */
 
 export const PALACE_DISPLAY_NAME: Record<PalaceKey, string> = {
@@ -136,8 +142,29 @@ const KNOWN_SNAKE_CASE_REPLACEMENTS: ReadonlyArray<[RegExp, string]> = [
   [/\btu_tuc\b/g, 'Tử Tức'],
 ];
 
+const BROKEN_CAPITALIZATION_FIXES: ReadonlyArray<[RegExp, string]> = [
+  [/\bmưu Tinh\b/g, 'Mưu tinh'],
+  [/\bđế Tinh\b/g, 'Đế tinh'],
+  [/\btướng Tinh\b/g, 'Tướng tinh'],
+  [/\btiên Phong Hao Tinh\b/g, 'Tiên phong Hao tinh'],
+  [/\btiên Phong\b/g, 'Tiên phong'],
+  [/\bquý Tinh\b/g, 'Quý tinh'],
+  [/\bchính Tài Tinh\b/g, 'Chính tài tinh'],
+  [/\bphúc Tinh\b/g, 'Phúc tinh'],
+  [/\btù Tinh\b/g, 'Tù tinh'],
+  [/\blệnh Tinh\b/g, 'Lệnh tinh'],
+  [/\bphú Tinh\b/g, 'Phú tinh'],
+  [/\bám Tinh\b/g, 'Ám tinh'],
+  [/\bấn Tinh\b/g, 'Ấn tinh'],
+  [/\bấm Tinh\b/g, 'Ấm tinh'],
+];
+
 /**
- * Removes accidental empty parentheses `()`, lowercase `mảng <palace>`, and internal snake_case tokens.
+ * Post-processor cleaning display prose:
+ * - Removes empty parentheses `()`
+ * - Fixes broken star-title capitalization (`mưu Tinh` → `Mưu tinh`, `tiên Phong Hao Tinh` → `Tiên phong Hao tinh`, etc.)
+ * - Replaces accidental `snake_case` tokens & lowercase `mảng <palace>`
+ * - Collapses accidental duplicated words/clauses (`trực tiếp ... trực tiếp`, `và ... và`, double punctuation)
  */
 export function cleanZiWeiDisplayText(raw: string): string {
   let out = raw;
@@ -145,6 +172,10 @@ export function cleanZiWeiDisplayText(raw: string): string {
   out = out.replace(/\s*\(\s*\)/g, '');
   // Replace internal snake_case identifiers if ever emitted
   for (const [re, replacement] of KNOWN_SNAKE_CASE_REPLACEMENTS) {
+    out = out.replace(re, replacement);
+  }
+  // Fix broken capitalization from string concatenation
+  for (const [re, replacement] of BROKEN_CAPITALIZATION_FIXES) {
     out = out.replace(re, replacement);
   }
   // Fix lowercase "mảng thiên di" / "mảng quan lộc" etc. into proper Vietnamese phrasing
@@ -165,6 +196,17 @@ export function cleanZiWeiDisplayText(raw: string): string {
   for (const [re, replacement] of lowerPalaceMap) {
     out = out.replace(re, replacement);
   }
+  // Eliminate accidental word/phrase repetitions inside the same sentence
+  out = out
+    .replace(/\bTự Hóa\s+Hóa\s+(Lộc|Quyền|Khoa|Kỵ)\b/g, 'Tự Hóa $1')
+    .replace(/\btrực tiếp\s+([^.\n]{1,55}?)\s+trực tiếp\b/gi, 'trực tiếp $1')
+    .replace(/\btrực tiếp\s+trực tiếp\b/gi, 'trực tiếp')
+    .replace(/\bvà\s+và\b/gi, 'và')
+    .replace(/\bcủa\s+của\b/gi, 'của')
+    .replace(/\btại\s+tại\b/gi, 'tại')
+    .replace(/\.\s*\./g, '.')
+    .replace(/([^\n ]) {2,}/g, '$1 ');
+
   return out;
 }
 
@@ -383,7 +425,8 @@ export const PALACE_DOMAIN_LENS: Record<PalaceKey, PalaceDomainLens> = {
 };
 
 /* ============================================================================
-   4. STRICT PER-PALACE ALLOWLIST (`allowedStars(P)`) & RESCUE / PRESSURE FILTER
+   4. STRICT 4-REGION PER-PALACE SCOPE ISOLATION (`ownStars`, `tamPhuongStars`,
+      `flankingStars`, `nhiHopStars`) & RESCUE / PRESSURE FILTER
 ============================================================================ */
 
 export const RESCUE_STAR_CATALOG = new Set<string>([
@@ -444,17 +487,45 @@ export const PRESSURE_STAR_CATALOG = new Set<string>([
   'Địa Võng',
 ]);
 
+export type StarScopeRegion = 'own' | 'tam_hop' | 'xung_chieu' | 'giap_cung' | 'nhi_hop';
+
+export interface ScopedStarRef {
+  name: string;
+  sourcePalaceKey: PalaceKey;
+  sourcePalaceName: string;
+  sourceBranch: string;
+  region: StarScopeRegion;
+  layer: 'natal' | 'borrowed' | 'annual';
+  brightness: StarBrightness;
+  tuHoa: TransformationType | null;
+}
+
 export interface PalaceAllowedStarScope {
   palaceKey: PalaceKey;
-  /** The 7 exact palaces forming P's structural sphere: P + 2 Tam Hợp + 1 Xung Chiếu + 2 Giáp Cung + 1 Nhị Hợp */
+  /** Region 1: Natal + annual stars residing directly inside palace P (+ borrowed opposite refs for VCD) */
+  ownStars: ScopedStarRef[];
+  /** Region 2: Stars in 2 Tam Hợp palaces + 1 Xung Chiếu palace (EVERY star carries sourcePalace) */
+  tamPhuongStars: ScopedStarRef[];
+  /** Region 3: Stars in 2 Giáp Cung palaces (ONLY for explicit flanking pair rules!) */
+  flankingStars: ScopedStarRef[];
+  /** Region 4: Stars in 1 Nhị Hợp palace (strictly separated; only cited with `(Nhị Hợp tại cung [Tên])`) */
+  nhiHopStars: ScopedStarRef[];
+  /** Strictly isolated core scope: `ownStars ∪ tamPhuongStars` — NEVER includes Giáp or Nhị Hợp! */
+  coreScopeStars: string[];
+  coreScopeStarSet: Set<string>;
+  /** The 7 structural palaces (P + 2 Tam Hợp + 1 Xung Chiếu + 2 Giáp + 1 Nhị Hợp) */
   clusterPalaceKeys: PalaceKey[];
   clusterBranchIndices: number[];
-  /** Strict allowlist of star names actually present inside the 7-palace cluster (natal + borrowed + cluster annual) */
+  /** Display allowlist for the 7-palace structural cluster (with Region 3 & 4 strictly gated in validators) */
   allowedStars: string[];
   allowedStarSet: Set<string>;
-  /** Strictly filtered rescue stars present in Bản cung P + Tam Hợp + Xung Chiếu (subset of allowedStars) */
+  /** Strictly verified rescue stars in `ownStars ∪ tamPhuongStars` with exact sourcePalace */
+  rescueStarsDetailed: ScopedStarRef[];
+  /** Strictly verified pressure/malefic stars in `ownStars ∪ tamPhuongStars` with exact sourcePalace */
+  pressureStarsDetailed: ScopedStarRef[];
+  /** Flat unique rescue star names (strictly subset of `coreScopeStars`) */
   rescueStars: string[];
-  /** Strictly filtered pressure/malefic stars present in Bản cung P + Tam Hợp + Xung Chiếu (subset of allowedStars) */
+  /** Flat unique pressure star names (strictly subset of `coreScopeStars`) */
   pressureStars: string[];
 }
 
@@ -466,14 +537,13 @@ export interface AnnualStarPlacementMinimal {
 }
 
 /**
- * Builds the strict `allowedStars(P)` scope for palace `P`:
- * ONLY stars actually residing in:
- * - Bản cung `P` (+ borrowed major stars from Xung Chiếu if Vô Chính Diệu)
- * - 2 cung Tam Hợp
- * - 1 cung Xung Chiếu
- * - 2 cung Giáp Cung
- * - 1 cung Nhị Hợp
- * - Sao lưu năm xem đóng tại cụm 7 cung đó
+ * Builds the strict 4-region star scope for palace `P`:
+ * - Region 1 (`ownStars`): natal + annual stars residing directly at `P`
+ * - Region 2 (`tamPhuongStars`): natal + annual stars at 2 Tam Hợp + 1 Xung Chiếu palaces (each carries `sourcePalace`)
+ * - Region 3 (`flankingStars`): stars at 2 Giáp Cung palaces (for Giáp pair rules ONLY)
+ * - Region 4 (`nhiHopStars`): stars at 1 Nhị Hợp palace (strictly isolated)
+ *
+ * Invariant: `coreScopeStars`, `rescueStars`, and `pressureStars` ONLY read from `ownStars` + `tamPhuongStars`.
  */
 export function buildPalaceAllowedStars(
   chart: ZiWeiChart,
@@ -485,10 +555,18 @@ export function buildPalaceAllowedStars(
   if (!target) {
     return {
       palaceKey,
+      ownStars: [],
+      tamPhuongStars: [],
+      flankingStars: [],
+      nhiHopStars: [],
+      coreScopeStars: [],
+      coreScopeStarSet: new Set<string>(),
       clusterPalaceKeys: [palaceKey],
       clusterBranchIndices: [],
       allowedStars: [],
       allowedStarSet: new Set<string>(),
+      rescueStarsDetailed: [],
+      pressureStarsDetailed: [],
       rescueStars: [],
       pressureStars: [],
     };
@@ -498,6 +576,112 @@ export function buildPalaceAllowedStars(
   const opp = getOppositeBranch(target.branchIdx);
   const flanking = getFlankingBranches(target.branchIdx);
   const nhiHop = getSixHarmonyBranch(target.branchIdx);
+
+  const annualByPalace = new Map<PalaceKey, AnnualStarPlacementMinimal[]>();
+  for (const a of annualStars) {
+    const list = annualByPalace.get(a.palaceKey) ?? [];
+    list.push(a);
+    annualByPalace.set(a.palaceKey, list);
+  }
+
+  const collectPalaceStars = (pal: PalaceData | undefined, region: StarScopeRegion): ScopedStarRef[] => {
+    if (!pal) return [];
+    const refs: ScopedStarRef[] = [];
+    for (const s of pal.stars) {
+      refs.push({
+        name: s.name,
+        sourcePalaceKey: pal.palaceKey,
+        sourcePalaceName: pal.palaceName,
+        sourceBranch: pal.branch,
+        region,
+        layer: 'natal',
+        brightness: s.brightness,
+        tuHoa: s.tuHoa ?? null,
+      });
+    }
+    if (region === 'own') {
+      for (const b of pal.borrowedMajorStars ?? []) {
+        refs.push({
+          name: b.name,
+          sourcePalaceKey: b.fromPalaceKey,
+          sourcePalaceName: b.fromPalaceName,
+          sourceBranch: b.fromBranch,
+          region: 'xung_chieu',
+          layer: 'borrowed',
+          brightness: b.brightness,
+          tuHoa: null,
+        });
+      }
+    }
+    for (const a of annualByPalace.get(pal.palaceKey) ?? []) {
+      refs.push({
+        name: a.name,
+        sourcePalaceKey: pal.palaceKey,
+        sourcePalaceName: pal.palaceName,
+        sourceBranch: pal.branch,
+        region,
+        layer: 'annual',
+        brightness: null,
+        tuHoa: null,
+      });
+    }
+    return refs;
+  };
+
+  const ownStars = collectPalaceStars(target, 'own');
+  const tamPhuongStars: ScopedStarRef[] = [
+    ...collectPalaceStars(byBranch.get(trines[0]), 'tam_hop'),
+    ...collectPalaceStars(byBranch.get(trines[1]), 'tam_hop'),
+    ...collectPalaceStars(byBranch.get(opp), 'xung_chieu'),
+  ];
+  const flankingStars: ScopedStarRef[] = [
+    ...collectPalaceStars(byBranch.get(flanking[0]), 'giap_cung'),
+    ...collectPalaceStars(byBranch.get(flanking[1]), 'giap_cung'),
+  ];
+  const nhiHopStars = collectPalaceStars(byBranch.get(nhiHop), 'nhi_hop');
+
+  const coreScopeStarSet = new Set<string>();
+  const rescueDetailedMap = new Map<string, ScopedStarRef>();
+  const pressureDetailedMap = new Map<string, ScopedStarRef>();
+
+  const registerCore = (refs: ScopedStarRef[]) => {
+    for (const r of refs) {
+      coreScopeStarSet.add(r.name);
+      if (r.tuHoa) coreScopeStarSet.add(r.tuHoa);
+      if (r.layer === 'natal') {
+        if (RESCUE_STAR_CATALOG.has(r.name) && !rescueDetailedMap.has(r.name)) {
+          rescueDetailedMap.set(r.name, r);
+        }
+        if (r.tuHoa && RESCUE_STAR_CATALOG.has(r.tuHoa) && !rescueDetailedMap.has(r.tuHoa)) {
+          rescueDetailedMap.set(r.tuHoa, { ...r, name: r.tuHoa });
+        }
+        if (PRESSURE_STAR_CATALOG.has(r.name) && !pressureDetailedMap.has(r.name)) {
+          pressureDetailedMap.set(r.name, r);
+        }
+        if (r.tuHoa === 'Hóa Kỵ' && !pressureDetailedMap.has('Hóa Kỵ')) {
+          pressureDetailedMap.set('Hóa Kỵ', { ...r, name: 'Hóa Kỵ' });
+        }
+      }
+    }
+  };
+
+  // Register `own` first so resident stars always take precedence over projected stars
+  registerCore(ownStars);
+  registerCore(tamPhuongStars);
+
+  // Also include target star names of annual Luu Tu Hoa inside core palaces (P + Tam Hợp + Xung Chiếu)
+  const corePalaceKeys = new Set<PalaceKey>([
+    target.palaceKey,
+    byBranch.get(trines[0])?.palaceKey ?? target.palaceKey,
+    byBranch.get(trines[1])?.palaceKey ?? target.palaceKey,
+    byBranch.get(opp)?.palaceKey ?? target.palaceKey,
+  ]);
+  for (const a of annualStars) {
+    if (corePalaceKeys.has(a.palaceKey)) {
+      coreScopeStarSet.add(a.name);
+      if (a.targetStarName) coreScopeStarSet.add(a.targetStarName);
+    }
+  }
 
   const clusterBranchSet = new Set<number>([
     target.branchIdx,
@@ -509,56 +693,60 @@ export function buildPalaceAllowedStars(
     nhiHop,
   ]);
 
-  const tamPhuongBranchSet = new Set<number>([target.branchIdx, trines[0], trines[1], opp]);
-
-  const clusterPalaces: PalaceData[] = [];
   const clusterPalaceKeys: PalaceKey[] = [];
-  const allowedStarSet = new Set<string>();
-  const rescueSet = new Set<string>();
-  const pressureSet = new Set<string>();
+  const allowedStarSet = new Set<string>(coreScopeStarSet);
 
   for (const bIdx of clusterBranchSet) {
     const pal = byBranch.get(bIdx);
     if (!pal) continue;
-    clusterPalaces.push(pal);
     clusterPalaceKeys.push(pal.palaceKey);
-    const inTamPhuong = tamPhuongBranchSet.has(bIdx);
-
-    for (const s of pal.stars) {
-      allowedStarSet.add(s.name);
-      if (s.tuHoa) allowedStarSet.add(s.tuHoa);
-      if (inTamPhuong) {
-        if (RESCUE_STAR_CATALOG.has(s.name)) rescueSet.add(s.name);
-        if (s.tuHoa && RESCUE_STAR_CATALOG.has(s.tuHoa)) rescueSet.add(s.tuHoa);
-        if (PRESSURE_STAR_CATALOG.has(s.name)) pressureSet.add(s.name);
-        if (s.tuHoa === 'Hóa Kỵ') pressureSet.add('Hóa Kỵ');
-      }
-    }
-    for (const b of pal.borrowedMajorStars ?? []) {
-      allowedStarSet.add(b.name);
-    }
   }
-
+  for (const r of [...flankingStars, ...nhiHopStars]) {
+    allowedStarSet.add(r.name);
+    if (r.tuHoa) allowedStarSet.add(r.tuHoa);
+  }
   const clusterKeySet = new Set<PalaceKey>(clusterPalaceKeys);
-  for (const ann of annualStars) {
-    if (!clusterKeySet.has(ann.palaceKey)) continue;
-    allowedStarSet.add(ann.name);
-    if (ann.targetStarName) allowedStarSet.add(ann.targetStarName);
+  for (const a of annualStars) {
+    if (clusterKeySet.has(a.palaceKey)) {
+      allowedStarSet.add(a.name);
+      if (a.targetStarName) allowedStarSet.add(a.targetStarName);
+    }
   }
 
-  // Strictly guarantee rescueStars & pressureStars are subsets of allowedStarSet
-  const rescueStars = Array.from(rescueSet).filter((s) => allowedStarSet.has(s));
-  const pressureStars = Array.from(pressureSet).filter((s) => allowedStarSet.has(s));
+  const rescueStarsDetailed = Array.from(rescueDetailedMap.values());
+  const pressureStarsDetailed = Array.from(pressureDetailedMap.values());
+  const rescueStars = rescueStarsDetailed.map((r) => r.name);
+  const pressureStars = pressureStarsDetailed.map((r) => r.name);
 
   return {
     palaceKey,
+    ownStars,
+    tamPhuongStars,
+    flankingStars,
+    nhiHopStars,
+    coreScopeStars: Array.from(coreScopeStarSet),
+    coreScopeStarSet,
     clusterPalaceKeys,
     clusterBranchIndices: Array.from(clusterBranchSet),
     allowedStars: Array.from(allowedStarSet),
     allowedStarSet,
+    rescueStarsDetailed,
+    pressureStarsDetailed,
     rescueStars,
     pressureStars,
   };
+}
+
+/**
+ * Formats a scoped star reference with explicit `(từ cung [Tên])` whenever it is projected from outside `own`.
+ */
+export function formatScopedStarWithOrigin(ref: ScopedStarRef, bold = true): string {
+  const starTxt = bold ? `**${ref.name}**` : ref.name;
+  if (ref.region === 'own') return starTxt;
+  if (ref.region === 'nhi_hop') return `${starTxt} (Nhị Hợp tại cung ${ref.sourcePalaceName})`;
+  if (ref.region === 'giap_cung') return `${starTxt} (Giáp cung tại ${ref.sourcePalaceName})`;
+  if (ref.region === 'xung_chieu') return `${starTxt} (Xung chiếu từ cung ${ref.sourcePalaceName})`;
+  return `${starTxt} (Tam hợp từ cung ${ref.sourcePalaceName})`;
 }
 
 /**
@@ -571,4 +759,3 @@ export const FIVE_ELEMENT_WELLNESS_FOCUS: Record<FiveElement, string> = {
   Kim: 'hệ hô hấp, mũi họng, da liễu và vùng xương khớp – cột sống khi thay đổi thời tiết',
   Thủy: 'hệ thận – tiết niệu, nội tiết, tuần hoàn và cảm giác lạnh tay chân hoặc suy nhược do làm việc quá sức',
 };
-
