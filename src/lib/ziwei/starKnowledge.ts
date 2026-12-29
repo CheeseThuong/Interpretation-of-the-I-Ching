@@ -41,7 +41,7 @@ const PALACE_CONTEXT_FOCUS: Record<PalaceKey, { domain: string; action: string }
   quan_loc: { domain: 'định hướng sự nghiệp, phương thức làm việc và trách nhiệm xã hội', action: 'quy định phong cách chuyên môn và quản trị công việc' },
   no_boc: { domain: 'mạng lưới cộng sự, bằng hữu và người phối hợp', action: 'phản ánh chất lượng tương trợ trong tập thể' },
   thien_di: { domain: 'môi trường xã hội bên ngoài, xuất hành và vị thế giao tiếp', action: 'thể hiện cách thích ứng khi ra ngoài xã hội' },
-  tat_ach: { domain: 'cơ địa thể chất, áp lực tiềm ẩn và cơ chế hồi phục', action: 'nhắc nhở khía cạnh sinh hoạt cần điều độ (không thay chẩn đoán y khoa)' },
+  tat_ach: { domain: 'cơ địa thể chất, áp lực tiềm ẩn và cơ chế hồi phục', action: 'gợi ý cách giữ nhịp sinh hoạt, ăn ngủ và dưỡng sinh điều độ' },
   tai_bach: { domain: 'cách thức tạo lập, quản lý dòng tiền và quan niệm giá trị', action: 'định hình kỷ luật tài chính và nguồn lực' },
   tu_tuc: { domain: 'tương tác với thế hệ sau, hậu bối hoặc dự án ươm mầm', action: 'thể hiện tinh thần dẫn dắt và truyền thừa' },
   phu_the: { domain: 'quan hệ bạn đời, cam kết đồng hành và sự hòa hợp gắn bó', action: 'phản ánh kỳ vọng và cách ứng xử trong hôn nhân/đối tác sâu' },
@@ -71,9 +71,9 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     dacBinh: 'Tử Vi Đắc/Bình địa giữ cốt cách tự trọng nhưng cần thêm cát tinh và nỗ lực thực tế để củng cố vị thế.',
     hamDia: 'Tử Vi không có cung Hãm tuyệt đối trong Nam Phái; tuy nhiên nếu thiếu Tả Hữu ("Cô Quân") mà gặp Không Kiếp, Kình Đà thì dễ cô độc, ôm đồm.',
     keyPalaces: {
-      menh: 'Tử Vi tọa Mệnh tạo khí chất điềm đạm, tự trọng cao, thiên về vai trò tổ chức hoặc định hướng; rất cần Tả Phụ – Hữu Bật để tránh thế "Đế tinh vô phụ" tự gánh vác một mình.',
+      menh: 'Tử Vi tọa Mệnh tạo khí chất điềm đạm, tự trọng cao, thiên về vai trò tổ chức hoặc định hướng; cần có đội ngũ và cát tinh phò tá để tránh tự gánh vác một mình.',
       quan_loc: 'Tử Vi cư Quan Lộc hợp công việc quản trị, hoạch định, điều phối hệ thống hoặc chuyên môn đòi hỏi chuẩn mực và trách nhiệm cao.',
-      tai_bach: 'Tử Vi cư Tài Bạch trọng nguồn thu minh bạch, ổn định theo vị thế chuyên môn hơn là đầu cơ ngắn hạn; bền vững khi hội Thiên Phủ, Vũ Khúc, Lộc Tồn.',
+      tai_bach: 'Tử Vi cư Tài Bạch trọng nguồn thu minh bạch, ổn định theo vị thế chuyên môn hơn là đầu cơ ngắn hạn; càng bền vững khi có nền tảng quản trị tích lũy rõ ràng.',
       phu_the: 'Tử Vi cư Phu Thê thường đề cao sự tôn trọng và nề nếp ở người đồng hành; cần lắng nghe mềm mỏng để giảm áp lực kỳ vọng lên bạn đời.',
     },
     supporting: ['Tả Phụ – Hữu Bật ("Quân thần khánh hội")', 'Thiên Phủ / Thiên Tướng triều viên', 'Văn Xương – Văn Khúc, Thiên Khôi – Thiên Việt', 'Hóa Khoa, Hóa Quyền'],
@@ -115,10 +115,10 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     dacBinh: 'Thái Dương Đắc/Bình (Mùi, Thân) ánh nắng xế chiều: khởi đầu tận tâm nhưng cần bền sức về hậu vận.',
     hamDia: 'Thái Dương Hãm địa (Dậu, Tuất, Hợi, Tý, Sửu) vất vả âm thầm, hay lo toan cho người khác trước khi nhận lại sự ghi nhận.',
     keyPalaces: {
-      menh: 'Thái Dương tọa Mệnh chủ tính cách thẳng thắn, trọng chữ tín, thích gánh vác; nếu Miếu/Vượng thì quang minh đĩnh đạc, nếu Hãm cần giữ sức và tránh ôm việc quá sức.',
+      menh: 'Thái Dương tọa Mệnh chủ tính cách thẳng thắn, quang minh, trọng chữ tín và sẵn sàng gánh vác trách nhiệm tập thể.',
       quan_loc: 'Thái Dương cư Quan Lộc nổi bật ở các lĩnh vực đối ngoại, truyền thông, giáo dục, quản lý công hoặc dịch vụ cộng đồng.',
       tai_bach: 'Thái Dương cư Tài Bạch thường "trọng danh hơn lợi", tài chính gắn với uy tín và thường hay chi dùng hỗ trợ gia đình/tập thể.',
-      phu_the: 'Thái Dương cư Phu Thê đem lại người đồng hành thẳng thắn, có trách nhiệm; khi Hãm hoặc gặp Hóa Kỵ cần tránh tranh luận gay gắt vì tự ái.',
+      phu_the: 'Thái Dương cư Phu Thê đem lại người đồng hành thẳng thắn, có trách nhiệm; đôi bên cần giữ đối thoại ôn hòa, tránh tranh luận gay gắt vì tự ái.',
     },
     supporting: ['Thái Âm sáng chiếu, Thiên Lương + Văn Xương + Lộc Tồn ("Dương Lương Xương Lộc")', 'Tam Thai – Bát Tọa, Ân Quang – Thiên Quý'],
     limiting: ['Hóa Kỵ (Can Giáp) làm tăng áp lực thị phi và hao tổn tâm lực', 'Kình Đà, Không Kiếp khi Thái Dương đã Hãm địa'],
@@ -135,11 +135,11 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     coreAttributes: ['Thực tế & dứt khoát', 'Giỏi quản trị tài lực & vận hành', 'Hơi khô cứng về cảm xúc nếu thiếu cát tinh mềm hóa'],
     mieuVuong: 'Vũ Khúc Miếu/Vượng bền bỉ, kỷ luật cao, biến kế hoạch thành kết quả cụ thể và tích lũy vững chắc.',
     dacBinh: 'Vũ Khúc Đắc/Bình chăm chỉ, tự lập, cần chú trọng sự mềm dẻo trong phối hợp con người.',
-    hamDia: 'Vũ Khúc không có Hãm nặng trong bảng chuẩn Nam Phái (chủ yếu Bình tại Mão/Tỵ/Dậu/Hợi), nhưng gặp Hóa Kỵ + Kình Đà dễ căng thẳng tài chính.',
+    hamDia: 'Vũ Khúc không có Hãm nặng trong bảng chuẩn Nam Phái (chủ yếu Bình tại Mão/Tỵ/Dậu/Hợi), nhưng khi gặp áp lực sát kỵ dễ căng thẳng tài chính và áp lực nguyên tắc.',
     keyPalaces: {
       menh: 'Vũ Khúc tọa Mệnh tạo phong thái quyết đoán, trọng hiệu quả thực chất, nói ít làm nhiều; nên nuôi dưỡng chiều sâu cảm xúc để tránh cô đơn.',
       quan_loc: 'Vũ Khúc cư Quan Lộc rất hợp tài chính, kỹ thuật, vận hành, sản xuất, kiểm toán hoặc quản trị dự án thực chiến.',
-      tai_bach: 'Vũ Khúc cư Tài Bạch ("Tài tinh đắc vị") có năng lực tạo lập và giữ kỷ luật ngân sách rõ ràng, nhất là khi hội Lộc Tồn, Thiên Phủ.',
+      tai_bach: 'Vũ Khúc cư Tài Bạch ("Tài tinh đắc vị") có năng lực tạo lập và giữ kỷ luật ngân sách rõ ràng, quản trị nguồn lực bài bản và bền bỉ.',
       phu_the: 'Vũ Khúc cư Phu Thê thực tế trong đời sống chung nhưng dễ khô khan lời nói; cần sự nhường nhịn ấm áp.',
     },
     supporting: ['Thiên Phủ, Thiên Tướng, Thất Sát, Tham Lang (tại Sửu/Mùi sau tuổi trung niên)', 'Lộc Tồn, Hóa Lộc, Hóa Quyền'],
@@ -180,11 +180,11 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     coreAttributes: ['Chính trực & rạch ròi quy tắc', 'Cảm xúc sâu sắc, cá tính rõ nét', 'Nhạy cảm với Hình – Kỵ – Sát'],
     mieuVuong: 'Liêm Trinh Miếu/Vượng giữ kỷ cương vững, liêm chính, có sức hút cá nhân và bản lĩnh xử lý việc khó.',
     dacBinh: 'Liêm Trinh Đắc/Bình sắc sảo, làm việc có nguyên tắc nhưng cần giữ hòa khí trong giao tiếp.',
-    hamDia: 'Liêm Trinh Hãm địa (Mão, Tỵ, Dậu, Hợi) nếu gặp Hóa Kỵ, Thiên Hình, Kình Đà dễ vướng tranh chấp quy định hoặc xung đột cảm xúc.',
+    hamDia: 'Liêm Trinh Hãm địa (Mão, Tỵ, Dậu, Hợi) nếu gặp nhiều sát kỵ hình tinh hội tụ dễ vướng tranh chấp quy định hoặc xung đột cảm xúc.',
     keyPalaces: {
-      menh: 'Liêm Trinh tọa Mệnh tạo cá tính rõ rệt, tự tôn cao, làm việc có lề lối nhưng nội tâm giàu đam mê; rất cần Hóa Lộc hoặc cát tinh để dung hòa.',
+      menh: 'Liêm Trinh tọa Mệnh tạo cá tính rõ rệt, tự tôn cao, làm việc có lề lối nhưng nội tâm giàu đam mê; rất cần sự mềm dẻo và cát tinh để dung hòa.',
       quan_loc: 'Liêm Trinh cư Quan Lộc ("Quan lộc chủ") hợp pháp chế, kiểm soát nội bộ, hành chính, kỹ thuật chính xác hoặc nghệ thuật biểu đạt.',
-      tai_bach: 'Liêm Trinh cư Tài Bạch kiếm tiền trong môi trường cạnh tranh rõ quy chuẩn; tránh mạo hiểm pháp lý khi gặp Hóa Kỵ.',
+      tai_bach: 'Liêm Trinh cư Tài Bạch kiếm tiền trong môi trường cạnh tranh rõ quy chuẩn; luôn cần minh bạch thủ tục và tránh mạo hiểm pháp lý.',
       phu_the: 'Liêm Trinh cư Phu Thê tình cảm sâu đậm nhưng dễ khắt khe; cần tôn trọng ranh giới và sự mềm mỏng.',
     },
     supporting: ['Thiên Phủ, Thiên Tướng ("Liêm Tướng"), Lộc Tồn, Hóa Lộc (Can Giáp), Văn Xương – Văn Khúc'],
@@ -201,7 +201,7 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     coreAttributes: ['Quản trị tích lũy & bảo toàn', 'Điềm tĩnh, thực tế, trọng an toàn', 'Phát huy tối đa khi kho có Lộc (Lộc Tồn / Hóa Lộc)'],
     mieuVuong: 'Thiên Phủ Miếu/Vượng vững chãi, giỏi giữ gìn cơ nghiệp, bao dung và đáng tin cậy.',
     dacBinh: 'Thiên Phủ Đắc/Bình ổn định, cẩn trọng; cần có Lộc để tránh thế "Lộ khố / Không khố" (kho trống).',
-    hamDia: 'Thiên Phủ không có cung Hãm trong Nam Phái, nhưng cực kỵ Địa Không – Địa Kiếp và Tuần/Triệt làm hao hụt kho tàng.',
+    hamDia: 'Thiên Phủ không có cung Hãm trong Nam Phái, nhưng kỵ sát hao tinh và Tuần/Triệt xâm phạm làm giảm khả năng tích tụ kho tàng.',
     keyPalaces: {
       menh: 'Thiên Phủ tọa Mệnh tạo phong thái chững chạc, cẩn trọng, có năng lực quản lý nguồn lực và giữ chữ tín lâu dài.',
       quan_loc: 'Thiên Phủ cư Quan Lộc hợp ngân hàng, tài chính, hậu cần, quản trị tài sản, hành chính hoặc vận hành bền vững.',
@@ -221,10 +221,10 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     dacBinh: 'Thái Âm Đắc/Bình (Mùi, Thân) mềm mỏng, cần chủ động hơn trong quyết định lớn.',
     hamDia: 'Thái Âm Hãm địa (Dần, Mão, Thìn, Tỵ, Ngọ) dễ ưu tư nội tâm, hay lo lắng âm thầm cho người thân.',
     keyPalaces: {
-      menh: 'Thái Âm tọa Mệnh chủ tâm hồn tinh tế, quan sát sâu, chu đáo; khi Miếu/Vượng vừa có nét thanh nhã vừa giỏi tích lũy bền.',
+      menh: 'Thái Âm tọa Mệnh chủ tâm hồn tinh tế, quan sát sâu, chu đáo; giàu nét thanh nhã nội tâm và có năng lực tích lũy bền bỉ.',
       quan_loc: 'Thái Âm cư Quan Lộc hợp nghiên cứu, tài chính – đầu tư dài hạn, bất động sản, nghệ thuật, y dược hoặc tư vấn.',
-      tai_bach: 'Thái Âm cư Tài Bạch tích lũy âm thầm, bền chắc theo thời gian, đặc biệt vượng khi hội Lộc Tồn / Hóa Lộc.',
-      phu_the: 'Thái Âm cư Phu Thê mang sắc thái dịu dàng, tinh tế; nếu Hãm gặp Hóa Kỵ dễ giữ nỗi niềm trong lòng thiếu chia sẻ thẳng.',
+      tai_bach: 'Thái Âm cư Tài Bạch tích lũy âm thầm, bền chắc theo thời gian, phù hợp chiến lược quản trị tài sản đều đặn và kín đáo.',
+      phu_the: 'Thái Âm cư Phu Thê mang sắc thái dịu dàng, tinh tế và chu đáo trong chăm sóc gia đình; nên chủ động chia sẻ cảm xúc thẳng thắn thay vì giữ kín trong lòng.',
     },
     supporting: ['Thái Dương sáng hội, Văn Xương – Văn Khúc, Lộc Tồn, Tả Hữu, Hóa Lộc / Quyền / Khoa'],
     limiting: ['Hóa Kỵ (Can Ất) khi Thái Âm Hãm gây nhạy cảm nội tâm hoặc hao hụt tài chính do cả nể', 'Kình Đà, Không Kiếp'],
@@ -246,7 +246,7 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     keyPalaces: {
       menh: 'Tham Lang tọa Mệnh đa tài, nhạy bén nhân tâm, thích cái mới; về trung hậu vận thường chuyển hóa sang chiều sâu học thuật hoặc tu dưỡng.',
       quan_loc: 'Tham Lang cư Quan Lộc hợp kinh doanh, đối ngoại, giải trí, thương mại, ngoại giao hoặc lĩnh vực đổi mới sáng tạo.',
-      tai_bach: 'Tham Lang cư Tài Bạch nhạy với cơ hội thị trường; nếu hội Hỏa/Linh Miếu địa dễ có bước ngoặt đột phá nhưng cần quản trị rủi ro giữ thành quả.',
+      tai_bach: 'Tham Lang cư Tài Bạch nhạy với cơ hội thị trường và khả năng xoay chuyển nguồn thu đa dạng; rất cần kỷ luật quản trị rủi ro để giữ trọn thành quả.',
       phu_the: 'Tham Lang cư Phu Thê đời sống tình cảm phong phú, cuốn hút; kết hôn muộn hoặc cùng chia sẻ mục tiêu phát triển sẽ bền vững hơn.',
     },
     supporting: ['Hỏa Tinh / Linh Tinh tại Thìn, Tuất, Sửu, Mùi ("Tham Hỏa / Tham Linh tương phùng")', 'Vũ Khúc (Sửu/Mùi), Hóa Lộc, Hóa Quyền'],
@@ -264,7 +264,7 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     coreAttributes: ['Tư duy phản biện & nghiên cứu gốc rễ', 'Năng lực ngôn ngữ, lập luận & thuyết trình', 'Dễ vướng thị phi lời nói khi Hãm hoặc gặp Hóa Kỵ'],
     mieuVuong: 'Cự Môn Miếu/Vượng (Dần, Thân, Mão, Dậu, Tý, Ngọ, Hợi) lập luận chặt chẽ, biến tài ăn nói và chuyên môn sâu thành uy tín ("Thạch trung ẩn ngọc" tại Tý/Ngọ khi có Khoa/Quyền/Lộc).',
     dacBinh: 'Cự Môn trung bình cần dùng chuyên môn thực chứng thay cho tranh biện hơn thua.',
-    hamDia: 'Cự Môn Hãm địa (Sửu, Mùi, Thìn, Tuất, Tỵ) dễ gặp bất đồng quan điểm, hiểu lầm câu chữ; cần Thái Dương sáng hoặc Hóa Khoa soi rọi.',
+    hamDia: 'Cự Môn Hãm địa (Sửu, Mùi, Thìn, Tuất, Tỵ) dễ gặp bất đồng quan điểm, hiểu lầm câu chữ; cần ánh sáng minh bạch, chuẩn hóa ngôn từ và chứng cứ rõ ràng.',
     keyPalaces: {
       menh: 'Cự Môn tọa Mệnh có óc quan sát tỉ mỉ, không tin điều hời hợt, giỏi lập luận; khi tu dưỡng lời nói ôn hòa sẽ trở thành chuyên gia sâu sắc.',
       quan_loc: 'Cự Môn cư Quan Lộc rất hợp luật, giảng dạy, nghiên cứu, dịch thuật, truyền thông, kiểm định hoặc tư vấn chuyên sâu.',
@@ -348,7 +348,7 @@ const MAJOR_SEEDS: readonly MajorStarSeed[] = [
     keyPalaces: {
       menh: 'Phá Quân tọa Mệnh chủ cá tính tiên phong, thẳng thắn, luôn muốn tự tay cải tiến mọi việc; thành công lớn khi học được nghệ thuật "lập sau khi phá".',
       quan_loc: 'Phá Quân cư Quan Lộc hợp R&D, tái cấu trúc doanh nghiệp, kỹ thuật sáng tạo, logistics hoặc lĩnh vực đòi hỏi đổi mới liên tục.',
-      tai_bach: 'Phá Quân cư Tài Bạch dòng tiền thường luân chuyển vào đầu tư/đổi mới trước rồi mới thu về; rất cần Lộc Tồn hoặc Hóa Lộc để tụ tài.',
+      tai_bach: 'Phá Quân cư Tài Bạch dòng tiền thường luân chuyển vào đầu tư/đổi mới trước rồi mới thu về; rất cần kỷ luật giữ nguồn tích lũy để tụ tài bền vững.',
       phu_the: 'Phá Quân cư Phu Thê dễ trải qua thử thách thấu hiểu cá tính mạnh; sự đồng hành cùng chí hướng và kết hôn khi đã chín chắn rất có lợi.',
     },
     supporting: ['Hóa Lộc (Can Quý), Hóa Quyền (Can Giáp), Tử Vi đồng cung, Lộc Tồn, Tả Hữu'],
@@ -372,8 +372,12 @@ function buildMajorKnowledgeMap(): Map<string, StarKnowledgeEntry> {
       if (seed.keyPalaces[pKey]) {
         palaceMeanings[pKey] = seed.keyPalaces[pKey]!;
       } else {
+        const cleanArch = seed.archetype
+          .replace(/Chính Đào Hoa/g, 'sức hút giao tế mạnh')
+          .replace(/Đào Hoa Thứ/g, 'sức hút cá tính mạnh');
+        const loweredArch = cleanArch.charAt(0).toLowerCase() + cleanArch.slice(1);
         palaceMeanings[pKey] =
-          `${reg.name} (${reg.nameZh}) đóng tại cung này tác động trực tiếp tới ${focus.domain}: mang đặc tính "${seed.archetype}" để ${focus.action}; mức thuận lợi phụ thuộc độ sáng (Miếu/Vượng hay Hãm) và hệ sao Tam phương tứ chính hội hợp.`;
+          `${reg.name} đóng tại cung này soi chiếu trực tiếp tới ${focus.domain}, đem lại khí chất ${loweredArch} và ${focus.action}.`;
       }
     }
 
@@ -414,7 +418,7 @@ function buildAuxiliaryKnowledge(reg: StarRegistryEntry): StarKnowledgeEntry {
     reg.group === 'luc_cat'
       ? 'trợ lực cát hóa, tăng năng lực học thuật/quý nhân và sự phối hợp nhịp nhàng'
       : reg.group === 'luc_sat'
-        ? 'tạo áp lực thử thách, đòi hỏi kỷ luật cao (nếu Đắc địa có thể rèn bản lĩnh bứt phá, nếu Hãm địa cần phòng xáo trộn)'
+        ? 'tạo áp lực thử thách và đòi hỏi bản lĩnh kỷ luật cao để chuyển hóa cọ xát thành sức bật thực tế'
         : reg.group === 'loc_ma'
           ? 'thúc đẩy dòng lưu chuyển nguồn lực, bổng lộc thực chất hoặc dịch chuyển năng động'
           : reg.group === 'tu_hoa'

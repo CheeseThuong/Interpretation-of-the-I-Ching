@@ -19,6 +19,7 @@ import type {
   AnnualDomainKey,
   AnnualDomainPack,
   AnnualStarPlacement,
+  ChartSynthesisGraph,
   DoubleStarResonance,
   PalaceElementDynamics,
   PalaceExtendedContext,
@@ -341,4 +342,5 @@ export interface ZiWeiChart {
   doubleStarResonances?: DoubleStarResonance[];
   flyingStarsByPalace?: Record<PalaceKey, PalaceFlyingStars>;
   annualDomainPacks?: Record<AnnualDomainKey, AnnualDomainPack>;
+  chartSynthesisGraph?: ChartSynthesisGraph;
 }

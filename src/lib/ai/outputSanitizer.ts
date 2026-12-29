@@ -32,8 +32,9 @@ export function sanitizeAiDisplayMarkdown(raw: string): string {
     text = text.replace(re, '');
   }
 
-  // Remove empty blockquote lines left after stripping system banners
+  // Remove empty parentheses `()` & empty blockquote lines left after stripping system banners
   text = text
+    .replace(/\s*\(\s*\)/g, '')
     .replace(/^>\s*$/gm, '')
     // Collapse accidental double spaces inside lines (keep markdown indentation)
     .replace(/([^\n ]) {2,}/g, '$1 ')

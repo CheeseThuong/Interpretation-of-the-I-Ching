@@ -9,6 +9,10 @@ import {
   computeZiWeiDeepAnalytics,
   type AnnualDomainKey,
 } from '../ziwei/deepAnalytics.js';
+import {
+  buildPalaceAllowedStars,
+  cleanZiWeiDisplayText,
+} from '../ziwei/formattingAndAllowlist.js';
 import { STARS_REGISTRY } from '../ziwei/stars.registry.js';
 import type { RagCitation } from '../../types/rag.js';
 
@@ -279,6 +283,8 @@ const NON_STAR_PHRASES_TO_STRIP: readonly string[] = [
   'Cung Phúc Đức',
   'cung Phúc Đức',
   'cung Quan Phủ',
+  'Chính Đào Hoa',
+  'Đào Hoa Thứ',
 ];
 
 const HYPOTHETICAL_BRIGHTNESS_PATTERNS: readonly RegExp[] = [
@@ -313,75 +319,81 @@ export function validateZiWeiOutput(
   const warnings: string[] = [];
   const analytics = chart.deepAnalytics ?? computeZiWeiDeepAnalytics(chart);
 
-  // 1. Build expanded star allowlist (natal + borrowed + rulers + annual stars + Song Tinh)
-  const allowedStars = new Set<string>([chart.menhChu, chart.thanChu]);
-  const scopedPalaces =
-    options?.palaceKey && (options.mode === 'palace_deep' || options.mode === 'menh_palace')
-      ? (() => {
-          const target = chart.palaces.find((p) => p.palaceKey === options.palaceKey);
-          if (!target) return chart.palaces;
-          const flight = analytics.flyingStarsByPalace[target.palaceKey];
-          const allowedKeys = new Set<PalaceKey>([
-            target.palaceKey,
-            flight.locTo.targetPalaceKey,
-            flight.quyenTo.targetPalaceKey,
-            flight.khoaTo.targetPalaceKey,
-            flight.kyTo.targetPalaceKey,
-          ]);
-          const allowedBranches = new Set<number>([
-            target.branchIdx,
-            ...target.trineBranchIndices,
-            target.oppositeBranchIndex,
-            target.sixHarmonyBranchIndex,
-            ...target.flankingBranchIndices,
-          ]);
-          // Legitimate domain cross-references for specific palaces
-          if (target.palaceKey === 'phu_the') {
-            allowedKeys.add('menh');
-            allowedKeys.add('phuc_duc');
-            allowedKeys.add('tu_tuc');
-          } else if (target.palaceKey === 'tai_bach') {
-            allowedKeys.add('huynh_de');
-            allowedKeys.add('phuc_duc');
-          } else if (target.palaceKey === 'menh') {
-            allowedKeys.add('tat_ach');
-          }
-          return chart.palaces.filter(
-            (p) => allowedBranches.has(p.branchIdx) || allowedKeys.has(p.palaceKey),
-          );
-        })()
-      : chart.palaces;
+  // 1. Build strict star allowlist scoped to allowedStars(P) for single-palace modes
+  //    or full chart for overview/temporal modes.
+  const isPalaceScoped =
+    Boolean(options?.palaceKey) &&
+    (options?.mode === 'palace_deep' || options?.mode === 'menh_palace');
 
-  for (const p of scopedPalaces) {
-    for (const s of p.stars) allowedStars.add(s.name);
-    for (const b of p.borrowedMajorStars ?? []) allowedStars.add(b.name);
-  }
-  // Always allow all computed annual stars & their base names from the active target year
-  for (const a of analytics.annualStars) {
-    allowedStars.add(a.name);
-    allowedStars.add(a.baseStarName);
-    if (a.targetStarName) allowedStars.add(a.targetStarName);
-  }
-  // Always allow natal star names of active Song Tinh pairs
-  for (const ds of analytics.doubleStarResonances) {
-    allowedStars.add(ds.natalStar);
-    allowedStars.add(ds.annualStar);
+  const allowedStars = new Set<string>();
+  const phiTinhTargetStars = new Set<string>();
+
+  if (isPalaceScoped && options?.palaceKey) {
+    const scope = buildPalaceAllowedStars(chart, options.palaceKey, analytics.annualStars);
+    for (const st of scope.allowedStars) allowedStars.add(st);
+    // In Block 5 (Phi Tinh Tứ Hóa), the 4 exact transformation target stars from palace P's stem are valid
+    const flight = analytics.flyingStarsByPalace[options.palaceKey];
+    for (const arrow of [flight.locTo, flight.quyenTo, flight.khoaTo, flight.kyTo]) {
+      phiTinhTargetStars.add(arrow.starName);
+    }
+    // Also allow active Song Tinh stars touching this palace
+    for (const ds of analytics.doubleStarResonances) {
+      if (
+        ds.activatedPalaceKey === options.palaceKey ||
+        ds.natalPalaceKey === options.palaceKey
+      ) {
+        allowedStars.add(ds.natalStar);
+        allowedStars.add(ds.annualStar);
+      }
+    }
+  } else {
+    allowedStars.add(chart.menhChu);
+    allowedStars.add(chart.thanChu);
+    for (const p of chart.palaces) {
+      for (const s of p.stars) allowedStars.add(s.name);
+      for (const b of p.borrowedMajorStars ?? []) allowedStars.add(b.name);
+    }
+    for (const a of analytics.annualStars) {
+      allowedStars.add(a.name);
+      allowedStars.add(a.baseStarName);
+      if (a.targetStarName) allowedStars.add(a.targetStarName);
+    }
+    for (const ds of analytics.doubleStarResonances) {
+      allowedStars.add(ds.natalStar);
+      allowedStars.add(ds.annualStar);
+    }
   }
 
   const allowedDoubleStars = new Set<string>(
     analytics.doubleStarResonances.map((r) => r.pairName),
   );
 
-  // Strip explicit "Lưu <Star>" and non-star school/ring/palace phrases before checking natal-only stars
-  let textWithoutAnnualMentions = content;
-  for (const phrase of NON_STAR_PHRASES_TO_STRIP) {
-    textWithoutAnnualMentions = textWithoutAnnualMentions.split(phrase).join('');
-  }
-  for (const annLabel of KNOWN_ANNUAL_STAR_LABELS) {
-    if (allowedStars.has(annLabel)) {
-      textWithoutAnnualMentions = textWithoutAnnualMentions.split(annLabel).join('');
+  // For single-palace mode, separate Blocks 1–4 from Block 5 (Phi Tinh) so Block 5 target stars
+  // NEVER leak into Blocks 1–4 as fake resident/rescue stars!
+  const stripNonStarPhrases = (text: string): string => {
+    let cleaned = text;
+    for (const phrase of NON_STAR_PHRASES_TO_STRIP) {
+      cleaned = cleaned.split(phrase).join('');
+    }
+    for (const annLabel of KNOWN_ANNUAL_STAR_LABELS) {
+      if (allowedStars.has(annLabel)) {
+        cleaned = cleaned.split(annLabel).join('');
+      }
+    }
+    return cleaned;
+  };
+
+  let blocks1to4Text = content;
+  let block5Text = '';
+  if (isPalaceScoped) {
+    const b5Idx = content.search(/^##\s*5\.\s*Phân tích Phi Tinh/im);
+    if (b5Idx !== -1) {
+      blocks1to4Text = content.slice(0, b5Idx);
+      block5Text = content.slice(b5Idx);
     }
   }
+  const cleanBlocks1to4 = stripNonStarPhrases(blocks1to4Text);
+  const cleanBlock5 = stripNonStarPhrases(block5Text);
 
   const containsWholePhrase = (haystack: string, needle: string): boolean => {
     let idx = haystack.indexOf(needle);
@@ -398,7 +410,11 @@ export function validateZiWeiOutput(
 
   const hallucinatedStars: string[] = [];
   for (const starName of ALL_CANONICAL_NATAL_STARS) {
-    if (!allowedStars.has(starName) && containsWholePhrase(textWithoutAnnualMentions, starName)) {
+    const in1to4 = containsWholePhrase(cleanBlocks1to4, starName);
+    const in5 = block5Text ? containsWholePhrase(cleanBlock5, starName) : false;
+    if (in1to4 && !allowedStars.has(starName)) {
+      hallucinatedStars.push(starName);
+    } else if (in5 && !allowedStars.has(starName) && !phiTinhTargetStars.has(starName)) {
       hallucinatedStars.push(starName);
     }
   }
@@ -475,7 +491,7 @@ export function validateZiWeiOutput(
   }
 
   const fatalisticMatches: string[] = [];
-  let sanitizedText = content;
+  let sanitizedText = cleanZiWeiDisplayText(content);
   for (const re of FATALISTIC_PATTERNS) {
     const hits = sanitizedText.match(re);
     if (hits && hits.length > 0) {

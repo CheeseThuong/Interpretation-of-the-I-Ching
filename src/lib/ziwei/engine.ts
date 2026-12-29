@@ -788,6 +788,7 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
   draftChart.doubleStarResonances = deepAnalytics.doubleStarResonances;
   draftChart.flyingStarsByPalace = deepAnalytics.flyingStarsByPalace;
   draftChart.annualDomainPacks = deepAnalytics.annualDomainPacks;
+  draftChart.chartSynthesisGraph = deepAnalytics.chartSynthesisGraph;
 
   draftChart.validationReport = validateZiWeiChart(draftChart);
   return draftChart;

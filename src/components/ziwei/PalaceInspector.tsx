@@ -300,10 +300,10 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     void runAiTask({
       mode: 'chart_overview',
       subKey: 'full_chart_overview',
-      scopeTitle: 'Tổng Quan Toàn Lá Số',
+      scopeTitle: 'Tổng Hợp Toàn Lá Số',
       contextMarkdown: buildChartOverviewContext(chart),
       userRequest:
-        'Hãy viết bài Tổng quan toàn bộ lá số cả cuộc đời (Mệnh – Thân – Cục, cách cục chủ đạo, 4 trục lớn Sự nghiệp – Tài lộc – Tình duyên – Phúc đức/Sức khỏe, điểm mạnh cốt lõi, điểm nghẽn lớn nhất và chiến lược sống dài hạn).',
+        'Hãy viết bài Tổng hợp toàn bộ lá số theo đúng 5 khối liên kết mạch lạc: (1) Chân dung Cốt lõi & Trục Mệnh – An Thân; (2) Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn; (3) Liên kết 3 cụm trục đời sống & 6 trục đối cung; (4) Bản đồ Nhân quả Phi Tinh Toàn Lá Số (điểm tụ Lộc/Khoa vs điểm tụ Kỵ); (5) Tổng hợp Vận hạn năm xem và 3–5 chiến lược hành động cụ thể.',
       forceRefresh,
     });
 

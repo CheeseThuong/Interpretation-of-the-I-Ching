@@ -22,6 +22,8 @@ import {
   buildAllAnnualPillarsFallbackMarkdown,
   buildAnnualPillarFallbackMarkdown,
   buildDeepPalaceFallbackMarkdown,
+  buildFullChartSynthesisFallbackMarkdown,
+  cleanZiWeiDisplayText,
   type AnnualDomainKey,
   type PalaceKey,
   type ZiWeiChart,
@@ -1078,11 +1080,13 @@ export async function runOfflineSmartRagSynthesis(params: {
   const ragQuery = `${params.title} ${params.userRequest.slice(0, 120)}`;
   const ragChunks = await retrieveCleanRag(ragQuery, domainMap[params.mode]);
 
-  // 2. Synthesize structured Markdown (prefer 5-layer SSOT chart synthesizer whenever chart is provided!)
+  // 2. Synthesize structured Markdown (prefer 6-layer SSOT chart synthesizer whenever chart is provided!)
   let rawMarkdown: string;
   switch (params.mode) {
     case 'chart_overview':
-      rawMarkdown = buildOverviewMarkdown(params.contextMarkdown, ragChunks);
+      rawMarkdown = params.chart
+        ? buildFullChartSynthesisFallbackMarkdown(params.chart)
+        : buildOverviewMarkdown(params.contextMarkdown, ragChunks);
       break;
     case 'menh_palace':
       rawMarkdown = params.chart
@@ -1100,14 +1104,27 @@ export async function runOfflineSmartRagSynthesis(params: {
     case 'star_focus':
       rawMarkdown = buildPalaceDeepMarkdown(params.contextMarkdown, params.title, ragChunks);
       break;
-    case 'report_chapter':
-      rawMarkdown = buildReportChapterMarkdown(
-        params.contextMarkdown,
-        params.title,
-        params.userRequest,
-        ragChunks,
-      );
+    case 'report_chapter': {
+      const chapterPalaceKey = params.palaceKey ?? inferPalaceKeyFromTitle(params.title);
+      if (params.chart && chapterPalaceKey) {
+        const palaceMd = buildDeepPalaceFallbackMarkdown(params.chart, chapterPalaceKey);
+        if (/chương\s*12|tổng kết/i.test(params.title)) {
+          rawMarkdown = `${palaceMd}\n\n---\n\n# Tổng Hợp Chiến Lược Toàn Lá Số\n\n${buildFullChartSynthesisFallbackMarkdown(params.chart)}`;
+        } else {
+          rawMarkdown = palaceMd;
+        }
+      } else if (params.chart && /tổng quan|tổng hợp/i.test(`${params.title} ${params.userRequest}`)) {
+        rawMarkdown = buildFullChartSynthesisFallbackMarkdown(params.chart);
+      } else {
+        rawMarkdown = buildReportChapterMarkdown(
+          params.contextMarkdown,
+          params.title,
+          params.userRequest,
+          ragChunks,
+        );
+      }
       break;
+    }
     case 'annual_pillar':
       rawMarkdown = params.chart
         ? buildAnnualPillarFallbackMarkdown(
@@ -1147,7 +1164,7 @@ export async function runOfflineSmartRagSynthesis(params: {
       break;
   }
 
-  const clean = sanitizeAiDisplayMarkdown(rawMarkdown);
+  const clean = cleanZiWeiDisplayText(sanitizeAiDisplayMarkdown(rawMarkdown));
 
   // 3. Smooth progressive streaming reveal (~350ms total in browser, instant in Node/Vitest)
   if (params.onDelta) {

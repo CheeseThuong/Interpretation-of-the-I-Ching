@@ -872,16 +872,16 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   mode="chart_overview"
                   scopeId={activeChart.chartId}
                   subKey="full_chart_overview"
-                  title={`Tổng Quan Toàn Lá Số — ${activeChart.input.fullName || 'Mệnh chủ'}`}
-                  subtitle="Phân tích bức tranh toàn cảnh cuộc đời dựa trên tương quan Mệnh – Thân – Cục, Tam Phương Tứ Chính, Cách cục chủ đạo, 4 trục Sự nghiệp – Tài lộc – Tình duyên – Phúc đức/Sức khỏe và chiến lược sống dài hạn."
-                  buttonLabel="Luận Tổng Quan Lá Số"
+                  title={`Tổng Hợp Toàn Lá Số — ${activeChart.input.fullName || 'Mệnh chủ'}`}
+                  subtitle="Tổng hợp toàn bàn theo 5 khối liên kết: Chân dung Mệnh – An Thân, Điểm sáng & Điểm yếu nhất, 6 trục đối cung kéo đẩy nhau, Bản đồ Điểm tụ Phi Tinh toàn bàn và Chiến lược vận hạn năm xem."
+                  buttonLabel="Luận Tổng Hợp Toàn Lá Số"
                   profileId={activeProfileId ?? undefined}
                   chartId={activeChart.chartId}
                   chart={activeChart}
                   targetYear={activeChart.annualLayer.targetYear}
                   buildContext={() => buildChartOverviewContext(activeChart)}
                   postProcessText={(raw) => validateEightStepOutput(activeChart, raw).sanitizedText}
-                  userRequest="Hãy viết bài Tổng quan toàn bộ lá số cả cuộc đời bằng tiếng Việt mạch lạc, giải thích ngọn ngành cơ chế nhân – quả, làm rõ Mệnh – Thân – Cục, Cách cục chủ đạo, 4 trục lớn của đời người, điểm mạnh cốt lõi, điểm nghẽn lớn nhất và chiến lược sống dài hạn."
+                  userRequest="Hãy viết bài Tổng hợp toàn bộ lá số theo đúng 5 khối liên kết mạch lạc: (1) Chân dung Cốt lõi & Trục Mệnh – An Thân; (2) Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn; (3) Liên kết 3 cụm trục đời sống & 6 trục đối cung; (4) Bản đồ Nhân quả Phi Tinh Toàn Lá Số (điểm tụ Lộc/Khoa vs điểm tụ Kỵ); (5) Tổng hợp Vận hạn năm xem và 3–5 chiến lược hành động cụ thể."
                 />
               )}
 

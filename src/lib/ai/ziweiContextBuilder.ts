@@ -86,9 +86,35 @@ function formatChartHeader(chart: ZiWeiChart): string {
     .join('\n');
 }
 
-/** CHỨC NĂNG 1: Tổng quan toàn lá số (KHÔNG nhầm sang cung Mệnh). */
+/** CHỨC NĂNG 1: Tổng hợp toàn lá số (gồm Khung nền, An Thân, 6 Trục đối cung, Cung đẹp/yếu & Điểm tụ Phi Tinh). */
 export function buildChartOverviewContext(chart: ZiWeiChart): string {
-  const lines: string[] = [formatChartHeader(chart), '', 'CÁCH CỤC ĐÃ XÁC NHẬN TRÊN LÁ SỐ:'];
+  const analytics = chart.deepAnalytics ?? computeZiWeiDeepAnalytics(chart);
+  const syn = analytics.chartSynthesisGraph;
+
+  const lines: string[] = [
+    formatChartHeader(chart),
+    '',
+    'KHUNG NỀN & TRỤC AN THÂN TOÀN BÀN:',
+    `- Âm Dương: ${syn.foundation.amDuongLy} | Cục–Mệnh: ${syn.foundation.cucMenhSummary}`,
+    `- ${syn.foundation.menhChuSummary} | ${syn.foundation.thanChuSummary}`,
+    `- AN THÂN (HẬU VẬN): ${syn.foundation.bodyPalace.headline} — ${syn.foundation.bodyPalace.midLifeShift}`,
+    `- Tuần tại: ${syn.foundation.tuanPalaces.join(', ')} | Triệt tại: ${syn.foundation.trietPalaces.join(', ')}`,
+    '',
+    'TOP CUNG ĐẸP NHẤT & CUNG YẾU NHẤT TOÀN BÀN:',
+    ...syn.strongestPalaces.map((p) => `- [ĐẸP] Cung ${p.palaceName} (${p.branch}): ${p.headline}. ${p.evidenceSummary}`),
+    ...syn.weakestPalaces.map((p) => `- [YẾU/ÁP LỰC] Cung ${p.palaceName} (${p.branch}): ${p.headline}. ${p.evidenceSummary}`),
+    '',
+    'ĐÁNH GIÁ 6 TRỤC ĐỐI CUNG:',
+    ...syn.sixAxes.map((ax) => `- ${ax.title} [${ax.dynamicLabel}]: ${ax.axisNarrativeVi}`),
+    '',
+    'BẢN ĐỒ ĐIỂM TỤ PHI TINH TOÀN BÀN:',
+    '- Điểm tụ sinh lực (nhận nhiều Lộc/Khoa nhất):',
+    ...syn.phiTinhConvergence.vitalityHubs.map((h) => `  + ${h.summaryVi}`),
+    '- Điểm nghẽn cần gỡ (nhận nhiều Hóa Kỵ nhất):',
+    ...syn.phiTinhConvergence.bottleneckHubs.map((h) => `  + ${h.summaryVi}`),
+    '',
+    'CÁCH CỤC ĐÃ XÁC NHẬN TRÊN LÁ SỐ:',
+  ];
   if (chart.patterns.length > 0) {
     for (const pat of chart.patterns) {
       lines.push(`- ${pat.name} (${pat.statusLabel}): ${pat.summary}`);
@@ -141,9 +167,18 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
     '',
     `CUNG TRỌNG TÂM CẦN LUẬN CHUYÊN SÂU: CUNG ${sub.target.palaceName.toUpperCase()}`,
     formatPalaceLine(sub.target),
+    ...(pCtx.isBodyPalace && pCtx.bodyPalaceFocus
+      ? [
+          `- TRỌNG TÂM AN THÂN (HẬU VẬN): ${pCtx.bodyPalaceFocus.headline} — ${pCtx.bodyPalaceFocus.midLifeShift} ${pCtx.bodyPalaceFocus.strategicMeaning}`,
+        ]
+      : []),
+    `- Lăng kính đời thực (Domain Lens): ${pCtx.domainLens.domainTitle} — ${pCtx.domainLens.lensSummary}`,
+    `- Kỷ luật lời khuyên cho cung này: ${pCtx.domainLens.adviceDiscipline}`,
     `- Vai trò chính & mở rộng của cung: ${pCtx.extendedRoles.primaryRole} | Mở rộng: ${pCtx.extendedRoles.shortRole}`,
     `- Độ sáng thực tế Chính tinh: ${pCtx.majorStars.length > 0 ? pCtx.majorStars.map((m) => `${m.name}: ${m.brightnessLabel} (hành ${m.element})`).join('; ') : `Vô Chính Diệu (mượn đối cung ${pCtx.relations.xungChieu.palaceName}: ${pCtx.borrowedMajorStars.map((b) => `${b.name} ${b.brightnessLabel}`).join(', ') || 'không có'})`}`,
     `- Phụ tinh phân nhóm: Cát/Phúc thiện tinh [${pCtx.auxiliaryGroups.auspiciousAndRescue.join(', ') || '—'}] | Sát/Bại tinh [${pCtx.auxiliaryGroups.maleficAndChallenging.join(', ') || '—'}] | Đào hoa/Dịch chuyển [${pCtx.auxiliaryGroups.romanceAndMobility.join(', ') || '—'}]`,
+    `- RESCUE_STARS hợp lệ trong cụm cung (CHỈ dùng sao trong danh sách này cho Khối 4): ${pCtx.rescueStars.join(', ') || 'Không có Phúc thiện tinh lớn tụ trực tiếp'}`,
+    `- ALLOWLIST sao cụm 7 cung (không nhắc sao ngoài danh sách ở Khối 1–4): ${pCtx.allowedStars.join(', ')}`,
     `- Vòng Tràng Sinh: Đất ${pCtx.trangSinhStage.name} (${pCtx.trangSinhStage.meaningVi})${pCtx.trangSinhStage.contrastWarning ? ` | Lưu ý nội lực: ${pCtx.trangSinhStage.contrastWarning}` : ''}`,
     pCtx.tuanTrietNote ? `- Tuần/Triệt: ${pCtx.tuanTrietNote}` : '- Tuần/Triệt: Không án ngữ trực tiếp.',
     `- Ngũ hành Địa Chi (${elemDyn.branch} · ${elemDyn.branchElement}) ↔ Sao: ${elemDyn.summaryVi}`,
@@ -173,6 +208,12 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
     `HAI CUNG GIÁP KỀ: ${sub.flanking[0].palaceName} (${sub.flanking[0].branch}) và ${sub.flanking[1].palaceName} (${sub.flanking[1].branch})${pCtx.relations.giapNotes.length > 0 ? ` — ${pCtx.relations.giapNotes.join(' ')}` : ''}`,
     '',
     `MA TRẬN PHI TINH TỨ HÓA TỪ CAN BẢN CUNG (CAN ${flight.sourceStem} · CUNG ${flight.sourcePalaceName.toUpperCase()}):`,
+    ...(flight.multiArrowTargets.length > 0
+      ? flight.multiArrowTargets.map(
+          (m) =>
+            `- [MULTI_ARROW_TARGET] ${m.transformations.join(' + ')} (${m.starNames.join(', ')}) cùng nhập Cung ${m.targetPalaceName} (${m.targetBranch}) — ${m.combinedPatternLabel}: ${m.combinedCausalVi}`,
+        )
+      : []),
     `- ${flight.locTo.causalSummaryVi}`,
     `- ${flight.quyenTo.causalSummaryVi}`,
     `- ${flight.khoaTo.causalSummaryVi}`,

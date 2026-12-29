@@ -975,10 +975,11 @@ export const EightStepInterpretationView: React.FC<EightStepInterpretationViewPr
             buttonLabel="Tổng hợp Luận giải Toàn diện 8 Bước"
             profileId={profileId}
             chartId={chart.chartId}
+            chart={chart}
             targetYear={chart.annualLayer.targetYear}
             buildContext={() => buildEightStepSynthesisContext(chart)}
             postProcessText={(raw) => validateEightStepOutput(chart, raw).sanitizedText}
-            userRequest="Dựa đúng trên dữ kiện 8 bước đã được tiền xử lý (tuyệt đối không thêm sao ngoài lá số và không dùng lời khẳng định định mệnh cực đoan), hãy viết bài tổng hợp chiến lược đời sống và định hướng năm hiện tại theo 4 phần: (1) Tổng quan cốt lõi, (2) Điểm mạnh & Điểm cần rèn ở 9 lĩnh vực, (3) Dòng chuyển hóa Tứ Hóa & Điểm hội tụ vận hạn năm nay, (4) Kế hoạch hành động thiết thực 12 tháng tới."
+            userRequest="Hãy viết bài Tổng hợp toàn bộ lá số theo đúng 5 khối liên kết mạch lạc: (1) Chân dung Cốt lõi & Trục Mệnh – An Thân; (2) Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn; (3) Liên kết 3 cụm trục đời sống & 6 trục đối cung; (4) Bản đồ Nhân quả Phi Tinh Toàn Lá Số (điểm tụ Lộc/Khoa vs điểm tụ Kỵ); (5) Tổng hợp Vận hạn năm xem và 3–5 chiến lược hành động cụ thể."
           />
 
           {/* Plain-Language Glossary Accordion */}

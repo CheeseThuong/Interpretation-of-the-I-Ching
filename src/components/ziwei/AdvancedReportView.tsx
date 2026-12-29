@@ -342,6 +342,8 @@ export const AdvancedReportView: React.FC<AdvancedReportViewProps> = ({
           title: spec.title,
           profileId,
           chartId: chart.chartId,
+          chart,
+          palaceKey: spec.palaceKey,
           targetYear: chart.annualLayer.targetYear,
           contextMarkdown: promptInput.contextMarkdown,
           userRequest: promptInput.userRequest,
@@ -398,7 +400,7 @@ export const AdvancedReportView: React.FC<AdvancedReportViewProps> = ({
         return null;
       }
     },
-    [buildChapterInput, summarySoFar, scopeId, profileId, chart.chartId, chart.annualLayer.targetYear],
+    [buildChapterInput, summarySoFar, scopeId, profileId, chart],
   );
 
   /**

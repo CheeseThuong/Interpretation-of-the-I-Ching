@@ -71,8 +71,8 @@ export const ZIWEI_DEEP_RAG_CORPUS: readonly ZiWeiDeepRagEntry[] = [
       'Trong tình cảm hoặc tài chính dễ phát sinh bước ngoặt đột ngột (yêu nhanh/chốt nhanh hoặc phát sinh khoản chi ngoài dự tính).',
     ],
     mitigationActions: [
-      'Luôn duy trì quỹ dự phòng độc lập ít nhất 6 tháng chi phí và quy tắc rà soát 24 giờ trước quyết định lớn.',
-      'Hướng năng lượng đột phá vào đổi mới công nghệ, kinh doanh hoặc học kỹ năng mới thay vì đánh cược tài chính.',
+      'Duy trì quy tắc tạm dừng 24 giờ để rà soát kỹ dữ kiện thực tế trước mỗi bước ngoặt hoặc quyết định đột xuất.',
+      'Chủ động phân chia mục tiêu thành từng chặng nhỏ có giới hạn an toàn thay vì phản ứng bốc đồng theo cảm hứng nhất thời.',
     ],
   },
   {
@@ -151,8 +151,8 @@ export const ZIWEI_DEEP_RAG_CORPUS: readonly ZiWeiDeepRagEntry[] = [
       'Tính cách bên ngoài có thể quyết liệt nhưng sâu bên trong trọng nghĩa khí, không làm điều trái lương tâm.',
     ],
     mitigationActions: [
-      'Càng giữ sự tử tế, minh bạch và chủ động giúp đỡ cộng sự khi thuận lợi thì lực cứu giải của Phúc Thiện Tinh càng ứng nghiệm rõ lúc khó khăn.',
-      'Không bỏ qua bước kiểm tra rủi ro kỹ thuật dù có cát tinh trợ lực.',
+      'Giữ thái độ ôn hòa, minh bạch và ứng xử có chừng mực ngay từ lúc thuận lợi để duy trì sự tin cậy và nâng đỡ bền vững.',
+      'Luôn đối chiếu kỹ thực tế và chuẩn bị phương án dự phòng hợp lý, không chủ quan dù có cát tinh trợ lực.',
     ],
   },
   {
