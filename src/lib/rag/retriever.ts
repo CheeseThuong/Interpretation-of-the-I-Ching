@@ -375,6 +375,14 @@ export interface RagSearchOptions {
   author?: string;
   tier?: number;
   category?: 'iching_core' | 'classical_reference';
+  palace?: string;
+  star?: string;
+  brightness?: string;
+  ziweiCategory?: string;
+  formation?: string;
+  flyingStar?: string;
+  annualStar?: string;
+  domainGroup?: string;
   page?: number;
   pageSize?: number;
   topK?: number;
@@ -452,6 +460,34 @@ export async function searchRagCorpus(options: RagSearchOptions): Promise<RagSea
       }
     }
     if (options.tier && ch.tier !== options.tier) return false;
+    if (options.palace && ch.palace && ch.palace !== 'all') {
+      if (normalizeVietnamese(ch.palace) !== normalizeVietnamese(options.palace)) return false;
+    }
+    if (options.star) {
+      const targetStar = normalizeVietnamese(options.star);
+      const starsList = [...(ch.star ? [ch.star] : []), ...(ch.stars ?? [])].map((s) =>
+        normalizeVietnamese(s),
+      );
+      if (starsList.length > 0 && !starsList.includes(targetStar)) return false;
+    }
+    if (options.brightness && ch.brightness && ch.brightness !== 'all' && ch.brightness !== options.brightness) {
+      return false;
+    }
+    if (options.ziweiCategory && ch.ziwei_category && ch.ziwei_category !== options.ziweiCategory) {
+      return false;
+    }
+    if (options.formation && ch.formation) {
+      if (!normalizeVietnamese(ch.formation).includes(normalizeVietnamese(options.formation))) return false;
+    }
+    if (options.flyingStar && ch.flying_star) {
+      if (!normalizeVietnamese(ch.flying_star).includes(normalizeVietnamese(options.flyingStar))) return false;
+    }
+    if (options.annualStar && ch.annual_star) {
+      if (!normalizeVietnamese(ch.annual_star).includes(normalizeVietnamese(options.annualStar))) return false;
+    }
+    if (options.domainGroup && ch.domain_group && ch.domain_group !== 'all' && ch.domain_group !== options.domainGroup) {
+      return false;
+    }
     return true;
   };
 

@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer as createViteServer } from 'vite';
 import {
   buildZiWeiEnrichmentChunks,
   buildMeiHuaEnrichmentChunks,
@@ -410,17 +411,104 @@ function sha256Hex(str) {
   return crypto.createHash('sha256').update(str, 'utf8').digest('hex');
 }
 
-function main() {
+async function loadExpandedZiWeiKbChunks() {
+  const vite = await createViteServer({
+    root: ROOT,
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+  });
+  try {
+    const mod = await vite.ssrLoadModule('/src/lib/ziwei/deepKnowledgeRag.ts');
+    const corpus = mod.ZIWEI_DEEP_RAG_CORPUS || [];
+    return corpus.map((entry) => {
+      const contentVi = [
+        entry.content,
+        entry.practicalScenarios?.length ? `Tình huống thực tế: ${entry.practicalScenarios.join(' ')}` : '',
+        entry.mitigationActions?.length ? `Ứng xử & chế hóa: ${entry.mitigationActions.join(' ')}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const keywords = Array.from(
+        new Set(
+          [
+            ...(entry.stars || []),
+            entry.star,
+            entry.palace !== 'all' ? entry.palace : '',
+            entry.formation,
+            entry.annual_star,
+            entry.flying_star,
+            entry.category,
+            'tử vi nam phái',
+          ].filter(Boolean),
+        ),
+      );
+      const contentHash = crypto
+        .createHash('sha256')
+        .update(`${entry.id}|${entry.title}|${contentVi}`)
+        .digest('hex')
+        .slice(0, 16);
+      return {
+        id: entry.id,
+        source_book: 'Tử Vi Đẩu Số Nam Phái — Kho Tri Thức 6 Lớp Đầy Đủ 12 Cung',
+        chapter: `Kho Tử Vi · ${entry.category}`,
+        title: entry.title,
+        content_zh: entry.topic,
+        content_vi: contentVi,
+        keywords,
+        category: 'classical_reference',
+        dataset_id: 'ziwei_namphai_6layer_kb',
+        collection: '紫微斗數十二宮實戰全庫',
+        collection_vi: 'Kho Tri Thức Tử Vi Nam Phái 12 Cung & Tứ Hóa',
+        tier: 1,
+        author: 'Hệ Tri Thức Chu Dịch Thư Viện (Nam Phái)',
+        dynasty: 'Truyền thống Việt Nam',
+        genre: 'metaphysics_rule',
+        domains: ['ziwei'],
+        evidence_role: 'DIRECT_RULE_SOURCE',
+        normalized_text: `${entry.title} ${entry.topic} ${contentVi} ${keywords.join(' ')}`,
+        license: 'Chu Dịch Thư Viện Curated Academic Reference',
+        verification_status: 'curated_core',
+        translation_status: 'verified_curated',
+        content_hash: contentHash,
+        parser_version: '7.0.0',
+        chunking_version: '7.0.0',
+        topic: entry.topic,
+        star: entry.star,
+        stars: entry.stars,
+        palace: entry.palace,
+        brightness: entry.brightness,
+        ziwei_category: entry.category,
+        formation: entry.formation,
+        flying_star: entry.flying_star,
+        annual_star: entry.annual_star,
+        domain_group: entry.domain_group,
+        knowledge_type: entry.type,
+      };
+    });
+  } finally {
+    await vite.close();
+  }
+}
+
+async function main() {
   if (!fs.existsSync(CORPUS_PATH)) {
     throw new Error(`Missing corpus at ${CORPUS_PATH}`);
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const rawCorpus = JSON.parse(fs.readFileSync(CORPUS_PATH, 'utf8'));
+  const expandedZiWeiChunks = await loadExpandedZiWeiKbChunks();
+  const seenZiWeiIds = new Set();
   const ziweiMetaphysicsChunks = [
     ...buildZiWeiMetaphysicsChunks(),
     ...buildZiWeiEnrichmentChunks(),
-  ];
+    ...expandedZiWeiChunks,
+  ].filter((c) => {
+    if (seenZiWeiIds.has(c.id)) return false;
+    seenZiWeiIds.add(c.id);
+    return true;
+  });
 
   const ichingChunks = [...buildMeiHuaEnrichmentChunks()];
   const confucianChunks = [...buildQiMenEnrichmentChunks()];
@@ -566,4 +654,7 @@ function main() {
   }
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

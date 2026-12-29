@@ -127,8 +127,15 @@ export interface ClassicalRagChunk {
   translation_status?: 'verified_curated' | 'ai_generated_cached' | 'untranslated';
   // Structured ZiWei deep knowledge filter metadata
   topic?: string;
+  star?: string;
   stars?: string[];
   palace?: string;
+  brightness?: string;
+  ziwei_category?: string;
+  formation?: string;
+  flying_star?: string;
+  annual_star?: string;
+  domain_group?: string;
   knowledge_type?: string;
 }
 
