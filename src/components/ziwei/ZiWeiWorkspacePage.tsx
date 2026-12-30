@@ -7,11 +7,14 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Command,
   Compass,
   Download,
   FileText,
   History,
   Image as ImageIcon,
+  Keyboard,
   Layers,
   LayoutGrid,
   Maximize2,
@@ -19,6 +22,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  RotateCcw,
   Save,
   Scale,
   ShieldCheck,
@@ -35,13 +39,20 @@ import {
   buildFullNatalReport,
   calculateZiWeiChart,
   exportReportToMarkdown,
+  getLifespanYearBounds,
+  getVietnamCurrentYearMonth,
   validateEightStepOutput,
   type PalaceKey,
   type PlacedStar,
   type ZiWeiChart,
   type ZiWeiChartInput,
 } from '@/lib/ziwei';
-import { CANH_GIO_LIST } from '@/lib/calendar';
+import {
+  CANH_GIO_LIST,
+  getMonthPillarFromBranch,
+  getYearPillar,
+  hourToBranchIndex,
+} from '@/lib/calendar';
 import {
   ensureDeviceCacheReady,
   listProfiles,
@@ -55,6 +66,15 @@ import {
   buildChartOverviewContext,
   buildMenhPalaceContext,
 } from '@/lib/ai/ziweiContextBuilder';
+import {
+  useKeyboardShortcuts,
+  type ChartLayerShortcutKey,
+  type PalaceArrowDirection,
+} from '@/hooks/useKeyboardShortcuts';
+import {
+  CommandPaletteModal,
+  KeyboardShortcutsHelpModal,
+} from '@/components/ui/CommandPaletteModal';
 import { NatalChartForm } from './NatalChartForm';
 import { NatalChartGrid, type ChartDisplayOptions } from './NatalChartGrid';
 import { PalaceInspector } from './PalaceInspector';
@@ -126,7 +146,30 @@ function buildProfileSummary(chart: ZiWeiChart): StoredProfileRecord['summary'] 
   };
 }
 
-const ZiWeiWorkspacePage: React.FC = () => {
+export interface ZiWeiWorkspacePageProps {
+  onNavigateAppPage?: (
+    target: 'tuvi' | 'fengshui' | 'battrach' | 'haircut' | 'kinhdich' | 'library',
+  ) => void;
+}
+
+/** 4×4 outer ring coordinate map by Earthly Branch index (0=Tý .. 11=Hợi) for spatial arrow navigation. */
+const BRANCH_RING_GRID: Record<number, { row: number; col: number }> = {
+  5: { row: 0, col: 0 }, // Tỵ
+  6: { row: 0, col: 1 }, // Ngọ
+  7: { row: 0, col: 2 }, // Mùi
+  8: { row: 0, col: 3 }, // Thân
+  9: { row: 1, col: 3 }, // Dậu
+  10: { row: 2, col: 3 }, // Tuất
+  11: { row: 3, col: 3 }, // Hợi
+  0: { row: 3, col: 2 }, // Tý
+  1: { row: 3, col: 1 }, // Sửu
+  2: { row: 3, col: 0 }, // Dần
+  3: { row: 2, col: 0 }, // Mão
+  4: { row: 1, col: 0 }, // Thìn
+};
+
+const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPage }) => {
+  const vnNow = useMemo(() => getVietnamCurrentYearMonth(), []);
   const [profiles, setProfiles] = useState<StoredProfileRecord[]>(() => listProfilesSync());
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(() => {
@@ -158,12 +201,18 @@ const ZiWeiWorkspacePage: React.FC = () => {
   });
 
   const [candidateHours, setCandidateHours] = useState<number[] | null>(null);
+  const [hourCompareBase, setHourCompareBase] = useState<{ hour: number; minute: number } | null>(
+    null,
+  );
   const [selectedPalaceKey, setSelectedPalaceKey] = useState<PalaceKey>('menh');
   const [selectedStar, setSelectedStar] = useState<PlacedStar | null>(null);
   const [fullscreenChart, setFullscreenChart] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('studio');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [chatFocusSignal, setChatFocusSignal] = useState(0);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -298,39 +347,93 @@ const ZiWeiWorkspacePage: React.FC = () => {
     }
   };
 
-  const updateTargetYear = (delta: number) => {
-    if (!activeInput) return;
-    const currentYear = activeInput.targetYear ?? new Date().getFullYear();
-    const updated = { ...activeInput, targetYear: currentYear + delta };
-    setActiveInput(updated);
-    if (activeProfileId) {
-      const compiled = calculateZiWeiChart(updated);
-      void upsertProfile({
-        existingId: activeProfileId,
-        input: updated,
-        summary: buildProfileSummary(compiled),
-      });
-    }
-  };
+  const updateTargetYear = useCallback(
+    (delta: number) => {
+      if (!activeInput) return;
+      const currentYear = activeInput.targetYear ?? vnNow.viewYear;
+      const nextYear = Math.max(1900, Math.min(2100, currentYear + delta));
+      const updated = { ...activeInput, targetYear: nextYear };
+      setActiveInput(updated);
+      if (activeProfileId) {
+        const compiled = calculateZiWeiChart(updated);
+        void upsertProfile({
+          existingId: activeProfileId,
+          input: updated,
+          summary: buildProfileSummary(compiled),
+        });
+      }
+    },
+    [activeInput, activeProfileId, vnNow.viewYear],
+  );
 
-  const setExactTargetYear = (year: number) => {
-    if (!activeInput) return;
-    const updated = { ...activeInput, targetYear: year };
-    setActiveInput(updated);
-    if (activeProfileId) {
-      const compiled = calculateZiWeiChart(updated);
-      void upsertProfile({
-        existingId: activeProfileId,
-        input: updated,
-        summary: buildProfileSummary(compiled),
-      });
-    }
-  };
+  const setExactTargetYear = useCallback(
+    (year: number) => {
+      if (!activeInput) return;
+      const clamped = Math.max(1900, Math.min(2100, Math.round(year)));
+      const updated = { ...activeInput, targetYear: clamped };
+      setActiveInput(updated);
+      if (activeProfileId) {
+        const compiled = calculateZiWeiChart(updated);
+        void upsertProfile({
+          existingId: activeProfileId,
+          input: updated,
+          summary: buildProfileSummary(compiled),
+        });
+      }
+    },
+    [activeInput, activeProfileId],
+  );
 
-  const setExactTargetLunarMonth = (month: number) => {
+  const setExactTargetLunarMonth = useCallback(
+    (month: number) => {
+      if (!activeInput) return;
+      const clamped = Math.max(1, Math.min(12, Math.round(month)));
+      const updated = { ...activeInput, targetMonth: clamped };
+      setActiveInput(updated);
+      if (activeProfileId) {
+        const compiled = calculateZiWeiChart(updated);
+        void upsertProfile({
+          existingId: activeProfileId,
+          input: updated,
+          summary: buildProfileSummary(compiled),
+        });
+      }
+    },
+    [activeInput, activeProfileId],
+  );
+
+  const updateTargetLunarMonth = useCallback(
+    (delta: number) => {
+      if (!activeInput) return;
+      const curYear = activeInput.targetYear ?? vnNow.viewYear;
+      const curMonth = activeInput.targetMonth ?? vnNow.viewLunarMonth;
+      let nextMonth = curMonth + delta;
+      let nextYear = curYear;
+      if (nextMonth < 1) {
+        nextMonth = 12;
+        nextYear = Math.max(1900, curYear - 1);
+      } else if (nextMonth > 12) {
+        nextMonth = 1;
+        nextYear = Math.min(2100, curYear + 1);
+      }
+      const updated = { ...activeInput, targetYear: nextYear, targetMonth: nextMonth };
+      setActiveInput(updated);
+      if (activeProfileId) {
+        const compiled = calculateZiWeiChart(updated);
+        void upsertProfile({
+          existingId: activeProfileId,
+          input: updated,
+          summary: buildProfileSummary(compiled),
+        });
+      }
+    },
+    [activeInput, activeProfileId, vnNow.viewYear, vnNow.viewLunarMonth],
+  );
+
+  const jumpToToday = useCallback(() => {
     if (!activeInput) return;
-    const clamped = Math.max(1, Math.min(12, Math.round(month)));
-    const updated = { ...activeInput, targetMonth: clamped };
+    const now = getVietnamCurrentYearMonth();
+    const updated = { ...activeInput, targetYear: now.viewYear, targetMonth: now.viewLunarMonth };
     setActiveInput(updated);
     if (activeProfileId) {
       const compiled = calculateZiWeiChart(updated);
@@ -340,7 +443,40 @@ const ZiWeiWorkspacePage: React.FC = () => {
         summary: buildProfileSummary(compiled),
       });
     }
-  };
+  }, [activeInput, activeProfileId]);
+
+  const shiftBirthHourQuick = useCallback(
+    (offsetCanhGio: -1 | 0 | 1) => {
+      if (!activeInput) return;
+      const base = hourCompareBase ?? { hour: activeInput.hour, minute: activeInput.minute };
+      if (!hourCompareBase) {
+        setHourCompareBase(base);
+      }
+      if (offsetCanhGio === 0) {
+        setActiveInput({ ...activeInput, hour: base.hour, minute: base.minute });
+        setHourCompareBase(null);
+        return;
+      }
+      const baseBranch = hourToBranchIndex(base.hour);
+      const targetBranch = (baseBranch + offsetCanhGio + 12) % 12;
+      const canhInfo = CANH_GIO_LIST.find((c) => c.branchIdx === targetBranch);
+      const nextHour = canhInfo ? canhInfo.representativeHour : (base.hour + offsetCanhGio * 2 + 24) % 24;
+      setActiveInput({ ...activeInput, hour: nextHour, minute: 0 });
+    },
+    [activeInput, hourCompareBase],
+  );
+
+  const handleSelectProfileQuick = useCallback((prof: StoredProfileRecord) => {
+    persistActiveId(prof.id);
+    setEditingProfileId(null);
+    setActiveInput(prof.input);
+    setHourCompareBase(null);
+    setIsFormOpen(false);
+    setCandidateHours(null);
+    setSelectedPalaceKey('menh');
+    setSelectedStar(null);
+    setSavedNotice(null);
+  }, []);
 
   const handleExportReportJson = () => {
     if (!activeChart) return;
@@ -378,6 +514,116 @@ const ZiWeiWorkspacePage: React.FC = () => {
     setSelectedPalaceKey(palaceKey);
     setSelectedStar(star);
   }, []);
+
+  const movePalaceByArrow = useCallback(
+    (dir: PalaceArrowDirection) => {
+      if (!activeChart) return;
+      const cur = activeChart.palaces.find((p) => p.palaceKey === selectedPalaceKey);
+      if (!cur) return;
+      const pos = BRANCH_RING_GRID[cur.branchIdx];
+      if (!pos) return;
+      const delta =
+        dir === 'left'
+          ? { dr: 0, dc: -1 }
+          : dir === 'right'
+            ? { dr: 0, dc: 1 }
+            : dir === 'up'
+              ? { dr: -1, dc: 0 }
+              : { dr: 1, dc: 0 };
+
+      // Try stepping 1..3 cells along direction to jump cleanly across the center Tian Pan
+      for (let step = 1; step <= 3; step++) {
+        const nr = pos.row + delta.dr * step;
+        const nc = pos.col + delta.dc * step;
+        const matchEntry = Object.entries(BRANCH_RING_GRID).find(
+          ([, p]) => p.row === nr && p.col === nc,
+        );
+        if (matchEntry) {
+          const branchIdx = Number(matchEntry[0]);
+          const nextPalace = activeChart.palaces.find((p) => p.branchIdx === branchIdx);
+          if (nextPalace) {
+            handleSelectPalace(nextPalace.palaceKey);
+            return;
+          }
+        }
+      }
+      // Fallback: step sequentially around the 12-palace ring
+      const curIdx = activeChart.palaces.findIndex((p) => p.palaceKey === selectedPalaceKey);
+      const shift = dir === 'right' || dir === 'down' ? 1 : -1;
+      const nextP = activeChart.palaces[(curIdx + shift + 12) % 12];
+      if (nextP) handleSelectPalace(nextP.palaceKey);
+    },
+    [activeChart, selectedPalaceKey, handleSelectPalace],
+  );
+
+  const toggleChartLayerShortcut = useCallback((layer: ChartLayerShortcutKey) => {
+    setDisplayOptions((prev) => {
+      if (layer === 'major') return { ...prev, showMajorPeriodLayer: !prev.showMajorPeriodLayer };
+      if (layer === 'annual') return { ...prev, showAnnualPalaceLayer: !prev.showAnnualPalaceLayer };
+      if (layer === 'minor') return { ...prev, showMinorLimitLayer: !prev.showMinorLimitLayer };
+      if (layer === 'monthly') return { ...prev, showLunarMonthLayer: !prev.showLunarMonthLayer };
+      return { ...prev, showFlyingStarsLayer: !prev.showFlyingStarsLayer };
+    });
+  }, []);
+
+  const handleFocusChat = useCallback(() => {
+    setWorkspaceMode('studio');
+    setChatFocusSignal((n) => n + 1);
+  }, []);
+
+  useKeyboardShortcuts(
+    {
+      onOpenCommandPalette: () => {
+        setShortcutsHelpOpen(false);
+        setCommandPaletteOpen((v) => !v);
+      },
+      onEscape: () => {
+        setCommandPaletteOpen(false);
+        setShortcutsHelpOpen(false);
+        setExportMenuOpen(false);
+      },
+      onPrevYear: activeChart ? () => updateTargetYear(-1) : undefined,
+      onNextYear: activeChart ? () => updateTargetYear(1) : undefined,
+      onPrevMonth: activeChart ? () => updateTargetLunarMonth(-1) : undefined,
+      onNextMonth: activeChart ? () => updateTargetLunarMonth(1) : undefined,
+      onToday: activeChart ? jumpToToday : undefined,
+      onMovePalace: activeChart && !isFormOpen ? movePalaceByArrow : undefined,
+      onSelectPalaceIndex:
+        activeChart && !isFormOpen
+          ? (idx) => {
+              const p = activeChart.palaces[idx];
+              if (p) {
+                setWorkspaceMode('studio');
+                handleSelectPalace(p.palaceKey);
+              }
+            }
+          : undefined,
+      onToggleLayer: activeChart && !isFormOpen ? toggleChartLayerShortcut : undefined,
+      onOpenScorePanel: activeChart && !isFormOpen ? () => setWorkspaceMode('scores') : undefined,
+      onFocusChat: activeChart && !isFormOpen ? handleFocusChat : undefined,
+      onOpenShortcutsHelp: () => {
+        setCommandPaletteOpen(false);
+        setShortcutsHelpOpen((v) => !v);
+      },
+    },
+    true,
+  );
+
+  const lifespanBounds = useMemo(
+    () => (activeChart ? getLifespanYearBounds(activeChart) : { minYear: 1940, maxYear: 2060 }),
+    [activeChart],
+  );
+
+  const quickYearChips = useMemo(
+    () => [
+      vnNow.viewYear - 1,
+      vnNow.viewYear,
+      vnNow.viewYear + 1,
+      vnNow.viewYear + 2,
+      vnNow.viewYear + 3,
+    ],
+    [vnNow.viewYear],
+  );
 
   const editingProfile = editingProfileId
     ? profiles.find((p) => p.id === editingProfileId) ?? null
@@ -650,36 +896,50 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border bg-card-soft px-2 py-1 text-xs">
-                    <span className="text-muted-foreground">Năm:</span>
-                    <button
-                      type="button"
-                      onClick={() => updateTargetYear(-1)}
-                      aria-label="Năm trước"
-                      className="min-h-[32px] min-w-[32px] rounded px-1.5 font-bold hover:bg-card"
+                  {/* Quick Profile Switcher Dropdown (1-tap on mobile & collapsed sidebar) */}
+                  {profiles.length > 0 && (
+                    <select
+                      aria-label="Chuyển nhanh hồ sơ đã lưu"
+                      value={activeProfileId ?? ''}
+                      onChange={(e) => {
+                        const found = profiles.find((p) => p.id === e.target.value);
+                        if (found) handleSelectProfileQuick(found);
+                      }}
+                      className="min-h-[44px] max-w-[190px] truncate rounded-lg border border-border-gold bg-card px-2.5 text-xs font-semibold text-foreground"
                     >
-                      −
-                    </button>
-                    <strong className="px-1">{activeChart.annualLayer.targetYear}</strong>
-                    <button
-                      type="button"
-                      onClick={() => updateTargetYear(1)}
-                      aria-label="Năm sau"
-                      className="min-h-[32px] min-w-[32px] rounded px-1.5 font-bold hover:bg-card"
-                    >
-                      +
-                    </button>
-                    {activeChart.annualLayer.targetYear !== 2027 && (
-                      <button
-                        type="button"
-                        onClick={() => setExactTargetYear(2027)}
-                        className="ml-1 rounded border border-border-gold bg-accent px-2 py-1 text-[11px] font-semibold text-gold-soft hover:bg-primary hover:text-primary-foreground"
-                        title="Chuyển nhanh sang vận hạn năm 2027"
-                      >
-                        2027
-                      </button>
-                    )}
-                  </div>
+                      {profiles.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setCommandPaletteOpen(true)}
+                    className="min-h-[44px] text-xs"
+                    title="Mở Bảng Lệnh Nhanh (Ctrl+K / ⌘K)"
+                  >
+                    <Command className="mr-1.5 size-3.5 text-primary" />
+                    Lệnh nhanh
+                    <kbd className="ml-1.5 hidden rounded border border-border bg-card-soft px-1 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
+                      ⌘K
+                    </kbd>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShortcutsHelpOpen(true)}
+                    aria-label="Xem danh sách phím tắt"
+                    title="Danh sách phím tắt (?)"
+                    className="min-h-[44px] min-w-[44px] px-2.5 text-xs"
+                  >
+                    <Keyboard className="size-3.5" />
+                  </Button>
                 </div>
 
                 {/* Display toggles + Zoom + Fullscreen + Validator Status */}
@@ -767,6 +1027,144 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   >
                     {fullscreenChart ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
                   </button>
+                </div>
+              </div>
+
+              {/* Sticky 1-Tap Multi-Year Temporal Bar + Quick Birth-Hour Verifier */}
+              <div className="sticky top-14 z-20 rounded-xl border border-border-gold/80 bg-card/95 px-3 py-2.5 shadow-sm backdrop-blur-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  {/* Year steppers + 5 dynamic chips + full lifespan dropdown */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="inline-flex items-center rounded-lg border border-border bg-card-soft">
+                      <button
+                        type="button"
+                        onClick={() => updateTargetYear(-1)}
+                        aria-label="Lùi 1 năm xem hạn"
+                        title="Lùi 1 năm ([)"
+                        className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-l-lg px-2 font-bold text-foreground hover:bg-accent"
+                      >
+                        ←
+                      </button>
+                      <select
+                        aria-label="Chọn bất kỳ năm xem hạn"
+                        value={activeChart.annualLayer.targetYear}
+                        onChange={(e) => setExactTargetYear(Number(e.target.value))}
+                        className="min-h-[38px] bg-transparent px-2 text-xs font-bold text-primary outline-none"
+                      >
+                        {Array.from(
+                          { length: lifespanBounds.maxYear - lifespanBounds.minYear + 1 },
+                          (_, i) => lifespanBounds.minYear + i,
+                        ).map((yr) => {
+                          const age = yr - activeChart.lunarDate.year + 1;
+                          return (
+                            <option key={yr} value={yr}>
+                              {yr} · {getYearPillar(yr).label} ({age}t)
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => updateTargetYear(1)}
+                        aria-label="Tiến 1 năm xem hạn"
+                        title="Tiến 1 năm (])"
+                        className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-r-lg px-2 font-bold text-foreground hover:bg-accent"
+                      >
+                        →
+                      </button>
+                    </div>
+
+                    {/* 5 Dynamic Year Chips around current Vietnam year */}
+                    <div className="hidden flex-wrap items-center gap-1 md:flex">
+                      {quickYearChips.map((yr) => (
+                        <button
+                          key={yr}
+                          type="button"
+                          onClick={() => setExactTargetYear(yr)}
+                          className={cn(
+                            'min-h-[36px] rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
+                            activeChart.annualLayer.targetYear === yr
+                              ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                              : 'border-border bg-card-soft/60 text-muted-foreground hover:border-gold hover:text-foreground',
+                          )}
+                        >
+                          {yr}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Lunar Month selector with Ngũ Hổ Độn Can Chi */}
+                    <select
+                      aria-label="Chọn Tháng Âm lịch xem hạn"
+                      value={activeChart.annualLayer.targetLunarMonth}
+                      onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
+                      className="min-h-[38px] rounded-lg border border-border bg-card-soft px-2 text-xs font-semibold text-foreground"
+                    >
+                      {Array.from({ length: 12 }, (_, idx) => {
+                        const m = idx + 1;
+                        const branchIdx = (m + 1) % 12;
+                        const pillar = getMonthPillarFromBranch(
+                          activeChart.annualLayer.yearPillar.stemIdx,
+                          branchIdx,
+                        );
+                        return (
+                          <option key={m} value={m}>
+                            Tháng {m} ÂL · {pillar.label}
+                          </option>
+                        );
+                      })}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={jumpToToday}
+                      title="Quay về Năm & Tháng hiện tại (T)"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-border-gold bg-accent/60 px-2.5 text-[11px] font-semibold text-foreground hover:bg-primary hover:text-primary-foreground"
+                    >
+                      <RotateCcw className="size-3" />
+                      Hôm nay
+                    </button>
+                  </div>
+
+                  {/* Quick Birth-Hour Comparison (Giờ trước / Giờ chọn / Giờ sau) */}
+                  {activeInput && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                        <Clock className="size-3 text-gold-soft" />
+                        Khảo giờ:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => shiftBirthHourQuick(-1)}
+                        className="min-h-[34px] rounded-lg border border-border bg-card-soft px-2 text-[11px] font-medium text-foreground hover:border-gold"
+                        title="So sánh nhanh canh giờ sinh liền trước"
+                      >
+                        ← Giờ trước
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => shiftBirthHourQuick(0)}
+                        className={cn(
+                          'min-h-[34px] rounded-lg border px-2 text-[11px] font-semibold',
+                          hourCompareBase
+                            ? 'border-cinnabar/50 bg-cinnabar-soft/40 text-cinnabar-text'
+                            : 'border-border-gold bg-accent/60 text-foreground',
+                        )}
+                        title="Quay lại giờ sinh gốc đã nhập"
+                      >
+                        Giờ {activeChart.pillars.hour.branch}
+                        {hourCompareBase ? ' (Về gốc)' : ''}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => shiftBirthHourQuick(1)}
+                        className="min-h-[34px] rounded-lg border border-border bg-card-soft px-2 text-[11px] font-medium text-foreground hover:border-gold"
+                        title="So sánh nhanh canh giờ sinh liền sau"
+                      >
+                        Giờ sau →
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -870,6 +1268,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     selectedStar={selectedStar}
                     onSelectPalace={handleSelectPalace}
                     onSelectStar={setSelectedStar}
+                    focusChatSignal={chatFocusSignal}
                   />
                 </div>
               )}
@@ -986,6 +1385,31 @@ const ZiWeiWorkspacePage: React.FC = () => {
           )}
         </div>
       </div>
+
+      <CommandPaletteModal
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        chart={activeChart}
+        profiles={profiles}
+        activeProfileId={activeProfileId}
+        onSelectPalace={(key) => {
+          setWorkspaceMode('studio');
+          handleSelectPalace(key);
+        }}
+        onChangeTargetYear={activeChart ? setExactTargetYear : undefined}
+        onPrevYear={activeChart ? () => updateTargetYear(-1) : undefined}
+        onNextYear={activeChart ? () => updateTargetYear(1) : undefined}
+        onToday={activeChart ? jumpToToday : undefined}
+        onOpenScorePanel={activeChart ? () => setWorkspaceMode('scores') : undefined}
+        onFocusChat={activeChart ? handleFocusChat : undefined}
+        onSelectProfile={handleSelectProfileQuick}
+        onNavigateAppPage={onNavigateAppPage}
+      />
+
+      <KeyboardShortcutsHelpModal
+        open={shortcutsHelpOpen}
+        onClose={() => setShortcutsHelpOpen(false)}
+      />
     </div>
   );
 };

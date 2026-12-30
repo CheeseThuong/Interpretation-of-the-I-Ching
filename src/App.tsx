@@ -11,6 +11,8 @@ import { useTheme } from './hooks/useTheme';
 import { useFontScale } from './hooks/useFontScale';
 import { useMotionPrefs } from './hooks/useMotionPrefs';
 import { useGlobalConfig } from './hooks/useGlobalConfig';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { CommandPaletteModal } from './components/ui/CommandPaletteModal';
 import { AudioProvider } from './contexts/AudioContext';
 import { isTarotEnabled } from './config/features';
 import GoldenAmbientEffect from './components/effects/GoldenAmbientEffect';
@@ -101,6 +103,7 @@ const App: React.FC = () => {
     return 'trachnhat';
   });
   const [ziweiMountSeq, setZiweiMountSeq] = useState(0);
+  const [globalPaletteOpen, setGlobalPaletteOpen] = useState(false);
 
   useEffect(() => {
     const onPopState = () => {
@@ -150,6 +153,25 @@ const App: React.FC = () => {
     window.history.pushState({}, '', `?tab=tienich&tool=${tool}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const handleNavigateAppPage = (
+    target: 'tuvi' | 'fengshui' | 'battrach' | 'haircut' | 'kinhdich' | 'library',
+  ) => {
+    if (target === 'tuvi') return handleTuViClick();
+    if (target === 'fengshui') return handleOpenExtensionTool('fengshui');
+    if (target === 'battrach') return handleOpenExtensionTool('battrach');
+    if (target === 'haircut') return handleOpenExtensionTool('haircut');
+    if (target === 'kinhdich') return handleCastingClick();
+    if (target === 'library') return handleLibraryClick();
+  };
+
+  useKeyboardShortcuts(
+    {
+      onOpenCommandPalette: () => setGlobalPaletteOpen((v) => !v),
+      onEscape: () => setGlobalPaletteOpen(false),
+    },
+    activeTab !== 'tuvi',
+  );
 
   const handleOpenChartFromAdmin = () => {
     setZiweiMountSeq((n) => n + 1);
@@ -222,7 +244,12 @@ const App: React.FC = () => {
         )}
 
         <Suspense fallback={<PageFallback />}>
-          {activeTab === 'tuvi' && <ZiWeiWorkspacePage key={ziweiMountSeq} />}
+          {activeTab === 'tuvi' && (
+            <ZiWeiWorkspacePage
+              key={ziweiMountSeq}
+              onNavigateAppPage={handleNavigateAppPage}
+            />
+          )}
 
           {activeTab === 'kinhdich' && (
             <KinhDichPage
@@ -254,6 +281,12 @@ const App: React.FC = () => {
           {activeTab === 'journal' && <JournalSection />}
         </Suspense>
       </main>
+
+      <CommandPaletteModal
+        open={globalPaletteOpen}
+        onClose={() => setGlobalPaletteOpen(false)}
+        onNavigateAppPage={handleNavigateAppPage}
+      />
 
       <Footer onOpenAdminChart={handleOpenChartFromAdmin} />
     </TooltipProvider>

@@ -75,6 +75,7 @@ interface PalaceInspectorProps {
   selectedStar?: PlacedStar | null;
   onSelectPalace: (key: PalaceKey) => void;
   onSelectStar?: (star: PlacedStar | null) => void;
+  focusChatSignal?: number;
 }
 
 type InspectorTab = 'palace' | 'star' | 'patterns' | 'sources' | 'ai';
@@ -92,10 +93,12 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   selectedStar,
   onSelectPalace,
   onSelectStar,
+  focusChatSignal,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('palace');
   const [lastAutoStarId, setLastAutoStarId] = useState<string | null>(null);
   const [lastSyncedPalaceKey, setLastSyncedPalaceKey] = useState<PalaceKey>(selectedPalaceKey);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // Explicitly separates active AI mode so Tổng quan lá số NEVER mixes with Luận cung Mệnh
   const [activeAiSpec, setActiveAiSpec] = useState<ActiveAiViewSpec>({
@@ -112,6 +115,28 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   const [lastQuestion, setLastQuestion] = useState('');
   const [localCitations, setLocalCitations] = useState<RagCitation[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!focusChatSignal) return;
+    setActiveTab('ai');
+    requestAnimationFrame(() => {
+      const el = document.getElementById('zw-chat') as HTMLTextAreaElement | null;
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus();
+      }
+    });
+  }, [focusChatSignal]);
+
+  const stepAdjacentPalace = (delta: -1 | 1) => {
+    const idx = chart.palaces.findIndex((p) => p.palaceKey === selectedPalaceKey);
+    if (idx < 0) return;
+    const next = chart.palaces[(idx + delta + chart.palaces.length) % chart.palaces.length];
+    if (next) {
+      onSelectPalace(next.palaceKey);
+      onSelectStar?.(null);
+    }
+  };
 
   if (selectedStar && selectedStar.id !== lastAutoStarId) {
     setLastAutoStarId(selectedStar.id);
@@ -412,7 +437,23 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     : null;
 
   return (
-    <aside className="oriental-card flex h-full flex-col overflow-hidden">
+    <aside
+      className="oriental-card flex h-full flex-col overflow-hidden"
+      onTouchStart={(e) => {
+        if (e.touches.length !== 1) return;
+        swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }}
+      onTouchEnd={(e) => {
+        const start = swipeStartRef.current;
+        swipeStartRef.current = null;
+        if (!start || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - start.x;
+        const dy = e.changedTouches[0].clientY - start.y;
+        if (Math.abs(dx) >= 60 && Math.abs(dy) < 42) {
+          stepAdjacentPalace(dx < 0 ? 1 : -1);
+        }
+      }}
+    >
       {/* Inspector 5-Tab Studio Bar */}
       <div className="flex flex-wrap gap-1 border-b border-border bg-card-soft/60 p-1.5">
         {(
@@ -421,7 +462,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             { id: 'star', label: 'Chi Tiết Sao' },
             { id: 'patterns', label: `Cách Cục (${chart.patterns.length})` },
             { id: 'sources', label: `Cổ Thư (${localCitations.length})` },
-            { id: 'ai', label: 'Luận Giải Chuyên Sâu' },
+            { id: 'ai', label: 'Hỏi Đáp & Luận Giải' },
           ] as const
         ).map((t) => (
           <button
@@ -429,7 +470,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             type="button"
             onClick={() => setActiveTab(t.id)}
             className={cn(
-              'flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors',
+              'min-h-[38px] flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors',
               activeTab === t.id
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'text-muted-foreground hover:bg-card hover:text-foreground',
@@ -438,6 +479,29 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             {t.label}
           </button>
         ))}
+      </div>
+
+      {/* Mobile & Quick 12-Palace Stepper Strip (44px tap targets) */}
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-card-soft/35 px-3 py-1.5 text-xs">
+        <button
+          type="button"
+          onClick={() => stepAdjacentPalace(-1)}
+          aria-label="Chuyển sang cung trước"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-gold sm:min-h-[34px]"
+        >
+          ← Cung trước
+        </button>
+        <span className="truncate text-[11px] font-semibold text-gold-soft">
+          {target.palaceName} · {layered.palaceStemBranch}
+        </span>
+        <button
+          type="button"
+          onClick={() => stepAdjacentPalace(1)}
+          aria-label="Chuyển sang cung sau"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-gold sm:min-h-[34px]"
+        >
+          Cung sau →
+        </button>
       </div>
 
       {/* Tab Body */}
