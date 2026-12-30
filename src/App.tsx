@@ -84,9 +84,17 @@ const App: React.FC = () => {
     const t = new URLSearchParams(window.location.search).get('tool') as ExtensionToolTab | null;
     if (
       t &&
-      ['daily', 'trachnhat', 'haircut', 'events', 'numbers', 'battrach', 'numerology', 'oracle'].includes(
-        t,
-      )
+      [
+        'daily',
+        'fengshui',
+        'trachnhat',
+        'haircut',
+        'events',
+        'numbers',
+        'battrach',
+        'numerology',
+        'oracle',
+      ].includes(t)
     ) {
       return t;
     }

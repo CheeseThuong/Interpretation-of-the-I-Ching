@@ -2,13 +2,28 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Compass, RotateCcw, RotateCw, Smartphone, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { computeBatTrachProfile } from '@/lib/engines/batTrachEngine';
+import {
+  computeBatTrachProfile,
+  evaluateHouseOrientation,
+  type CompassDirectionKey,
+} from '@/lib/engines/batTrachEngine';
 import type { ZiWeiChart } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
 
 interface BatTrachCompassViewProps {
   chart?: ZiWeiChart | null;
 }
+
+const COMPASS_DIRS: readonly CompassDirectionKey[] = [
+  'Bắc',
+  'Đông Bắc',
+  'Đông',
+  'Đông Nam',
+  'Nam',
+  'Tây Nam',
+  'Tây',
+  'Tây Bắc',
+];
 
 export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart }) => {
   const [useManual, setUseManual] = useState(!chart);
@@ -20,6 +35,7 @@ export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart 
   } | null>(null);
   const [yearError, setYearError] = useState<string | null>(null);
   const [headingDeg, setHeadingDeg] = useState(0);
+  const [selectedHouseDir, setSelectedHouseDir] = useState<CompassDirectionKey>('Nam');
   const [sensorActive, setSensorActive] = useState(false);
   const [sensorNote, setSensorNote] = useState('');
 
@@ -30,6 +46,11 @@ export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart 
     if (!manualSubmitted) return null;
     return computeBatTrachProfile(manualSubmitted.year, manualSubmitted.gender);
   }, [chart, useManual, manualSubmitted]);
+
+  const houseEval = useMemo(
+    () => (profile ? evaluateHouseOrientation(profile, selectedHouseDir) : null),
+    [profile, selectedHouseDir],
+  );
 
   const handleSubmitManual = (e: React.FormEvent) => {
     e.preventDefault();
@@ -351,6 +372,60 @@ export const BatTrachCompassView: React.FC<BatTrachCompassViewProps> = ({ chart 
               <li><strong>Hướng bếp:</strong> {profile.applications.stoveDirection}</li>
             </ul>
           </div>
+
+          {houseEval && (
+            <div className="oriental-card space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-heading text-sm font-bold text-foreground">
+                  Chấm Điểm % Hướng Nhà Hiện Tại &amp; Hóa Giải
+                </div>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[11px] font-bold',
+                    houseEval.starInfo.isAuspicious
+                      ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                      : 'border-cinnabar/40 bg-cinnabar-soft/50 text-cinnabar-text',
+                  )}
+                >
+                  {houseEval.compatibilityPercent}% · {houseEval.verdictLabel}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+                {COMPASS_DIRS.map((dir) => (
+                  <button
+                    key={dir}
+                    type="button"
+                    onClick={() => setSelectedHouseDir(dir)}
+                    className={cn(
+                      'min-h-[34px] rounded-lg border px-1.5 py-1 text-[11px] font-semibold transition-colors',
+                      selectedHouseDir === dir
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card-soft/60 text-foreground hover:border-gold',
+                    )}
+                  >
+                    {dir}
+                  </button>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-border/80 bg-card-soft/55 p-3 space-y-1.5 leading-relaxed">
+                <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-foreground">
+                  <span>
+                    Hướng nhà {houseEval.direction} gặp cung <strong>{houseEval.starInfo.starName}</strong>
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">{houseEval.starInfo.meaning}</span>
+                </div>
+                <ul className="m-0 space-y-1 pl-4 text-foreground">
+                  <li><strong>Bếp tọa hung hướng cát:</strong> {houseEval.remediationPlan.stoveAdvice}</li>
+                  <li><strong>Màu sắc thông quan Ngũ Hành:</strong> {houseEval.remediationPlan.mediatorColors}</li>
+                  <li><strong>Vị trí bàn thờ:</strong> {houseEval.remediationPlan.altarPlacement}</li>
+                  <li><strong>Giường ngủ &amp; bàn làm việc:</strong> {houseEval.remediationPlan.bedAndDeskAdvice}</li>
+                </ul>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       )}

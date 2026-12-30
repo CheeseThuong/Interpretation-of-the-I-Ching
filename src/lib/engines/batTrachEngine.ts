@@ -299,3 +299,104 @@ export function computeBatTrachProfile(
     },
   };
 }
+
+export interface HouseOrientationAssessment {
+  direction: CompassDirectionKey;
+  starInfo: DirectionStarInfo;
+  compatibilityPercent: number;
+  verdictLabel: 'Rất Hợp Tuổi' | 'Hợp Tuổi' | 'Khá Ổn' | 'Không Hợp — Cần Hóa Giải';
+  remediationPlan: {
+    stoveAdvice: string;
+    mediatorColors: string;
+    altarPlacement: string;
+    bedAndDeskAdvice: string;
+  };
+}
+
+const DIRECTION_ELEMENT: Record<CompassDirectionKey, FiveElement> = {
+  'Bắc': 'Thủy',
+  'Đông Bắc': 'Thổ',
+  'Đông': 'Mộc',
+  'Đông Nam': 'Mộc',
+  'Nam': 'Hỏa',
+  'Tây Nam': 'Thổ',
+  'Tây': 'Kim',
+  'Tây Bắc': 'Kim',
+};
+
+const ELEMENT_COLOR_HINT: Record<FiveElement, string> = {
+  Kim: 'trắng ngà, xám bạc, ánh kim (hành Kim)',
+  Mộc: 'xanh rêu trầm, nâu gỗ tự nhiên (hành Mộc)',
+  Thủy: 'xanh dương trầm, đen than, kính trong (hành Thủy)',
+  Hỏa: 'đỏ son trầm, cam đất, ánh sáng ấm (hành Hỏa)',
+  Thổ: 'vàng cát, kem ấm, nâu đất, gốm đá (hành Thổ)',
+};
+
+const STAR_COMPAT_SCORE: Record<DirectionStarInfo['starName'], number> = {
+  'Sinh Khí': 96,
+  'Thiên Y': 91,
+  'Diên Niên': 86,
+  'Phục Vị': 79,
+  'Họa Hại': 52,
+  'Lục Sát': 46,
+  'Ngũ Quỷ': 39,
+  'Tuyệt Mệnh': 32,
+};
+
+/**
+ * Evaluates a house facing direction against a `BatTrachProfile` with transparent percentage score
+ * and concrete spatial remediation (stove, mediator Five-Element colors, altar, bed, and desk).
+ */
+export function evaluateHouseOrientation(
+  profile: BatTrachProfile,
+  direction: CompassDirectionKey,
+): HouseOrientationAssessment {
+  const starInfo = profile.directions.find((d) => d.direction === direction) ?? profile.directions[0];
+  const compatibilityPercent = STAR_COMPAT_SCORE[starInfo.starName];
+
+  const verdictLabel: HouseOrientationAssessment['verdictLabel'] =
+    compatibilityPercent >= 90
+      ? 'Rất Hợp Tuổi'
+      : compatibilityPercent >= 82
+        ? 'Hợp Tuổi'
+        : compatibilityPercent >= 75
+          ? 'Khá Ổn'
+          : 'Không Hợp — Cần Hóa Giải';
+
+  const bestGood = profile.goodDirections[0];
+  const secondGood = profile.goodDirections[1] ?? bestGood;
+  const thirdGood = profile.goodDirections[2] ?? secondGood;
+  const worstBad = profile.badDirections[0];
+  const dirEl = DIRECTION_ELEMENT[direction];
+
+  const mediatorEl: FiveElement =
+    dirEl === profile.cungPhiElement
+      ? profile.cungPhiElement
+      : dirEl === 'Kim' && profile.cungPhiElement === 'Mộc'
+        ? 'Thủy'
+        : dirEl === 'Mộc' && profile.cungPhiElement === 'Thổ'
+          ? 'Hỏa'
+          : dirEl === 'Thổ' && profile.cungPhiElement === 'Thủy'
+            ? 'Kim'
+            : dirEl === 'Thủy' && profile.cungPhiElement === 'Hỏa'
+              ? 'Mộc'
+              : dirEl === 'Hỏa' && profile.cungPhiElement === 'Kim'
+                ? 'Thổ'
+                : profile.cungPhiElement;
+
+  return {
+    direction,
+    starInfo,
+    compatibilityPercent,
+    verdictLabel,
+    remediationPlan: {
+      stoveAdvice: starInfo.isAuspicious
+        ? `Bếp đặt tọa tại phương ${worstBad.direction} (${worstBad.starName}), quay miệng bếp về ${secondGood.direction} (${secondGood.starName}) để giữ vững vượng khí.`
+        : `Hóa giải “Đa cát thắng tiểu hung”: đặt bếp tọa tại chính phương hung (${direction} hoặc ${worstBad.direction}) và quay hướng bếp về ${bestGood.direction} (${bestGood.starName}) để chế hóa khí xấu.`,
+      mediatorColors: `Tại thảm cửa chính & sảnh đón, ưu tiên tông ${ELEMENT_COLOR_HINT[mediatorEl]} để thông quan giữa hướng nhà (${direction} · hành ${dirEl}) và ${profile.cungPhiName}.`,
+      altarPlacement: `Bàn thờ đặt vị trí trang nghiêm, tọa vững chắc và quay mặt về hướng ${bestGood.direction} (${bestGood.starName}) hoặc ${thirdGood.direction} (${thirdGood.starName}).`,
+      bedAndDeskAdvice: `Giường ngủ ưu tiên hướng ${secondGood.direction} (${secondGood.starName}); bàn làm việc xoay mặt về ${bestGood.direction} (${bestGood.starName}) hoặc ${profile.goodDirections[3]?.direction ?? bestGood.direction} (Phục Vị).`,
+    },
+  };
+}
+

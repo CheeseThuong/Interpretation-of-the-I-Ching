@@ -45,6 +45,8 @@ export interface HopBanReport {
   personB: { label: string; ziwei: ZiWeiChart; bazi: BaZiChartResult };
   crossPhiHoa: CrossPhiHoaFlight[];
   axes: HopBanAxisComparison[];
+  elementSynergySummary?: string;
+  menhCrossPalaceHighlights?: string[];
   disclaimer: string;
 }
 
@@ -229,6 +231,42 @@ export function evaluateHopBan(params: {
     },
   ];
 
+  const elementSynergySummary =
+    aHelpsB && bHelpsA
+      ? `Hai bản mệnh hỗ trợ Ngũ Hành hai chiều (${dmA.element} ↔ ${dmB.element}) giúp bổ khuyết khí lực bền bỉ.`
+      : aHelpsB
+        ? `Hành của ${labelA} (${dmA.element}) hỗ trợ tốt cho hành điều hòa của ${labelB}.`
+        : bHelpsA
+          ? `Hành của ${labelB} (${dmB.element}) hỗ trợ tốt cho hành điều hòa của ${labelA}.`
+          : `Nạp Âm ${ziweiA.banMenh.name} (${ziweiA.banMenh.element}) và ${ziweiB.banMenh.name} (${ziweiB.banMenh.element}) vận hành độc lập — cần chủ động điều tiết nhịp điệu.`;
+
+  const targetComparePalace: PalaceKey = params.mode === 'HOP_TAC' ? 'no_boc' : 'phu_the';
+  const menhA = ziweiA.palaces.find((p) => p.isMenh)!;
+  const menhB = ziweiB.palaces.find((p) => p.isMenh)!;
+  const domA = ziweiA.palaces.find((p) => p.palaceKey === targetComparePalace)!;
+  const domB = ziweiB.palaces.find((p) => p.palaceKey === targetComparePalace)!;
+
+  const menhCrossPalaceHighlights = [
+    `Đối chiếu Mệnh ${labelA} (${menhA.branch}) ↔ ${domB.palaceName} ${labelB} (${domB.branch}): ${
+      menhA.branchIdx === domB.branchIdx
+        ? 'Đồng cung trực tiếp — duyên tương tác rất sâu và dễ nhận ra nhau ngay.'
+        : (menhA.branchIdx + 6) % 12 === domB.branchIdx
+          ? 'Xung chiếu đối trục — sức hút mạnh nhưng cần nhường nhịn khi trái quan điểm.'
+          : menhA.trineBranchIndices.includes(domB.branchIdx)
+            ? 'Tam hợp cộng hưởng — nhịp sống và cách nhìn dễ đồng điệu.'
+            : 'Vận hành linh hoạt theo tương tác Phi Hóa chéo cung.'
+    }`,
+    `Đối chiếu Mệnh ${labelB} (${menhB.branch}) ↔ ${domA.palaceName} ${labelA} (${domA.branch}): ${
+      menhB.branchIdx === domA.branchIdx
+        ? 'Đồng cung trực tiếp — tạo độ gắn kết rõ nét.'
+        : (menhB.branchIdx + 6) % 12 === domA.branchIdx
+          ? 'Xung chiếu đối trục — tạo động lực thay đổi lẫn nhau.'
+          : menhB.trineBranchIndices.includes(domA.branchIdx)
+            ? 'Tam hợp cộng hưởng — hỗ trợ nhau bền vững.'
+            : 'Bổ trợ qua trục Ngũ Hành và các mũi tên Phi Hóa chéo.'
+    }`,
+  ];
+
   return {
     mode: params.mode,
     modeLabel: MODE_LABELS[params.mode],
@@ -236,6 +274,8 @@ export function evaluateHopBan(params: {
     personB: { label: labelB, ziwei: ziweiB, bazi: baziB },
     crossPhiHoa,
     axes,
+    elementSynergySummary,
+    menhCrossPalaceHighlights,
     disclaimer:
       'Hợp Bàn chỉ mang tính tham chiếu cấu trúc truyền thống (Tử Vi & Bát Tự). Hệ thống KHÔNG gán tỷ lệ % tương hợp thiếu căn cứ và KHÔNG đưa ra kết luận chắc chắn về ly hôn hay thành bại kinh doanh.',
   };

@@ -6,6 +6,7 @@ import {
   Hash,
   Phone,
   Scissors,
+  Sparkles,
   Star,
   Sun,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils';
 const TrachNhatView = lazy(() =>
   import('@/components/ziwei/TrachNhatView').then((m) => ({ default: m.TrachNhatView })),
 );
+const FengShuiMultiYearView = lazy(() => import('./FengShuiMultiYearView'));
 const FengShuiNumbersView = lazy(() => import('./FengShuiNumbersView'));
 const BatTrachCompassView = lazy(() => import('./BatTrachCompassView'));
 const NumerologyView = lazy(() => import('./NumerologyView'));
@@ -44,6 +46,7 @@ function ToolPanelFallback() {
 
 export type ExtensionToolTab =
   | 'daily'
+  | 'fengshui'
   | 'trachnhat'
   | 'haircut'
   | 'events'
@@ -65,6 +68,7 @@ const TOOL_TABS: ReadonlyArray<{
   icon: React.FC<{ className?: string }>;
 }> = [
   { id: 'daily', label: 'Vận Trình Hôm Nay', icon: Sun },
+  { id: 'fengshui', label: 'Phong Thủy Đa Niên', icon: Sparkles },
   { id: 'trachnhat', label: 'Ngày Giờ Đẹp (%)', icon: CalendarCheck },
   { id: 'haircut', label: 'Ngày Đẹp Cắt Tóc (%)', icon: Scissors },
   { id: 'events', label: 'Lễ Tết & Phật Giáo', icon: CalendarDays },
@@ -237,6 +241,10 @@ export const ExtensionsHubPage: React.FC<ExtensionsHubPageProps> = ({
             <UpcomingEventsCard compact onOpenFull={() => setActiveTool('events')} />
             <DailyOracleCard />
           </div>
+        )}
+
+        {activeTool === 'fengshui' && (
+          <FengShuiMultiYearView chart={activeChart} profileId={activeProfile?.id} />
         )}
 
         {activeTool === 'trachnhat' && (
