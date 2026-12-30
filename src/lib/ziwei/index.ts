@@ -25,3 +25,6 @@ export * from './deepFallbackSynthesizer.js';
 export * from './questionRouter.js';
 export * from './topicStarMeanings.js';
 export * from './qaAnswerSynthesizer.js';
+export * from './canLuongData.js';
+export * from './foundationEngine.js';
+export * from './threeEraTimeline.js';

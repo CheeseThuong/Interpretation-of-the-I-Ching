@@ -70,7 +70,7 @@ export const MENH_CHU_BY_BRANCH: readonly string[] = [
 /** Thân Chủ theo Địa Chi năm sinh (0=Tý .. 11=Hợi). */
 export const THAN_CHU_BY_YEAR_BRANCH: readonly string[] = [
   'Linh Tinh', 'Thiên Tướng', 'Thiên Lương', 'Thiên Đồng', 'Văn Xương', 'Thiên Cơ',
-  'Hỏa Tinh', 'Thiên Tướng', 'Thiên Lương', 'Thiên Đồng', 'Văn Xương', 'Thiên Cơ',
+  'Linh Tinh', 'Thiên Tướng', 'Thiên Lương', 'Thiên Đồng', 'Văn Xương', 'Thiên Cơ',
 ];
 
 /** Ngũ Hành của 14 chính tinh. */
