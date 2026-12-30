@@ -28,8 +28,10 @@ import {
   extractCleanRawQuestion,
   extractPalaceSubgraph,
   getContextualStarMeaning,
+  scoreOverallChart,
   type PalaceKey,
   type PlacedStar,
+  type QaConversationTurn,
   type QaQuestionType,
   type QaTimeHorizonKind,
   type QaTopic,
@@ -113,8 +115,26 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   const [cachedLabel, setCachedLabel] = useState<string | null>(null);
   const [chatQuestion, setChatQuestion] = useState('');
   const [lastQuestion, setLastQuestion] = useState('');
+  const [chatHistory, setChatHistory] = useState<QaConversationTurn[]>([]);
+  const [followUpQuestions, setFollowUpQuestions] = useState<string[]>([]);
   const [localCitations, setLocalCitations] = useState<RagCitation[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+
+  const defaultFollowUps = useMemo(() => {
+    const score = scoreOverallChart(chart);
+    const worst = score.palaces.worstPalaces[0];
+    const nextYear = Math.min(2100, chart.annualLayer.targetYear + 1);
+    return [
+      'Cung nào xấu nhất trong lá số của tôi và cách hóa giải?',
+      `Sự nghiệp và tài chính năm ${nextYear} của tôi diễn biến ra sao?`,
+      `Cung ${worst.palaceName} (${worst.score}/100) cần chú ý gì nhất trong năm ${chart.annualLayer.targetYear}?`,
+    ];
+  }, [chart]);
+
+  useEffect(() => {
+    setChatHistory([]);
+    setFollowUpQuestions([]);
+  }, [chart.chartId]);
 
   useEffect(() => {
     if (!focusChatSignal) return;
@@ -265,13 +285,14 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     contextMarkdown: string;
     userRequest: string;
     rawQuestion?: string;
+    conversationHistory?: QaConversationTurn[];
     palaceKey?: PalaceKey;
     targetYearOverride?: number;
     qaTopic?: QaTopic;
     qaQuestionType?: QaQuestionType;
     qaHorizon?: QaTimeHorizonKind;
     forceRefresh?: boolean;
-  }) => {
+  }): Promise<string | null> => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -299,6 +320,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
         chart,
         palaceKey: params.palaceKey,
         rawQuestion: params.rawQuestion,
+        conversationHistory: params.conversationHistory,
         qaTopic: params.qaTopic,
         qaQuestionType: params.qaQuestionType,
         qaHorizon: params.qaHorizon,
@@ -316,18 +338,20 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
       setStageLabel(
         res.fromCache
           ? 'Đã khôi phục từ bộ nhớ thiết bị'
-          : `Hoàn tất luận giải (${(res.durationMs / 1000).toFixed(1)}s)`,
+          : `Hoàn tất phân tích chuyên sâu (${(res.durationMs / 1000).toFixed(1)}s)`,
       );
       setCachedLabel(
         res.fromCache
           ? 'Đọc từ bộ nhớ đệm trên thiết bị'
           : 'Đã tự động lưu vào lịch sử thiết bị',
       );
+      return res.content;
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
         setAiError('Hệ thống đang tạm bận, vui lòng thử lại sau giây lát.');
         setStageLabel('');
       }
+      return null;
     } finally {
       setIsStreaming(false);
       abortRef.current = null;
@@ -391,17 +415,27 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     if (!cleanQuestion) return;
     setLastQuestion(cleanQuestion);
 
-    const qaBundle = buildTargetedZiWeiQaContext(chart, cleanQuestion, selectedPalaceKey);
+    const historySnapshot = chatHistory.slice(-6);
+    const qaBundle = buildTargetedZiWeiQaContext(
+      chart,
+      cleanQuestion,
+      selectedPalaceKey,
+      undefined,
+      historySnapshot,
+    );
     const routedPalace =
       chart.palaces.find((p) => p.palaceKey === qaBundle.route.primaryPalaceKey) ?? subgraph.target;
 
-    return void runAiTask({
+    setFollowUpQuestions(qaBundle.followUpQuestions);
+
+    void runAiTask({
       mode: 'expert_chat',
       subKey: `chat_${qaBundle.route.primaryPalaceKey}_${qaBundle.route.horizon.primaryTargetYear}_${cleanQuestion.slice(0, 32)}`,
-      scopeTitle: `Hỏi Đáp Chuyên Sâu · ${routedPalace.palaceName}`,
+      scopeTitle: `Cố Vấn Tử Vi · ${routedPalace.palaceName}`,
       palaceKey: qaBundle.route.primaryPalaceKey,
       targetYearOverride: qaBundle.route.horizon.primaryTargetYear,
       rawQuestion: cleanQuestion,
+      conversationHistory: historySnapshot,
       qaTopic: qaBundle.route.topic,
       qaQuestionType: qaBundle.route.questionType,
       qaHorizon: qaBundle.route.horizon.kind,
@@ -409,6 +443,23 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
       // Strictly send ONLY rawQuestion — zero system prompt wrappers!
       userRequest: cleanQuestion,
       forceRefresh,
+    }).then((answerText) => {
+      if (!answerText) return;
+      const userTurn: QaConversationTurn = {
+        role: 'user',
+        text: cleanQuestion,
+        resolvedYear: qaBundle.route.horizon.primaryTargetYear,
+        resolvedTopic: qaBundle.route.topic,
+        resolvedPalaceKey: qaBundle.route.primaryPalaceKey,
+      };
+      const assistantTurn: QaConversationTurn = {
+        role: 'assistant',
+        text: answerText.slice(0, 260),
+        resolvedYear: qaBundle.route.horizon.primaryTargetYear,
+        resolvedTopic: qaBundle.route.topic,
+        resolvedPalaceKey: qaBundle.route.primaryPalaceKey,
+      };
+      setChatHistory((prev) => [...prev, userTurn, assistantTurn].slice(-6));
     });
   };
 
@@ -1344,17 +1395,60 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
               )
             )}
 
-            {/* Expert Chat Input */}
-            <div className="space-y-2 border-t border-border pt-3">
-              <label htmlFor="zw-chat" className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <MessageSquare className="size-3.5 text-primary" />
-                Đặt câu hỏi riêng về cung {target.palaceName} hoặc toàn lá số
-              </label>
+            {/* Expert Chat Input + Multi-Turn Session Memory + 3 Smart Follow-Up Chips */}
+            <div className="space-y-2.5 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="zw-chat"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground"
+                >
+                  <MessageSquare className="size-3.5 text-primary" />
+                  Hỏi Đáp Lá Số — Cố Vấn Tử Vi ({target.palaceName} · {chart.annualLayer.targetYear})
+                </label>
+                {chatHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChatHistory([]);
+                      setFollowUpQuestions([]);
+                    }}
+                    className="rounded-md border border-border bg-card-soft px-2 py-0.5 text-[10px] font-semibold text-muted-foreground hover:border-gold hover:text-foreground"
+                  >
+                    Đang nhớ {Math.ceil(chatHistory.length / 2)} lượt · Làm mới
+                  </button>
+                )}
+              </div>
+
+              {/* 3 Smart Follow-Up Question Chips */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-gold-soft">
+                  Gợi ý câu hỏi nối tiếp theo lá số:
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(followUpQuestions.length > 0 ? followUpQuestions : defaultFollowUps).map(
+                    (suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        disabled={isStreaming}
+                        onClick={() => {
+                          setChatQuestion('');
+                          triggerExpertQuestion(suggestion, true);
+                        }}
+                        className="rounded-lg border border-border-gold/70 bg-accent/45 px-2.5 py-1.5 text-left text-[11px] font-medium text-foreground transition-colors hover:border-primary hover:bg-accent disabled:opacity-50"
+                      >
+                        {suggestion}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
               <div className="flex gap-2">
                 <Textarea
                   id="zw-chat"
                   rows={2}
-                  placeholder={`VD: Công việc của tôi năm ${chart.annualLayer.targetYear} nên tập trung hướng nào để bứt phá?`}
+                  placeholder={`VD: Cung nào xấu nhất trong lá số của tôi? Hoặc: Năm ${chart.annualLayer.targetYear + 1} sự nghiệp thế nào?`}
                   value={chatQuestion}
                   onChange={(e) => setChatQuestion(e.target.value)}
                   className="min-h-[60px] text-xs"
@@ -1367,7 +1461,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     setChatQuestion('');
                     triggerExpertQuestion(q, true);
                   }}
-                  aria-label="Gửi câu hỏi chiêm nghiệm"
+                  aria-label="Gửi câu hỏi cho Cố vấn Tử Vi"
                   className="h-auto shrink-0 bg-primary px-3 text-primary-foreground"
                 >
                   <Send className="size-4" />

@@ -31,6 +31,7 @@ import {
   truncateAtSentenceBoundary,
   type AnnualDomainKey,
   type PalaceKey,
+  type QaConversationTurn,
   type ZiWeiChart,
 } from '../ziwei/index.js';
 import type { ClassicalRagChunk, RagDomain } from '../../types/rag.js';
@@ -1144,6 +1145,7 @@ export async function runOfflineSmartRagSynthesis(params: {
   contextMarkdown: string;
   userRequest: string;
   rawQuestion?: string;
+  conversationHistory?: QaConversationTurn[];
   chart?: ZiWeiChart;
   palaceKey?: PalaceKey;
   annualDomainKey?: AnnualDomainKey;
@@ -1182,10 +1184,12 @@ export async function runOfflineSmartRagSynthesis(params: {
       cleanRawQuestion,
       params.palaceKey,
       params.chart.annualLayer.targetYear,
+      params.conversationHistory,
     );
     const primaryPalace =
       params.chart.palaces.find((p) => p.palaceKey === route.primaryPalaceKey) ??
       params.chart.palaces[0];
+    const primaryMajors = primaryPalace.stars.filter((s) => s.category === 'chinh_tinh');
     const starNames = primaryPalace.stars
       .filter((s) => s.category === 'chinh_tinh' || s.category === 'luc_sat' || s.category === 'luc_cat')
       .map((s) => s.name);
@@ -1193,6 +1197,8 @@ export async function runOfflineSmartRagSynthesis(params: {
       chart: params.chart,
       palaceName: primaryPalace.palaceName,
       starNames,
+      brightness: primaryMajors[0]?.brightness ?? undefined,
+      topic: route.topicLabelVi,
       question: cleanRawQuestion,
       topK: 2,
       minScore: 3.5,
@@ -1294,6 +1300,7 @@ export async function runOfflineSmartRagSynthesis(params: {
             cleanRawQuestion,
             params.palaceKey,
             ragChunks,
+            params.conversationHistory,
           )
         : buildExpertChatMarkdown(params.contextMarkdown, cleanRawQuestion, ragChunks);
       break;

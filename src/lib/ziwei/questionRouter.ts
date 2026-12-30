@@ -52,6 +52,14 @@ export interface QaTimeHorizon {
   labelVi: string;
 }
 
+export interface QaConversationTurn {
+  role: 'user' | 'assistant';
+  text: string;
+  resolvedYear?: number;
+  resolvedTopic?: QaTopic;
+  resolvedPalaceKey?: PalaceKey;
+}
+
 export interface QuestionRouteResult {
   rawQuestion: string;
   topic: QaTopic;
@@ -64,6 +72,10 @@ export interface QuestionRouteResult {
   relatedPalaceKeys: PalaceKey[];
   palaceSource: 'topic_inferred' | 'active_palace_fallback';
   searchKeywords: string[];
+  asksWorstPalace: boolean;
+  asksBestPalace: boolean;
+  asksOverallScore: boolean;
+  inheritedFromHistory: boolean;
 }
 
 export interface MajorCycleSummary {
@@ -245,13 +257,51 @@ export function extractCleanRawQuestion(input: string): string {
   return clean;
 }
 
+function extractLastSessionContext(history?: QaConversationTurn[]): {
+  lastYear?: number;
+  lastTopic?: QaTopic;
+  lastPalaceKey?: PalaceKey;
+} {
+  if (!history || history.length === 0) return {};
+  const recent = history.slice(-6);
+  let lastYear: number | undefined;
+  let lastTopic: QaTopic | undefined;
+  let lastPalaceKey: PalaceKey | undefined;
+
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const turn = recent[i];
+    if (lastYear === undefined) {
+      if (typeof turn.resolvedYear === 'number' && turn.resolvedYear >= 1900 && turn.resolvedYear <= 2100) {
+        lastYear = turn.resolvedYear;
+      } else if (turn.role === 'user') {
+        const m = turn.text.match(/\b(19\d{2}|20\d{2}|2100)\b/);
+        if (m) lastYear = Number(m[1]);
+      }
+    }
+    if (lastTopic === undefined && turn.resolvedTopic) {
+      lastTopic = turn.resolvedTopic;
+    }
+    if (lastPalaceKey === undefined && turn.resolvedPalaceKey) {
+      lastPalaceKey = turn.resolvedPalaceKey;
+    }
+  }
+
+  return { lastYear, lastTopic, lastPalaceKey };
+}
+
 /**
- * Dimension 3 — Time Horizon Parser.
- * Extracts explicit calendar years (e.g., 2028) and determines short / mid / long-term window.
+ * Dimension 3 — Time Horizon Parser (Multi-Turn Aware).
+ * Extracts explicit calendar years (e.g., 2028), resolves relative follow-ups against session memory
+ * (e.g., Turn 1 = 2027 -> Turn 2 "còn năm sau thì sao?" = 2028), and determines short/mid/long-term window.
  */
-export function parseTimeHorizon(rawQuestion: string, currentChartYear: number): QaTimeHorizon {
+export function parseTimeHorizon(
+  rawQuestion: string,
+  currentChartYear: number,
+  history?: QaConversationTurn[],
+): QaTimeHorizon {
   const q = extractCleanRawQuestion(rawQuestion);
   const lower = q.toLowerCase();
+  const prevCtx = extractLastSessionContext(history);
 
   // 1. Explicit calendar year(s) mentioned in question (e.g. "năm 2028", "2027-2029")
   const yearMatches = [...q.matchAll(/\b(19\d{2}|20\d{2}|2100)\b/g)]
@@ -275,6 +325,40 @@ export function parseTimeHorizon(rawQuestion: string, currentChartYear: number):
           ? `Năm cụ thể ${primaryTargetYear}`
           : `Các năm cụ thể ${uniqueYears.join(', ')}`,
     };
+  }
+
+  // 1b. Multi-turn relative year follow-ups ("còn năm sau thì sao?", "năm sau đó", "trong năm đó")
+  if (prevCtx.lastYear !== undefined) {
+    if (/năm\s+sau\s+đó|còn\s+năm\s+sau|thế\s+năm\s+sau|vậy\s+năm\s+sau|năm\s+tiếp\s+theo|năm\s+kế\s+tiếp|năm\s+sau|sang\s+năm/i.test(lower)) {
+      const nextYear = Math.min(2100, prevCtx.lastYear + 1);
+      return {
+        kind: 'explicit_year',
+        explicitYears: [nextYear],
+        primaryTargetYear: nextYear,
+        scanYears: [nextYear],
+        labelVi: `Năm kế tiếp ${nextYear} (nối tiếp mốc ${prevCtx.lastYear})`,
+      };
+    }
+    if (/năm\s+trước\s+đó|năm\s+liền\s+trước/i.test(lower)) {
+      const prevYear = Math.max(1900, prevCtx.lastYear - 1);
+      return {
+        kind: 'explicit_year',
+        explicitYears: [prevYear],
+        primaryTargetYear: prevYear,
+        scanYears: [prevYear],
+        labelVi: `Năm liền trước ${prevYear} (nối tiếp mốc ${prevCtx.lastYear})`,
+      };
+    }
+    if (/trong\s+năm\s+đó|năm\s+đó|năm\s+ấy/i.test(lower)) {
+      const sameYear = prevCtx.lastYear;
+      return {
+        kind: 'explicit_year',
+        explicitYears: [sameYear],
+        primaryTargetYear: sameYear,
+        scanYears: [sameYear],
+        labelVi: `Năm cụ thể ${sameYear} (tiếp nối mạch hỏi đáp)`,
+      };
+    }
   }
 
   // 2. Long-term / hậu vận / cả đời
@@ -341,15 +425,32 @@ export function parseTimeHorizon(rawQuestion: string, currentChartYear: number):
 }
 
 /**
- * 3-Dimensional Question Intent Router (`topic` × `questionType` × `timeHorizon`).
+ * 3-Dimensional Question Intent Router (`topic` × `questionType` × `timeHorizon`) with Multi-Turn Memory
+ * & Scoring Engine Intent Detection (worst palace, best palace, overall score).
  */
 export function routeZiWeiQuestion(
   rawQuestionInput: string,
   activePalaceKey?: PalaceKey,
   currentChartYear = new Date().getFullYear(),
+  history?: QaConversationTurn[],
 ): QuestionRouteResult {
   const rawQuestion = extractCleanRawQuestion(rawQuestionInput);
   const lower = rawQuestion.toLowerCase();
+  const prevCtx = extractLastSessionContext(history);
+
+  // Detect explicit Scoring Engine / ranking questions
+  const asksWorstPalace =
+    /cung\s+(?:nào\s+)?(?:xấu|yếu|kém|bất\s*lợi|nặng|cần\s*lưu\s*tâm)\s+nhất|điểm\s+yếu\s+nhất\s+(?:trên|của|trong)\s+lá\s+số|mắt\s+xích\s+yếu\s+nhất|cung\s+xấu\s+nhất/i.test(
+      lower,
+    );
+  const asksBestPalace =
+    /cung\s+(?:nào\s+)?(?:đẹp|tốt|mạnh|sáng|vượng)\s+nhất|điểm\s+mạnh\s+nhất\s+(?:trên|của|trong)\s+lá\s+số|cung\s+đẹp\s+nhất/i.test(
+      lower,
+    );
+  const asksOverallScore =
+    /mấy\s+điểm|bao\s+nhiêu\s+điểm|chấm\s+điểm|tổng\s+điểm|hạng\s+cách|xếp\s+hạng\s+(?:lá\s+số|12\s+cung)/i.test(
+      lower,
+    );
 
   // 1. Score all 6 domain topics strictly from rawQuestion
   const topicMatchers: Array<{ topic: QaTopic; re: RegExp; weight: number }> = [
@@ -398,11 +499,24 @@ export function routeZiWeiQuestion(
   let topic: QaTopic;
   let secondaryTopics: QaTopic[] = [];
   let palaceSource: 'topic_inferred' | 'active_palace_fallback';
+  let inheritedFromHistory = false;
 
   if (rankedTopics.length > 0) {
     topic = rankedTopics[0][0];
     secondaryTopics = rankedTopics.slice(1, 3).map((x) => x[0]);
     palaceSource = 'topic_inferred';
+  } else if (asksWorstPalace || asksBestPalace || asksOverallScore) {
+    topic = 'general_fortune';
+    palaceSource = 'topic_inferred';
+  } else if (
+    prevCtx.lastTopic &&
+    /còn\s+năm|thế\s+năm|vậy\s+năm|năm\s+sau|năm\s+đó|năm\s+ấy|thế\s+còn|còn\s+sao|hóa\s+giải\s+thế\s+nào|cách\s+hóa\s+giải/i.test(
+      lower,
+    )
+  ) {
+    topic = prevCtx.lastTopic;
+    palaceSource = 'topic_inferred';
+    inheritedFromHistory = true;
   } else if (
     /hậu\s*vận|đổi\s*vận|tổng\s*quan|vận\s*hạn|tương\s*lai|cả\s*đời|về\s*già|đại\s*hạn/i.test(lower)
   ) {
@@ -417,7 +531,10 @@ export function routeZiWeiQuestion(
   }
 
   // Refine primary palace within family_property or social_travel when user asks specifically
-  let primaryPalaceKey: PalaceKey = TOPIC_CLUSTERS[topic].primary;
+  let primaryPalaceKey: PalaceKey =
+    inheritedFromHistory && prevCtx.lastPalaceKey
+      ? prevCtx.lastPalaceKey
+      : TOPIC_CLUSTERS[topic].primary;
   if (palaceSource === 'active_palace_fallback' && activePalaceKey) {
     primaryPalaceKey = activePalaceKey;
   } else if (topic === 'family_property') {
@@ -468,15 +585,15 @@ export function routeZiWeiQuestion(
   ) {
     questionType = 'remedy';
   } else if (
-    /tương\s+lai|sắp\s+tới|vài\s+năm\s+tới|mấy\s+năm\s+tới|hậu\s+vận|về\s+già|sau\s+này|lâu\s+dài|khởi\s+sắc|đổi\s+vận|đại\s+hạn\s+tới|\b20\d{2}\b/i.test(
+    /tương\s+lai|sắp\s+tới|vài\s+năm\s+tới|mấy\s+năm\s+tới|hậu\s+vận|về\s+già|sau\s+này|lâu\s+dài|khởi\s+sắc|đổi\s+vận|đại\s+hạn\s+tới|\b20\d{2}\b|năm\s+sau/i.test(
       lower,
     )
   ) {
     questionType = 'future_forecast';
   }
 
-  // 3. Parse Time Horizon (Dimension 3)
-  let horizon = parseTimeHorizon(rawQuestion, currentChartYear);
+  // 3. Parse Time Horizon (Dimension 3 — with multi-turn session memory)
+  let horizon = parseTimeHorizon(rawQuestion, currentChartYear, history);
   if (questionType === 'timing_window' && horizon.kind === 'short_term') {
     horizon = {
       kind: 'mid_term',
@@ -491,6 +608,9 @@ export function routeZiWeiQuestion(
       ],
       labelVi: `Quét cửa sổ thời điểm 5 năm (${currentChartYear}–${currentChartYear + 4})`,
     };
+  }
+  if (horizon.kind === 'explicit_year' && prevCtx.lastYear !== undefined) {
+    inheritedFromHistory = inheritedFromHistory || !/\b(19\d{2}|20\d{2}|2100)\b/.test(rawQuestion);
   }
 
   // Extract clean Vietnamese topic keywords for targeted ZiWei RAG lookup (zero prompt wrapper!)
@@ -542,6 +662,10 @@ export function routeZiWeiQuestion(
     relatedPalaceKeys,
     palaceSource,
     searchKeywords,
+    asksWorstPalace,
+    asksBestPalace,
+    asksOverallScore,
+    inheritedFromHistory,
   };
 }
 

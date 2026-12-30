@@ -23,6 +23,7 @@ import {
   routeZiWeiQuestion,
   scanFutureWindows,
   type FutureWindowScanResult,
+  type QaConversationTurn,
   type QuestionRouteResult,
 } from './questionRouter.js';
 import {
@@ -31,11 +32,31 @@ import {
   truncateAtSentenceBoundary,
 } from './topicStarMeanings.js';
 import { describeZodiacChangShengSynergy } from './palaceLayers.js';
+import { scoreOverallChart, type OverallChartScoreReport } from './scoringEngine.js';
 import type { PalaceData, PalaceKey, ZiWeiChart } from './types.js';
+
+export interface LiveChartSnapshot {
+  chartId: string;
+  fullName: string;
+  viewYear: number;
+  viewYearStemBranch: string;
+  viewLunarMonth: number;
+  focusedPalaceKey: PalaceKey;
+  focusedPalaceName: string;
+  overallScore: number;
+  overallTier: string;
+  bestPalaces: Array<{ palaceKey: PalaceKey; palaceName: string; score: number }>;
+  worstPalaces: Array<{ palaceKey: PalaceKey; palaceName: string; score: number }>;
+  activeMajorPeriod: string;
+  futureYears: number[];
+}
 
 export interface TargetedQaContextBundle {
   route: QuestionRouteResult;
   futureScan: FutureWindowScanResult;
+  scoreReport: OverallChartScoreReport;
+  liveSnapshot: LiveChartSnapshot;
+  followUpQuestions: string[];
   allowedStars: string[];
   contextMarkdown: string;
 }
@@ -157,21 +178,135 @@ function formatStrictZiWeiRagSection(chunks?: ClassicalRagChunk[]): string {
 }
 
 /* ============================================================================
-   1. COMPACT, TARGETED CONTEXT BUILDER FOR LLM SERVER PROXY
+   1. LIVE SNAPSHOT, SMART FOLLOW-UPS & COMPACT TARGETED CONTEXT BUILDER
 ============================================================================ */
+
+export function buildLiveChartSnapshot(
+  targetChart: ZiWeiChart,
+  focusedPalaceKey: PalaceKey,
+  futureScan: FutureWindowScanResult,
+  scoreReport: OverallChartScoreReport,
+): LiveChartSnapshot {
+  const focusedPalace = getPalace(targetChart, focusedPalaceKey);
+  const cm = futureScan.currentMajorCycle;
+  return {
+    chartId: targetChart.chartId,
+    fullName: targetChart.input.fullName || 'Mệnh chủ',
+    viewYear: targetChart.annualLayer.targetYear,
+    viewYearStemBranch: targetChart.annualLayer.yearPillar.label,
+    viewLunarMonth: targetChart.annualLayer.targetLunarMonth,
+    focusedPalaceKey,
+    focusedPalaceName: focusedPalace.palaceName,
+    overallScore: scoreReport.overallScore,
+    overallTier: scoreReport.tier,
+    bestPalaces: scoreReport.palaces.bestPalaces.map((p) => ({
+      palaceKey: p.palaceKey,
+      palaceName: p.palaceName,
+      score: p.score,
+    })),
+    worstPalaces: scoreReport.palaces.worstPalaces.map((p) => ({
+      palaceKey: p.palaceKey,
+      palaceName: p.palaceName,
+      score: p.score,
+    })),
+    activeMajorPeriod: cm
+      ? `Đại Hạn ${cm.palaceName} (${cm.startAge}–${cm.endAge} tuổi · ${cm.startYear}–${cm.endYear})`
+      : 'Giai đoạn tiền vận',
+    futureYears: futureScan.yearSnapshots.map((y) => y.year),
+  };
+}
+
+/**
+ * Generates 3 contextual, chart-specific follow-up questions anchored to the current route,
+ * next year's horizon, and the Scoring Engine's best/worst palaces.
+ */
+export function generateSmartFollowUpQuestions(
+  targetChart: ZiWeiChart,
+  route: QuestionRouteResult,
+  scoreReport: OverallChartScoreReport,
+): string[] {
+  const year = targetChart.annualLayer.targetYear;
+  const nextYear = Math.min(2100, year + 1);
+  const worst = scoreReport.palaces.worstPalaces[0];
+  const best = scoreReport.palaces.bestPalaces[0];
+
+  const suggestions: string[] = [];
+
+  if (route.asksWorstPalace) {
+    suggestions.push(`Cung ${best.palaceName} đẹp nhất của tôi nên phát huy thế nào trong năm ${year}?`);
+    suggestions.push(`Còn năm ${nextYear} thì vận trình tổng thể của tôi ra sao?`);
+    suggestions.push(`Tài chính và công việc năm ${year} cần lưu ý gì nhất?`);
+  } else if (route.horizon.kind === 'explicit_year') {
+    suggestions.push(`Còn năm sau (${nextYear}) thì sao?`);
+    suggestions.push(`Thế còn tài chính và dòng tiền trong năm ${year}?`);
+    suggestions.push(`Cung nào xấu nhất trong lá số của tôi và cách hóa giải?`);
+  } else if (route.topic === 'career') {
+    suggestions.push(`Còn năm ${nextYear} sự nghiệp có bước ngoặt nào không?`);
+    suggestions.push(`Tài chính và dòng tiền năm ${year} có rủi ro hao hụt không?`);
+    suggestions.push(`Cung ${worst.palaceName} cần lưu tâm nhất nên hóa giải ra sao?`);
+  } else if (route.topic === 'finance') {
+    suggestions.push(`Còn năm ${nextYear} tài chính có khởi sắc hơn không?`);
+    suggestions.push(`Công việc năm ${year} nên chọn hướng nào để tăng thu bền vững?`);
+    suggestions.push(`Cung nào xấu nhất trong lá số của tôi và cách hóa giải?`);
+  } else if (route.topic === 'love_marriage') {
+    suggestions.push(`Trong 5 năm tới năm nào nhân duyên và gia đạo sáng nhất?`);
+    suggestions.push(`Còn năm ${nextYear} tình cảm có điểm gì cần giữ nhịp?`);
+    suggestions.push(`Cung ${best.palaceName} là điểm mạnh nhất của tôi hỗ trợ gì cho đời sống?`);
+  } else {
+    suggestions.push(`Cung nào xấu nhất trong lá số của tôi và cách hóa giải?`);
+    suggestions.push(`Sự nghiệp và tài chính năm ${nextYear} diễn biến ra sao?`);
+    suggestions.push(`Hậu vận và Đại Hạn kế tiếp của lá số này có vững không?`);
+  }
+
+  return suggestions.slice(0, 3);
+}
+
+function alignRouteWithScores(
+  route: QuestionRouteResult,
+  scoreReport: OverallChartScoreReport,
+): QuestionRouteResult {
+  if (route.asksWorstPalace) {
+    const worst = scoreReport.palaces.worstPalaces[0];
+    if (worst) {
+      const rest = route.relatedPalaceKeys.filter((k) => k !== worst.palaceKey);
+      return {
+        ...route,
+        primaryPalaceKey: worst.palaceKey,
+        relatedPalaceKeys: [worst.palaceKey, ...rest].slice(0, 5),
+      };
+    }
+  }
+  if (route.asksBestPalace) {
+    const best = scoreReport.palaces.bestPalaces[0];
+    if (best) {
+      const rest = route.relatedPalaceKeys.filter((k) => k !== best.palaceKey);
+      return {
+        ...route,
+        primaryPalaceKey: best.palaceKey,
+        relatedPalaceKeys: [best.palaceKey, ...rest].slice(0, 5),
+      };
+    }
+  }
+  return route;
+}
 
 export function buildTargetedZiWeiQaContext(
   chart: ZiWeiChart,
   rawQuestionInput: string,
   activePalaceKey?: PalaceKey,
   strictZiWeiRagChunks?: ClassicalRagChunk[],
+  history?: QaConversationTurn[],
 ): TargetedQaContextBundle {
   const rawQuestion = extractCleanRawQuestion(rawQuestionInput);
-  const route = routeZiWeiQuestion(
+  const baseRoute = routeZiWeiQuestion(
     rawQuestion,
     activePalaceKey,
     chart.annualLayer.targetYear,
+    history,
   );
+  const baseScoreReport = scoreOverallChart(chart);
+  const route = alignRouteWithScores(baseRoute, baseScoreReport);
+
   const futureScan = scanFutureWindows(
     chart,
     route.topic,
@@ -180,6 +315,17 @@ export function buildTargetedZiWeiQaContext(
   );
 
   const targetChart = futureScan.primaryYearChart;
+  const scoreReport =
+    targetChart.annualLayer.targetYear === chart.annualLayer.targetYear
+      ? baseScoreReport
+      : scoreOverallChart(targetChart);
+  const liveSnapshot = buildLiveChartSnapshot(
+    targetChart,
+    activePalaceKey ?? route.primaryPalaceKey,
+    futureScan,
+    scoreReport,
+  );
+  const followUpQuestions = generateSmartFollowUpQuestions(targetChart, route, scoreReport);
   const analytics = targetChart.deepAnalytics ?? computeZiWeiDeepAnalytics(targetChart);
   const allowedStars = collectAllowedStars(targetChart, route, futureScan);
 
@@ -189,6 +335,13 @@ export function buildTargetedZiWeiQaContext(
   const primaryElem = analytics.palaceElementDynamics[route.primaryPalaceKey];
   const primaryFlight = analytics.flyingStarsByPalace[route.primaryPalaceKey];
 
+  const bestSummary = scoreReport.palaces.bestPalaces
+    .map((p) => `${p.palaceName} (${p.score}/100 · ${p.tier})`)
+    .join(', ');
+  const worstSummary = scoreReport.palaces.worstPalaces
+    .map((p) => `${p.palaceName} (${p.score}/100 · ${p.tier})`)
+    .join(', ');
+
   const lines: string[] = [
     `[HỒ SƠ LÁ SỐ TỬ VI NAM PHÁI]`,
     `- Đương số: ${targetChart.input.fullName || 'Mệnh chủ'} | ${targetChart.yinYangGender} | Can Chi năm sinh: ${targetChart.pillars.year.label} (${targetChart.banMenh.name}) | Cục: ${targetChart.cuc.name}`,
@@ -196,8 +349,27 @@ export function buildTargetedZiWeiQaContext(
     `- Trục thời gian câu hỏi: ${route.horizon.labelVi} | Năm & Tháng trọng tâm: Năm ${targetChart.annualLayer.targetYear} (${targetChart.annualLayer.yearPillar.label}, ${targetChart.annualLayer.lunarAge} tuổi âm) · Tháng ${targetChart.annualLayer.targetLunarMonth} ÂL (${targetChart.annualLayer.viewLunarMonthPillar.label})`,
     `- Chủ đề đã định tuyến: ${route.topicLabelVi} | Dạng câu hỏi: ${route.questionTypeLabelVi}`,
     '',
+    `[BẢNG ĐIỂM LÁ SỐ & TRẠNG THÁI LIVE (TÍNH TOÁN XÁC ĐỊNH)]`,
+    `- Tổng điểm lá số: ${scoreReport.overallScore}/100 (${scoreReport.tier}) | ${scoreReport.menhThanBalance.trajectoryLabel}`,
+    `- Top Cung Đẹp Nhất: ${bestSummary}`,
+    `- Top Cung Cần Lưu Tâm Nhất: ${worstSummary}`,
+    `- Cung đang mở trên giao diện: ${liveSnapshot.focusedPalaceName}`,
+    '',
     `[CỤM CUNG LIÊN ĐỚI TRỌNG TÂM]`,
   ];
+
+  if (history && history.length > 0) {
+    const recentTurns = history.slice(-6);
+    lines.push(
+      '',
+      `[MẠCH HỘI THOẠI GẦN ĐÂY (${recentTurns.length} LƯỢT)]`,
+      ...recentTurns.map(
+        (t) =>
+          `- ${t.role === 'user' ? 'Người hỏi' : 'Cố vấn'}${t.resolvedYear ? ` [Năm ${t.resolvedYear}]` : ''}: ${truncateAtSentenceBoundary(t.text, 180)}`,
+      ),
+      '',
+    );
+  }
 
   for (const pk of route.relatedPalaceKeys.slice(0, 5)) {
     const p = getPalace(targetChart, pk);
@@ -327,6 +499,9 @@ export function buildTargetedZiWeiQaContext(
   return {
     route,
     futureScan,
+    scoreReport,
+    liveSnapshot,
+    followUpQuestions,
     allowedStars,
     contextMarkdown: lines.join('\n'),
   };
@@ -342,6 +517,7 @@ function buildDirectAnswerBlock(
   route: QuestionRouteResult,
   scan: FutureWindowScanResult,
   primaryCtx: PalaceExtendedContext,
+  scoreReport?: OverallChartScoreReport,
 ): string {
   const targetYear = scan.primaryYearChart.annualLayer.targetYear;
   const yearLabel = `${targetYear} (${scan.primaryYearChart.annualLayer.yearPillar.label}, ${scan.primaryYearChart.annualLayer.lunarAge} tuổi âm)`;
@@ -358,6 +534,30 @@ function buildDirectAnswerBlock(
       : primaryCtx.borrowedMajorStars.length > 0
         ? `thế **Vô Chính Diệu** (mượn ${primaryCtx.borrowedMajorStars.map((b) => formatStarWithBrightness(b.name, b.brightness)).join(' và ')})`
         : '**Vô Chính Diệu**';
+
+  // 0. SCORE-GROUNDED QUERIES (Worst Palace / Best Palace / Overall Chart Score)
+  if (scoreReport && route.asksWorstPalace) {
+    const worst = scoreReport.palaces.worstPalaces[0];
+    const secondWorst = scoreReport.palaces.worstPalaces[1];
+    const negReasons = worst.negativeFactors.slice(0, 3).join('; ');
+    return `Đối chiếu bảng chấm điểm 12 cung trên lá số, cung cần lưu tâm nhất (điểm thấp nhất) là **Cung ${worst.palaceName} (${worst.stemBranch})** — đạt **${worst.score}/100 điểm (${worst.tier})**${secondWorst ? `, kế đến là **Cung ${secondWorst.palaceName}** (${secondWorst.score}/100 điểm)` : ''}. Điểm kéo cung **${worst.palaceName}** xuống xuất phát từ: ${negReasons || 'áp lực sao chiếu và độ cân bằng ngũ hành tại bản cung'}. Thay vì lo ngại, đây chính là mắt xích cần gia cố bằng thói quen quản trị thực tế để nâng tổng vận lá số (**${scoreReport.overallScore}/100 · ${scoreReport.tier}**).`;
+  }
+
+  if (scoreReport && route.asksBestPalace) {
+    const best = scoreReport.palaces.bestPalaces[0];
+    const secondBest = scoreReport.palaces.bestPalaces[1];
+    const posReasons = best.positiveFactors.slice(0, 3).join('; ');
+    return `Cung sáng và đẹp nhất trên lá số là **Cung ${best.palaceName} (${best.stemBranch})** — đạt **${best.score}/100 điểm (${best.tier})**${secondBest ? `, theo sát là **Cung ${secondBest.palaceName}** (${secondBest.score}/100 điểm)` : ''}. Điểm cộng nổi bật của cung này đến từ: ${posReasons || 'chính tinh đắc cách và cát tinh hội chiếu'}. Đây là đòn bẩy vững chắc nhất trong toàn lá số (**${scoreReport.overallScore}/100 · ${scoreReport.tier}**) mà bạn nên ưu tiên khai thác.`;
+  }
+
+  if (scoreReport && route.asksOverallScore) {
+    const best = scoreReport.palaces.bestPalaces[0];
+    const worst = scoreReport.palaces.worstPalaces[0];
+    const pillarLine = scoreReport.pillars
+      .map((pl) => `**${pl.label}** (${pl.score}/100)`)
+      .join(', ');
+    return `Tổng điểm xác định của toàn lá số đạt **${scoreReport.overallScore}/100 điểm** — xếp hạng **${scoreReport.tier}** (${scoreReport.menhThanBalance.trajectoryLabel}). Điểm 5 trụ cột gồm: ${pillarLine}. Điểm sáng nhất là **Cung ${best.palaceName}** (${best.score}/100) và mắt xích cần chú trọng nhất là **Cung ${worst.palaceName}** (${worst.score}/100).`;
+  }
 
   // 1. HEALTH (Cung Tật Ách)
   if (route.topic === 'health') {
@@ -749,6 +949,7 @@ function buildActionableAdviceBlock(
   analytics: ZiWeiDeepAnalytics,
   route: QuestionRouteResult,
   scan: FutureWindowScanResult,
+  scoreReport?: OverallChartScoreReport,
 ): string[] {
   const primaryCtx = analytics.palaceContext[route.primaryPalaceKey];
   const targetYear = scan.primaryYearChart.annualLayer.targetYear;
@@ -850,6 +1051,17 @@ function buildActionableAdviceBlock(
     ];
   }
 
+  // Score-grounded worst/best/overall advice
+  if (scoreReport && route.asksWorstPalace) {
+    const worst = scoreReport.palaces.worstPalaces[0];
+    const best = scoreReport.palaces.bestPalaces[0];
+    return [
+      `1. **Hóa giải trực diện cho Cung ${worst.palaceName} (${worst.score}/100):** ${worst.shortAdvice}`,
+      `2. **Dùng đòn bẩy Cung ${best.palaceName} (${best.score}/100) để nâng đỡ mắt xích yếu:** Lấy nguồn lực và thế mạnh rõ nhất tại **Cung ${best.palaceName}** làm hậu thuẫn ổn định tâm thế và dòng lực thay vì dồn hết kỳ vọng vào điểm nhạy cảm.`,
+      `3. **Kiểm soát nhịp năm ${targetYear}:** Khi Lưu Niên hoặc Lưu Nguyệt đi qua trục **${worst.palaceName}**, ưu tiên giảm tốc, kiểm chứng thông tin hai chiều và tránh quyết định cảm tính trong lúc chịu áp lực.`,
+    ];
+  }
+
   // social_travel & general_fortune
   const oppYear = scan.opportunityYears[0];
   const cautYear = scan.cautionYears[0];
@@ -862,20 +1074,25 @@ function buildActionableAdviceBlock(
 
 /**
  * Generates the complete, structured 4-Part Answer-First Q&A Markdown deterministically
- * from the chart's SSOT, 3D intent router, future window scanner, and domain star dictionaries.
+ * from the chart's SSOT, 3D intent router, Scoring Engine, multi-turn history, and future scanner.
  */
 export function buildStructuredQaFallbackMarkdown(
   chart: ZiWeiChart,
   rawQuestionInput: string,
   activePalaceKey?: PalaceKey,
   strictZiWeiRagChunks?: ClassicalRagChunk[],
+  history?: QaConversationTurn[],
 ): string {
   const rawQuestion = extractCleanRawQuestion(rawQuestionInput);
-  const route = routeZiWeiQuestion(
+  const baseRoute = routeZiWeiQuestion(
     rawQuestion,
     activePalaceKey,
     chart.annualLayer.targetYear,
+    history,
   );
+  const baseScoreReport = scoreOverallChart(chart);
+  const route = alignRouteWithScores(baseRoute, baseScoreReport);
+
   const scan = scanFutureWindows(
     chart,
     route.topic,
@@ -884,13 +1101,24 @@ export function buildStructuredQaFallbackMarkdown(
   );
 
   const targetChart = scan.primaryYearChart;
+  const scoreReport =
+    targetChart.annualLayer.targetYear === chart.annualLayer.targetYear
+      ? baseScoreReport
+      : scoreOverallChart(targetChart);
   const analytics = targetChart.deepAnalytics ?? computeZiWeiDeepAnalytics(targetChart);
   const primaryCtx = analytics.palaceContext[route.primaryPalaceKey];
 
-  const directAnswer = buildDirectAnswerBlock(targetChart, analytics, route, scan, primaryCtx);
+  const directAnswer = buildDirectAnswerBlock(
+    targetChart,
+    analytics,
+    route,
+    scan,
+    primaryCtx,
+    scoreReport,
+  );
   const rootStarLines = buildRootStarsBlock(targetChart, analytics, route);
   const timelineLines = buildTimelineAndFutureBlock(route, scan);
-  const adviceLines = buildActionableAdviceBlock(analytics, route, scan);
+  const adviceLines = buildActionableAdviceBlock(analytics, route, scan, scoreReport);
   const ragSection = formatStrictZiWeiRagSection(strictZiWeiRagChunks);
 
   return [

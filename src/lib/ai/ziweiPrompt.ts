@@ -175,6 +175,12 @@ export interface ValidateZiWeiOptions {
   qaTopic?: string;
   allowedStarsOverride?: string[];
   allowedDoubleStarsOverride?: string[];
+  expectedYear?: number;
+  expectedYearPillar?: string;
+  expectedWorstPalaceName?: string;
+  expectedBestPalaceName?: string;
+  expectedOverallScore?: number;
+  allowedVerifiedScores?: number[];
 }
 
 export interface ValidationReport {
@@ -580,6 +586,28 @@ export function validateZiWeiOutput(
     if (options.qaTopic === 'health' && /óc\s+thẩm\s+mỹ\s+sắc\s+sảo|ưa\s+an\s+toàn\s+quá\s+mức/i.test(content)) {
       warnings.push('Phát hiện dán nghĩa tính cách Cung Mệnh vào câu hỏi sức khỏe Tật Ách.');
     }
+    // Layer 2 — Year & Score Consistency Check
+    if (typeof options.expectedYear === 'number' && !content.includes(String(options.expectedYear))) {
+      warnings.push(
+        `Bài trả lời chưa bám đúng năm ${options.expectedYear}${options.expectedYearPillar ? ` (${options.expectedYearPillar})` : ''} mà người dùng đang hỏi.`,
+      );
+    }
+    if (
+      options.expectedWorstPalaceName &&
+      !content.toLowerCase().includes(options.expectedWorstPalaceName.toLowerCase())
+    ) {
+      warnings.push(
+        `Bài trả lời chưa khớp Cung cần lưu tâm nhất từ hệ thống chấm điểm (${options.expectedWorstPalaceName}).`,
+      );
+    }
+    if (
+      options.expectedBestPalaceName &&
+      !content.toLowerCase().includes(options.expectedBestPalaceName.toLowerCase())
+    ) {
+      warnings.push(
+        `Bài trả lời chưa khớp Cung đẹp nhất từ hệ thống chấm điểm (${options.expectedBestPalaceName}).`,
+      );
+    }
   }
   if (missingSections.length > 0) {
     warnings.push(`Bài luận còn thiếu cấu phần bắt buộc: ${missingSections.join('; ')}.`);
@@ -598,7 +626,14 @@ export function validateZiWeiOutput(
   }
 
   // 4. Fake score / percentage & fatalistic language checks + sanitization
-  if (/\b\d{1,3}\s*\/\s*100\b/.test(content) || /độ chính xác\s*\d+%/i.test(content)) {
+  // Allow ONLY deterministic scores verified by Scoring Engine (`allowedVerifiedScores` / `expectedOverallScore`).
+  const verifiedScoreSet = new Set<number>(options?.allowedVerifiedScores ?? []);
+  if (typeof options?.expectedOverallScore === 'number') {
+    verifiedScoreSet.add(Math.round(options.expectedOverallScore));
+  }
+  const scoreMatches = [...content.matchAll(/\b(\d{1,3})\s*\/\s*100\b/g)];
+  const hasUnverifiedScore = scoreMatches.some((m) => !verifiedScoreSet.has(Number(m[1])));
+  if (hasUnverifiedScore || /độ chính xác\s*\d+%/i.test(content)) {
     warnings.push('Phát hiện con số điểm/xác suất định lượng không có nguồn kiểm định trong bài luận.');
   }
 

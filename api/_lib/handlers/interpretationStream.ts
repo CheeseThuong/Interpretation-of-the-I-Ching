@@ -222,10 +222,53 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     ? Math.max(600, Math.min(4096, Math.round(maxTokensRaw)))
     : 3200;
 
-  const userPrompt =
-    rawQuestion && !userPromptRaw.includes(rawQuestion)
-      ? `${userPromptRaw}\n\nCÂU HỎI CỤ THỂ:\n${rawQuestion}`
-      : userPromptRaw;
+  // Bounded live chart snapshot & multi-turn session history (max 6 turns)
+  const rawHistory = Array.isArray(parsed.body.conversationHistory)
+    ? parsed.body.conversationHistory.slice(-6)
+    : [];
+  const historyLines = rawHistory
+    .map((item: unknown) => {
+      if (!item || typeof item !== 'object') return '';
+      const rec = item as Record<string, unknown>;
+      const role = rec.role === 'assistant' ? 'Cố vấn' : 'Người hỏi';
+      const text = sanitizeServerString(rec.text, 280);
+      const yr = Number(rec.resolvedYear);
+      const yrTag = Number.isInteger(yr) && yr >= 1900 && yr <= 2100 ? ` [Năm ${yr}]` : '';
+      return text ? `- ${role}${yrTag}: ${text}` : '';
+    })
+    .filter(Boolean);
+
+  const snapshotObj =
+    parsed.body.chartSnapshot && typeof parsed.body.chartSnapshot === 'object'
+      ? (parsed.body.chartSnapshot as Record<string, unknown>)
+      : null;
+  const snapshotLines: string[] = [];
+  if (snapshotObj) {
+    const viewYear = Number(snapshotObj.viewYear);
+    const overallScore = Number(snapshotObj.overallScore);
+    const focusedPalaceName = sanitizeServerString(snapshotObj.focusedPalaceName, 40);
+    if (Number.isInteger(viewYear) && viewYear >= 1900 && viewYear <= 2100) {
+      snapshotLines.push(`- Năm/Tháng xem live: ${viewYear} (${sanitizeServerString(snapshotObj.viewYearStemBranch, 24)}) · Tháng ${Number(snapshotObj.viewLunarMonth) || 1} ÂL`);
+    }
+    if (focusedPalaceName) {
+      snapshotLines.push(`- Cung đang mở: ${focusedPalaceName}`);
+    }
+    if (Number.isFinite(overallScore)) {
+      snapshotLines.push(`- Tổng điểm lá số xác định: ${Math.round(overallScore)}/100 (${sanitizeServerString(snapshotObj.overallTier, 40)})`);
+    }
+  }
+
+  const enrichedSections = [userPromptRaw];
+  if (snapshotLines.length > 0 && !userPromptRaw.includes('[BẢNG ĐIỂM LÁ SỐ')) {
+    enrichedSections.push(`[TRẠNG THÁI LIVE]\n${snapshotLines.join('\n')}`);
+  }
+  if (historyLines.length > 0 && !userPromptRaw.includes('[MẠCH HỘI THOẠI')) {
+    enrichedSections.push(`[MẠCH HỘI THOẠI GẦN ĐÂY]\n${historyLines.join('\n')}`);
+  }
+  if (rawQuestion && !userPromptRaw.includes(rawQuestion)) {
+    enrichedSections.push(`CÂU HỎI CỤ THỂ:\n${rawQuestion}`);
+  }
+  const userPrompt = enrichedSections.filter(Boolean).join('\n\n');
 
   if (!userPrompt) {
     sendSecureJson(res, 400, { ok: false, error: 'Thiếu dữ liệu ngữ cảnh để tổng hợp luận giải.' });

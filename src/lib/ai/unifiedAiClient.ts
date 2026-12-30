@@ -23,6 +23,7 @@ import {
   extractCleanRawQuestion,
   type AnnualDomainKey,
   type PalaceKey,
+  type QaConversationTurn,
   type QaQuestionType,
   type QaTimeHorizonKind,
   type QaTopic,
@@ -47,6 +48,8 @@ export interface RunUnifiedAiParams {
   annualDomainKey?: AnnualDomainKey;
   /** Pure user question without any system instructions or wrappers (used by expert_chat). */
   rawQuestion?: string;
+  /** Multi-turn session memory (last 4–6 turns) for relative follow-up resolution. */
+  conversationHistory?: QaConversationTurn[];
   qaTopic?: QaTopic;
   qaQuestionType?: QaQuestionType;
   qaHorizon?: QaTimeHorizonKind;
@@ -108,6 +111,8 @@ export async function tryServerInterpretationProxy(params: {
   qaTopic?: QaTopic;
   qaQuestionType?: QaQuestionType;
   qaHorizon?: QaTimeHorizonKind;
+  conversationHistory?: QaConversationTurn[];
+  chartSnapshot?: unknown;
   systemPrompt: string;
   userPrompt: string;
   maxTokens: number;
@@ -145,6 +150,8 @@ export async function tryServerInterpretationProxy(params: {
           qaTopic: params.qaTopic,
           qaQuestionType: params.qaQuestionType,
           qaHorizon: params.qaHorizon,
+          conversationHistory: params.conversationHistory?.slice(-6),
+          chartSnapshot: params.chartSnapshot,
           systemPrompt: params.systemPrompt,
           userPrompt: params.userPrompt,
           maxTokens: params.maxTokens,
@@ -232,10 +239,16 @@ export async function runUnifiedAiInterpretation(
       ? extractCleanRawQuestion(params.rawQuestion || params.userRequest)
       : params.rawQuestion;
 
-  // For ZiWei expert_chat with an active chart, auto-build targeted 3D-routed + future-scanned context
+  // For ZiWei expert_chat with an active chart, auto-build targeted 3D-routed + score-grounded + multi-turn context
   const qaBundle =
     params.mode === 'expert_chat' && params.chart && cleanRawQuestion
-      ? buildTargetedZiWeiQaContext(params.chart, cleanRawQuestion, params.palaceKey)
+      ? buildTargetedZiWeiQaContext(
+          params.chart,
+          cleanRawQuestion,
+          params.palaceKey,
+          undefined,
+          params.conversationHistory,
+        )
       : null;
 
   const effectiveTargetYear =
@@ -282,6 +295,8 @@ export async function runUnifiedAiInterpretation(
     qaTopic: qaBundle?.route.topic ?? params.qaTopic,
     qaQuestionType: qaBundle?.route.questionType ?? params.qaQuestionType,
     qaHorizon: qaBundle?.route.horizon.kind ?? params.qaHorizon,
+    conversationHistory: params.conversationHistory,
+    chartSnapshot: qaBundle?.liveSnapshot,
     systemPrompt,
     userPrompt,
     maxTokens: Math.min(4096, params.maxTokens ?? 3200),
@@ -318,6 +333,14 @@ export async function runUnifiedAiInterpretation(
           )
         : undefined;
 
+      const allowedVerifiedScores = qaBundle
+        ? [
+            qaBundle.scoreReport.overallScore,
+            ...qaBundle.scoreReport.pillars.map((p) => p.score),
+            ...qaBundle.scoreReport.palaces.ranked.map((p) => p.score),
+          ]
+        : undefined;
+
       const check = validateZiWeiOutput(proxied, chartForValidation, {
         mode: valMode,
         palaceKey:
@@ -328,6 +351,22 @@ export async function runUnifiedAiInterpretation(
         qaTopic: qaBundle?.route.topic ?? params.qaTopic,
         allowedStarsOverride: qaBundle?.allowedStars,
         allowedDoubleStarsOverride,
+        expectedYear:
+          qaBundle && qaBundle.route.horizon.kind === 'explicit_year'
+            ? qaBundle.route.horizon.primaryTargetYear
+            : undefined,
+        expectedYearPillar:
+          qaBundle && qaBundle.route.horizon.kind === 'explicit_year'
+            ? qaBundle.futureScan.primaryYearChart.annualLayer.yearPillar.label
+            : undefined,
+        expectedWorstPalaceName: qaBundle?.route.asksWorstPalace
+          ? qaBundle.scoreReport.palaces.worstPalaces[0]?.palaceName
+          : undefined,
+        expectedBestPalaceName: qaBundle?.route.asksBestPalace
+          ? qaBundle.scoreReport.palaces.bestPalaces[0]?.palaceName
+          : undefined,
+        expectedOverallScore: qaBundle?.scoreReport.overallScore,
+        allowedVerifiedScores,
       });
       finalProxied = check.sanitizedText;
       if (
@@ -364,13 +403,14 @@ export async function runUnifiedAiInterpretation(
     }
   }
 
-  // 3. Graceful Zero-Failure Deterministic Synthesis over 5-layer SSOT, 3D Router & Strict ZiWei RAG
+  // 3. Graceful Zero-Failure Deterministic Synthesis over 5-layer SSOT, 3D Router, Scoring Engine & Strict ZiWei RAG
   const ragRes = await runOfflineSmartRagSynthesis({
     mode: params.mode,
     title: params.title,
     contextMarkdown: effectiveContext,
     userRequest: cleanRawQuestion || params.userRequest,
     rawQuestion: cleanRawQuestion,
+    conversationHistory: params.conversationHistory,
     chart: params.chart,
     palaceKey: qaBundle?.route.primaryPalaceKey ?? params.palaceKey,
     annualDomainKey: params.annualDomainKey,

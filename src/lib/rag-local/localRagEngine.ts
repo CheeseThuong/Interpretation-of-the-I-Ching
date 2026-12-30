@@ -904,6 +904,8 @@ class BrowserLocalRagEngine {
     chart: ZiWeiChart;
     palaceName?: string;
     starNames?: string[];
+    brightness?: string;
+    topic?: string;
     patternNames?: string[];
     question?: string;
     topK?: number;
@@ -915,6 +917,8 @@ class BrowserLocalRagEngine {
       chart,
       palaceName,
       starNames = [],
+      brightness,
+      topic,
       patternNames = [],
       question = '',
       topK = 6,
@@ -925,6 +929,8 @@ class BrowserLocalRagEngine {
     const queryParts: string[] = [];
     if (palaceName) queryParts.push(`Cung ${palaceName}`);
     if (starNames.length > 0) queryParts.push(starNames.slice(0, 5).join(' '));
+    if (brightness) queryParts.push(brightness);
+    if (topic) queryParts.push(topic);
     if (patternNames.length > 0) queryParts.push(patternNames.slice(0, 3).join(' '));
     else if (chart.patterns.length > 0 && !palaceName) {
       queryParts.push(chart.patterns.slice(0, 2).map((p) => p.name).join(' '));
@@ -938,7 +944,7 @@ class BrowserLocalRagEngine {
       query: queryParts.join(' '),
       module: 'ziwei',
       domain: 'ziwei',
-      pageSize: Math.max(topK * 3, 18),
+      pageSize: Math.max(topK * 4, 24),
     });
 
     const INTRO_GLOSSARY_IDS = new Set([
@@ -955,14 +961,37 @@ class BrowserLocalRagEngine {
       'poetry',
     ]);
 
-    const strictZiWei = res.items.filter((c) => {
-      const doms = c.domains ?? [];
-      if (!doms.includes('ziwei')) return false;
-      if (doms.some((d) => FORBIDDEN_CROSS_DOMAINS.has(d))) return false;
-      if (excludeIntroDefinitions && INTRO_GLOSSARY_IDS.has(c.id)) return false;
-      if (minScore > 0 && c.score < minScore) return false;
-      return true;
-    });
+    const normPalace = palaceName ? normalizeVietnamese(palaceName) : '';
+    const normStars = starNames.map((s) => normalizeVietnamese(s)).filter(Boolean);
+    const normBrightness = brightness ? normalizeVietnamese(brightness) : '';
+    const normTopic = topic ? normalizeVietnamese(topic) : '';
+
+    const strictZiWei = res.items
+      .filter((c) => {
+        const doms = c.domains ?? [];
+        if (!doms.includes('ziwei')) return false;
+        if (doms.some((d) => FORBIDDEN_CROSS_DOMAINS.has(d))) return false;
+        if (excludeIntroDefinitions && INTRO_GLOSSARY_IDS.has(c.id)) return false;
+        if (minScore > 0 && c.score < minScore) return false;
+        return true;
+      })
+      .map((c) => {
+        // 4-key metadata reranking: (palace, star, brightness, topic)
+        const metaHay = normalizeVietnamese(
+          `${c.title} ${c.chapter ?? ''} ${(c.keywords ?? []).join(' ')} ${(c.content_vi ?? '').slice(0, 320)}`,
+        );
+        let metaBoost = 0;
+        if (normPalace && metaHay.includes(normPalace)) metaBoost += 2.2;
+        const matchedStars = normStars.filter((st) => st.length >= 3 && metaHay.includes(st)).length;
+        if (matchedStars > 0) metaBoost += Math.min(4.5, matchedStars * 1.8);
+        if (normBrightness && metaHay.includes(normBrightness)) metaBoost += 1.4;
+        if (normTopic && metaHay.includes(normTopic)) metaBoost += 1.6;
+        return {
+          ...c,
+          score: Number((c.score + metaBoost).toFixed(4)),
+        };
+      })
+      .sort((a, b) => b.score - a.score);
 
     return strictZiWei.slice(0, topK);
   }
