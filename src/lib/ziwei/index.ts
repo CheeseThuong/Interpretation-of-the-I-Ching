@@ -29,3 +29,5 @@ export * from './qaAnswerSynthesizer.js';
 export * from './canLuongData.js';
 export * from './foundationEngine.js';
 export * from './threeEraTimeline.js';
+export * from './lifeEventJournalEngine.js';
+export * from './dailyAlmanacEngine.js';

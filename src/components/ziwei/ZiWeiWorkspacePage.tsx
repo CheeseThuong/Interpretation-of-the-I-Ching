@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BookMarked,
   BookOpen,
   Calendar,
   CalendarCheck,
@@ -26,6 +27,8 @@ import {
   Save,
   Scale,
   ShieldCheck,
+  Star,
+  Sun,
   Trash2,
   UserCheck,
   Users,
@@ -96,9 +99,7 @@ const TemporalAnalysisView = lazy(() =>
 const BaZiSynthesisView = lazy(() =>
   import('./BaZiSynthesisView').then((m) => ({ default: m.BaZiSynthesisView })),
 );
-const HopBanView = lazy(() =>
-  import('./HopBanView').then((m) => ({ default: m.HopBanView })),
-);
+const CompatibilityHubView = lazy(() => import('./CompatibilityHubView'));
 const TrachNhatView = lazy(() =>
   import('./TrachNhatView').then((m) => ({ default: m.TrachNhatView })),
 );
@@ -109,6 +110,9 @@ const EightStepInterpretationView = lazy(() =>
 );
 const ThreeEraTimelineView = lazy(() => import('./ThreeEraTimelineView'));
 const FullReportPrintModal = lazy(() => import('./FullReportPrintModal'));
+const LifeEventJournalView = lazy(() => import('./LifeEventJournalView'));
+const DailyPersonalizedAlmanacView = lazy(() => import('./DailyPersonalizedAlmanacView'));
+const StarEncyclopediaView = lazy(() => import('./StarEncyclopediaView'));
 
 function WorkspacePanelFallback() {
   return (
@@ -127,6 +131,8 @@ type WorkspaceMode =
   | 'studio'
   | 'scores'
   | 'three_eras'
+  | 'journal'
+  | 'almanac'
   | 'eight_step'
   | 'overview'
   | 'menh'
@@ -134,7 +140,8 @@ type WorkspaceMode =
   | 'temporal'
   | 'bazi'
   | 'hopban'
-  | 'trachnhat';
+  | 'trachnhat'
+  | 'encyclopedia';
 
 const ACTIVE_PROFILE_STORAGE_KEY = 'chudich_active_profile_id_v6';
 
@@ -1291,21 +1298,24 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 </div>
               )}
 
-              {/* 11-Tab Separated Studio Navigation Bar */}
+              {/* Separated Studio Navigation Bar */}
               <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5">
                 {(
                   [
                     { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
                     { id: 'scores', label: 'Chấm Điểm Lá Số', icon: Award },
                     { id: 'three_eras', label: 'Quá Khứ · Hiện Tại · Vị Lai', icon: History },
+                    { id: 'journal', label: 'Sổ Nghiệm Lý · Giờ Sinh', icon: BookMarked },
+                    { id: 'almanac', label: 'Vận Khí Hôm Nay', icon: Sun },
                     { id: 'eight_step', label: 'Luận Giải 8 Bước · Nghiệm Lý', icon: Layers },
                     { id: 'overview', label: 'Tổng Quan Lá Số', icon: Compass },
                     { id: 'menh', label: 'Luận Cung Mệnh', icon: UserCheck },
                     { id: 'report', label: 'Báo Cáo 12 Cung · 12 Chương', icon: BookOpen },
                     { id: 'temporal', label: 'Vận Hạn · Đa Niên', icon: Calendar },
                     { id: 'bazi', label: 'Bát Tự & Hội Luận', icon: Scale },
-                    { id: 'hopban', label: 'Hợp Bàn (2 Lá Số)', icon: Users },
+                    { id: 'hopban', label: 'Trung Tâm Tương Hợp', icon: Users },
                     { id: 'trachnhat', label: 'Trạch Nhật', icon: CalendarCheck },
+                    { id: 'encyclopedia', label: 'Bách Khoa Sao & Cách Cục', icon: Star },
                   ] as const
                 ).map((mode) => (
                   <button
@@ -1467,16 +1477,46 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
+              {workspaceMode === 'journal' && (
+                <LifeEventJournalView
+                  chart={activeChart}
+                  profileId={activeProfileId ?? undefined}
+                  onApplyBirthHour={(nextInput, notice) => {
+                    setActiveInput(nextInput);
+                    setSavedNotice(notice);
+                    setWorkspaceMode('studio');
+                  }}
+                />
+              )}
+
+              {workspaceMode === 'almanac' && (
+                <DailyPersonalizedAlmanacView
+                  chart={activeChart}
+                  onSelectPalace={(key) => {
+                    handleSelectPalace(key);
+                    setWorkspaceMode('studio');
+                  }}
+                />
+              )}
+
               {workspaceMode === 'bazi' && (
                 <BaZiSynthesisView chart={activeChart} profileId={activeProfileId ?? undefined} />
               )}
 
               {workspaceMode === 'hopban' && (
-                <HopBanView chartA={activeChart} profileId={activeProfileId ?? undefined} />
+                <CompatibilityHubView
+                  chartA={activeChart}
+                  savedProfiles={profiles}
+                  activeProfileId={activeProfileId}
+                />
               )}
 
               {workspaceMode === 'trachnhat' && (
                 <TrachNhatView chart={activeChart} profileId={activeProfileId ?? undefined} />
+              )}
+
+              {workspaceMode === 'encyclopedia' && (
+                <StarEncyclopediaView defaultSchool={activeChart.ruleConfig.brightnessTable} />
               )}
               </Suspense>
             </>
