@@ -7,33 +7,59 @@
 
 import type { FiveElement } from '../../types/index.js';
 import type { BranchName } from '../calendar/index.js';
+import {
+  BRIGHTNESS_TABLES,
+  MAJOR_STAR_NAMES_14,
+  brightnessMapToArray,
+} from './brightnessTables.js';
 import type { PalaceKey, StarBrightness, TransformationType, ZiWeiRuleProfile } from './types.js';
 
-export const ZIWEI_ENGINE_VERSION = '1.0.0-namphai';
+export const ZIWEI_ENGINE_VERSION = '1.2.0-namphai';
 
 export const NAM_PHAI_VN_PROFILE: ZiWeiRuleProfile = {
   schoolId: 'nam_phai_vn_v1',
   name: 'Tử Vi Nam Phái Việt Nam',
-  version: '1.0.0',
+  version: '1.2.0',
   calendarConvention:
-    'Năm sinh chuyển theo Mùng 1 Tết Âm Lịch; tháng theo tháng Âm Lịch (tháng nhuận giữ nguyên số tháng trong v1, có cảnh báo). Giờ Tý 23:00–23:59 hỗ trợ tùy chọn quy tắc Tý sớm.',
+    'Năm sinh chuyển theo Mùng 1 Tết Âm Lịch; tháng theo tháng Âm Lịch (tháng nhuận phân mốc 15 theo quy tắc Nam Phái). Giờ Tý 23:00–23:59 hỗ trợ tùy chọn quy tắc Tý sớm.',
   starPlacementRules:
     'An Mệnh/Thân từ cung Dần; 14 chính tinh (vòng Tử Vi nghịch, vòng Thiên Phủ thuận đối xứng trục Dần–Thân); Lục Cát, Lộc Mã, Lục Sát, vòng Thái Tuế, vòng Bác Sĩ, vòng Tràng Sinh, Tuần Trung, Triệt Lộ.',
   transformationRules:
-    'Tứ Hóa Nam Phái theo 10 Thiên Can (bản mệnh tách biệt với Lưu Niên Tứ Hóa).',
+    'Tứ Hóa Nam Phái (Vân Đằng Thái Thứ Lang) theo 10 Thiên Can (bản mệnh tách biệt với Đại Hạn & Lưu Niên Tứ Hóa).',
   interpretationRules:
     'Luận Tam phương tứ chính kết hợp Nhị hợp, Giáp cung, Vô Chính Diệu xét đối cung và Tuần/Triệt theo ngữ cảnh cung.',
   supportedFeatures: [
-    '14 Chính tinh + độ sáng Miếu/Vượng/Đắc/Bình/Hãm',
-    'Lục Cát, Lục Sát, Lộc Tồn, Thiên Mã, Tứ Hóa bản mệnh & Lưu niên',
-    'Vòng Thái Tuế, Vòng Bác Sĩ, Vòng Tràng Sinh, Tuần Trung, Triệt Lộ',
-    'Tam phương tứ chính, Nhị hợp, Giáp cung, Knowledge Graph',
-    'Đại Hạn 12 cung & Lưu Niên cơ bản',
+    '14 Chính tinh + 20 Phụ tinh độ sáng Miếu/Vượng/Đắc/Bình/Hãm chuẩn Tân Biên',
+    'Lục Cát, Lục Sát, Lộc Tồn, Thiên Mã, Tứ Hóa bản mệnh, Đại Hạn & Lưu niên',
+    'Vòng Thái Tuế (Quan Phù), Vòng Bác Sĩ (Quan Phủ), Vòng Tràng Sinh, Tuần Trung, Triệt Lộ',
+    'Tam phương tứ chính, Nhị hợp, Giáp cung, Phi Tinh Tứ Hóa 4 chiều',
+    'Đại Hạn 12 cung, Tiểu Hạn, Lưu Niên, Lưu Nguyệt & Lưu Nhật',
   ],
   knownLimitations: [
-    'Chưa triển khai Phi Hóa / Tự Hóa Bắc Phái.',
-    'Lưu Nguyệt và Tiểu Hạn chuyên sâu được mở rộng ở Phase 08.',
-    'Tháng nhuận âm lịch dùng quy ước giữ tháng hiện tại (sẽ bổ sung tùy chọn nửa tháng ở bản nâng cấp).',
+    'Tháng nhuận âm lịch hỗ trợ 3 chế độ cấu hình (chia mốc ngày 15, giữ tháng chính, sang tháng sau).',
+  ],
+};
+
+export const TOAN_THU_PROFILE: ZiWeiRuleProfile = {
+  schoolId: 'toan_thu_v1',
+  name: 'Tử Vi Đẩu Số Toàn Thư',
+  version: '1.2.0',
+  calendarConvention:
+    'Năm sinh chuyển theo Mùng 1 Tết Âm Lịch (hỗ trợ tùy chọn Lập Xuân); tháng theo tháng Âm Lịch.',
+  starPlacementRules:
+    'An 108 sao theo quy tắc Tử Vi Đẩu Số Toàn Thư; Hỏa Tinh luôn thuận, Linh Tinh luôn nghịch.',
+  transformationRules:
+    'Tứ Hóa Toàn Thư (Can Canh: Nhật–Vũ–Đồng–Âm; Can Nhâm: Lương–Tử–Phủ–Vũ).',
+  interpretationRules:
+    'Luận Tam phương tứ chính kết hợp độ sáng 14 Chính tinh & 20 Phụ tinh chuẩn Toàn Thư.',
+  supportedFeatures: [
+    '14 Chính tinh + 20 Phụ tinh độ sáng Miếu/Vượng/Đắc/Bình/Hãm chuẩn Toàn Thư',
+    'Tứ Hóa Toàn Thư & Hỏa/Linh cố định thuận/nghịch',
+    'Vòng Thái Tuế, Vòng Bác Sĩ, Vòng Tràng Sinh, Tuần Trung, Triệt Lộ',
+    'Tam phương tứ chính, Nhị hợp, Giáp cung, Phi Tinh Tứ Hóa 4 chiều',
+  ],
+  knownLimitations: [
+    'Một số phụ tinh dị bản giữa các ấn bản Toàn Thư được chuẩn hóa theo hệ 108 sao thống nhất.',
   ],
 };
 
@@ -93,25 +119,14 @@ export const MAJOR_STAR_ELEMENTS: Record<string, FiveElement> = {
 
 /**
  * Bảng Miếu (M), Vượng (V), Đắc (Đ), Bình (B), Hãm (H) của 14 chính tinh theo 12 cung Địa Chi (Tý..Hợi)
- * cho rule profile `nam_phai_vn_v1`.
+ * cho rule profile `nam_phai_vn_v1` — trích xuất trực tiếp từ Single Source of Truth `BRIGHTNESS_TABLES.nam_phai`.
  */
-export const MAJOR_STAR_BRIGHTNESS: Record<string, readonly StarBrightness[]> = {
-  //                Tý   Sửu  Dần  Mão  Thìn Tỵ   Ngọ  Mùi  Thân Dậu  Tuất Hợi
-  'Tử Vi':        ['B', 'Đ', 'M', 'B', 'V', 'M', 'M', 'Đ', 'M', 'B', 'V', 'B'],
-  'Thiên Cơ':     ['M', 'H', 'Đ', 'V', 'M', 'B', 'M', 'H', 'Đ', 'V', 'M', 'B'],
-  'Thái Dương':   ['H', 'H', 'V', 'M', 'V', 'V', 'M', 'Đ', 'B', 'H', 'H', 'H'],
-  'Vũ Khúc':      ['V', 'M', 'Đ', 'B', 'M', 'B', 'V', 'M', 'Đ', 'B', 'M', 'B'],
-  'Thiên Đồng':   ['V', 'H', 'M', 'Đ', 'B', 'M', 'H', 'H', 'V', 'B', 'B', 'M'],
-  'Liêm Trinh':   ['V', 'Đ', 'M', 'H', 'V', 'H', 'V', 'Đ', 'M', 'H', 'V', 'H'],
-  'Thiên Phủ':    ['M', 'M', 'M', 'B', 'M', 'Đ', 'V', 'M', 'M', 'B', 'M', 'Đ'],
-  'Thái Âm':      ['M', 'M', 'H', 'H', 'H', 'H', 'H', 'B', 'Đ', 'V', 'V', 'M'],
-  'Tham Lang':    ['V', 'M', 'B', 'H', 'M', 'H', 'V', 'M', 'B', 'H', 'M', 'H'],
-  'Cự Môn':       ['V', 'H', 'M', 'M', 'H', 'H', 'V', 'H', 'M', 'M', 'H', 'V'],
-  'Thiên Tướng':  ['M', 'M', 'M', 'H', 'V', 'Đ', 'V', 'Đ', 'M', 'H', 'V', 'Đ'],
-  'Thiên Lương':  ['M', 'V', 'M', 'M', 'V', 'H', 'M', 'V', 'H', 'Đ', 'V', 'H'],
-  'Thất Sát':     ['M', 'Đ', 'M', 'H', 'H', 'B', 'M', 'Đ', 'M', 'H', 'H', 'B'],
-  'Phá Quân':     ['M', 'V', 'H', 'H', 'Đ', 'H', 'M', 'V', 'H', 'H', 'Đ', 'H'],
-};
+export const MAJOR_STAR_BRIGHTNESS: Record<string, readonly StarBrightness[]> = Object.fromEntries(
+  MAJOR_STAR_NAMES_14.map((starName) => [
+    starName,
+    brightnessMapToArray(BRIGHTNESS_TABLES.nam_phai.majorStars[starName]),
+  ]),
+);
 
 /**
  * Tứ Hóa Nam Phái Việt Nam theo Thiên Can (0=Giáp .. 9=Quý): [Hóa Lộc, Hóa Quyền, Hóa Khoa, Hóa Kỵ].

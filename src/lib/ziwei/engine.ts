@@ -30,6 +30,7 @@ import {
   NAM_PHAI_VN_PROFILE,
   PALACE_SEQUENCE,
   THAN_CHU_BY_YEAR_BRANCH,
+  TOAN_THU_PROFILE,
   TRANSFORMATION_TYPES,
   TRIET_BY_STEM,
   ZIWEI_ENGINE_VERSION,
@@ -121,8 +122,12 @@ export function computeTieuHanStartBranch(yearBranchIdx: number): number {
 }
 
 function resolveEffectiveRuleConfig(input: ZiWeiChartInput): TuViRuleConfig {
+  const brightnessTable =
+    input.ruleConfig?.brightnessTable ??
+    (input.schoolId === 'toan_thu_v1' ? 'toan_thu' : 'nam_phai');
   return resolveTuViRuleConfig({
     ...input.ruleConfig,
+    brightnessTable,
     tyHourMode: input.ruleConfig?.tyHourMode ?? input.ziHourRule,
   });
 }
@@ -134,13 +139,15 @@ function makeFingerprint(
   effHour: number,
   cfg: TuViRuleConfig,
 ): string {
+  const schoolId = cfg.brightnessTable === 'toan_thu' ? TOAN_THU_PROFILE.schoolId : NAM_PHAI_VN_PROFILE.schoolId;
   return [
-    NAM_PHAI_VN_PROFILE.schoolId,
+    schoolId,
     TUVI_RULES_VERSION,
     input.gender,
     `${lunar.year}-${lunar.month}(eff${effMonth})-${lunar.day}${lunar.isLeap ? 'L' : ''}`,
     `H${hourToBranchIndex(effHour)}`,
     input.timeStandard,
+    cfg.brightnessTable,
     cfg.tyHourMode,
     cfg.leapMonthRule,
     cfg.yearBoundary,
@@ -328,7 +335,9 @@ function compileNatalChartInternal(input: ZiWeiChartInput): InternalCompiledBund
     const bIdx = mod12(entry.place(ctx));
     placedBranchByName.set(entry.name, bIdx);
     const resolvedElement = entry.element === 'cuc_element' ? cuc.element : entry.element;
-    const status = entry.getBrightness ? (entry.getBrightness(bIdx) ?? '') : '';
+    const status = entry.getBrightness
+      ? (entry.getBrightness(bIdx, ruleConfig.brightnessTable) ?? '')
+      : '';
     starsJsonByBranch[bIdx].push({
       id: entry.id,
       name: entry.name,
@@ -361,7 +370,9 @@ function compileNatalChartInternal(input: ZiWeiChartInput): InternalCompiledBund
   for (const entry of tuHoaEntries) {
     const bIdx = mod12(entry.place(ctx));
     const resolvedElement = entry.element === 'cuc_element' ? cuc.element : entry.element;
-    const status = entry.getBrightness ? (entry.getBrightness(bIdx) ?? '') : '';
+    const status = entry.getBrightness
+      ? (entry.getBrightness(bIdx, ruleConfig.brightnessTable) ?? '')
+      : '';
     starsJsonByBranch[bIdx].push({
       id: entry.id,
       name: entry.name,
@@ -606,8 +617,11 @@ export function compileNatalChartJson(input: ZiWeiChartInput): NatalChartJsonV1 
  * so UI, reasoning graph, pattern evaluator, and temporal analysis read 100% identical stars.
  */
 export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
-  const profile = NAM_PHAI_VN_PROFILE;
   const bundle = compileNatalChartInternal(input);
+  const profile =
+    bundle.ruleConfig.brightnessTable === 'toan_thu'
+      ? TOAN_THU_PROFILE
+      : NAM_PHAI_VN_PROFILE;
   const {
     canonicalJson,
     ruleConfig,

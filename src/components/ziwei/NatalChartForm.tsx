@@ -27,6 +27,8 @@ import { HybridBirthDateInput } from './HybridBirthDateInput';
 import {
   DEFAULT_TUVI_RULE_CONFIG,
   NAM_PHAI_VN_PROFILE,
+  getSchoolPresetRuleConfig,
+  type BrightnessSchoolId,
   type GenderRule,
   type LeapMonthRule,
   type TyHourMode,
@@ -113,12 +115,17 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
     Boolean(
       initialInput?.personalContext?.occupation ||
         initialInput?.personalContext?.currentGoal ||
-        initialInput?.personalContext?.notes,
+        initialInput?.personalContext?.notes ||
+        initialInput?.ruleConfig?.brightnessTable === 'toan_thu',
     ),
   );
   const [occupation, setOccupation] = useState(initialInput?.personalContext?.occupation ?? '');
   const [currentGoal, setCurrentGoal] = useState(initialInput?.personalContext?.currentGoal ?? '');
   const [profileNotes, setProfileNotes] = useState(initialInput?.personalContext?.notes ?? '');
+  const [schoolPreset, setSchoolPreset] = useState<BrightnessSchoolId>(
+    initialInput?.ruleConfig?.brightnessTable ??
+      (initialInput?.schoolId === 'toan_thu_v1' ? 'toan_thu' : 'nam_phai'),
+  );
   const [tyHourMode, setTyHourMode] = useState<TyHourMode>(
     initialInput?.ruleConfig?.tyHourMode ?? initialInput?.ziHourRule ?? DEFAULT_TUVI_RULE_CONFIG.tyHourMode,
   );
@@ -242,11 +249,12 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
       timeStandard: hasGeoLocation ? timeStandard : 'local_clock',
       ziHourRule: tyHourMode,
       ruleConfig: {
+        ...getSchoolPresetRuleConfig(schoolPreset),
         tyHourMode,
         leapMonthRule,
         yearBoundary,
       },
-      schoolId: 'nam_phai_vn_v1',
+      schoolId: schoolPreset === 'toan_thu' ? 'toan_thu_v1' : 'nam_phai_vn_v1',
       targetYear,
       personalContext:
         cleanOcc || cleanGoal || cleanNotes
@@ -631,8 +639,22 @@ export const NatalChartForm: React.FC<NatalChartFormProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">Trường phái</label>
-                  <Input value={`${NAM_PHAI_VN_PROFILE.name} (108 sao)`} readOnly />
+                  <label htmlFor="zw-school-preset" className="mb-1 block text-xs text-muted-foreground">
+                    Trường phái (đồng bộ độ sáng, Tứ Hóa &amp; Hỏa/Linh)
+                  </label>
+                  <select
+                    id="zw-school-preset"
+                    value={schoolPreset}
+                    onChange={(e) => setSchoolPreset(e.target.value as BrightnessSchoolId)}
+                    className="h-10 w-full rounded-xl border border-input bg-card pl-3 pr-9 text-xs font-medium"
+                  >
+                    <option value="nam_phai">
+                      Nam Phái · Vân Đằng Thái Thứ Lang (Mặc định)
+                    </option>
+                    <option value="toan_thu">
+                      Toàn Thư · Tử Vi Đẩu Số Toàn Thư (Nâng cao)
+                    </option>
+                  </select>
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

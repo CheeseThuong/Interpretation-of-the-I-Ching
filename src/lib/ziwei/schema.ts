@@ -13,6 +13,7 @@ export const FiveElementSchema = z.enum(['Kim', 'Mộc', 'Thủy', 'Hỏa', 'Th�
 export const TuHoaKindSchema = z.enum(['Hóa Lộc', 'Hóa Quyền', 'Hóa Khoa', 'Hóa Kỵ']);
 
 export const RuleConfigSchemaV1 = z.object({
+  brightnessTable: z.enum(['nam_phai', 'toan_thu']).optional(),
   tyHourMode: z.enum(['early_zi_next_day', 'midnight_split']),
   leapMonthRule: z.enum(['split_15th', 'keep_current', 'next_month']),
   yearBoundary: z.enum(['lunar_new_year', 'lichun']),

@@ -164,7 +164,6 @@ function renderUnifiedTransformationPills(
 
   return visible.map((t) => {
     const label = formatTransformationPillLabel(t);
-    const isKy = t.type === 'Hóa Kỵ';
     const layerTitle =
       t.layer === 'natal'
         ? `${t.type} bản mệnh (Can ${t.sourceStem})`
@@ -172,24 +171,38 @@ function renderUnifiedTransformationPills(
           ? `Đại Hạn ${t.type} (Can ${t.sourceStem})`
           : `Lưu Niên ${t.type} (Can ${t.sourceStem})`;
 
+    const semanticTone =
+      t.type === 'Hóa Lộc'
+        ? t.layer === 'natal'
+          ? 'bg-emerald-700/15 text-emerald-800 dark:bg-emerald-400/20 dark:text-emerald-300 border border-emerald-700/35'
+          : t.layer === 'major_period'
+            ? 'border border-dashed border-emerald-700/55 bg-emerald-700/10 text-emerald-800 dark:text-emerald-300'
+            : 'border border-emerald-600/70 bg-emerald-600/15 text-emerald-800 dark:text-emerald-200'
+        : t.type === 'Hóa Quyền'
+          ? t.layer === 'natal'
+            ? 'bg-cinnabar/15 text-cinnabar-text border border-cinnabar/40'
+            : t.layer === 'major_period'
+              ? 'border border-dashed border-cinnabar/55 bg-cinnabar-soft/50 text-cinnabar-text'
+              : 'border border-cinnabar/70 bg-cinnabar/20 text-cinnabar-text'
+          : t.type === 'Hóa Khoa'
+            ? t.layer === 'natal'
+              ? 'bg-sky-800/12 text-sky-900 dark:bg-sky-400/20 dark:text-sky-200 border border-sky-800/35'
+              : t.layer === 'major_period'
+                ? 'border border-dashed border-gold/65 bg-accent/70 text-gold-soft'
+                : 'border border-sky-700/65 bg-sky-700/15 text-sky-900 dark:text-sky-200'
+            : t.layer === 'natal'
+              ? 'bg-purple-900/15 text-purple-900 dark:bg-purple-400/20 dark:text-purple-200 border border-purple-800/40'
+              : t.layer === 'major_period'
+                ? 'border border-dashed border-purple-800/55 bg-purple-900/10 text-purple-900 dark:text-purple-200'
+                : 'border border-purple-700/70 bg-purple-800/18 text-purple-900 dark:text-purple-200';
+
     return (
       <span
         key={`${t.layer}-${t.type}`}
         title={layerTitle}
         className={cn(
           'inline-flex shrink-0 items-center rounded px-1 py-[1px] text-[0.54rem] leading-none font-bold',
-          t.layer === 'natal' &&
-            (isKy
-              ? 'bg-cinnabar/15 text-cinnabar-text'
-              : 'bg-gold/25 text-gold-soft'),
-          t.layer === 'major_period' &&
-            (isKy
-              ? 'border border-cinnabar/45 bg-cinnabar-soft/55 text-cinnabar-text'
-              : 'border border-border-gold bg-accent/80 text-gold-soft'),
-          t.layer === 'annual' &&
-            (isKy
-              ? 'border border-cinnabar/60 bg-cinnabar/15 text-cinnabar-text'
-              : 'border border-primary/65 bg-primary/15 text-primary'),
+          semanticTone,
         )}
       >
         {label}

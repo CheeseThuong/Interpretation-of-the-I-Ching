@@ -1,3 +1,4 @@
+export * from './brightnessTables.js';
 export * from './config.js';
 export * from './schema.js';
 export * from './stars.registry.js';

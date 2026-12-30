@@ -255,8 +255,19 @@ function evaluateSinglePalaceScore(chart: ZiWeiChart, palace: PalaceData): Palac
   const lucSat = natalStars.filter((s) => LUC_SAT_NAMES.has(s.name));
   const baiTinh = natalStars.filter((s) => BAI_TINH_NAMES.has(s.name));
 
+  // Pre-collect Natal Tứ Hóa residing in this palace (used by both Layer 1 Phản Vi Kỳ/Phá Cách & Layer 2)
+  const natalTuHoa = new Set<string>();
+  for (const s of natalStars) {
+    if (s.category === 'tu_hoa') {
+      natalTuHoa.add(s.name);
+    }
+    for (const tr of s.transformations) {
+      if (tr.layer === 'natal') natalTuHoa.add(tr.type);
+    }
+  }
+
   // =========================================================================
-  // LAYER 1 (35%): Chính tinh & Độ sáng (xử lý riêng Vô Chính Diệu)
+  // LAYER 1 (35%): Chính tinh & Độ sáng (xử lý Phản Vi Kỳ, Phá Cách & Vô Chính Diệu)
   // =========================================================================
   let layer1Raw = 56;
   let layer1Detail = '';
@@ -268,9 +279,83 @@ function evaluateSinglePalaceScore(chart: ZiWeiChart, palace: PalaceData): Palac
       majors.length >= 2 && majors.every((m) => m.brightness === 'M' || m.brightness === 'V')
         ? 6
         : 0;
-    layer1Raw = clamp0_100(56 + avgDelta + pairBonus);
+    let rawL1 = 56 + avgDelta + pairBonus;
     const desc = majors.map((m) => `${m.name} (${m.brightness ?? 'B'})`).join(' – ');
-    layer1Detail = `Chính tinh tọa thủ: ${desc}.`;
+    const l1Notes: string[] = [`Chính tinh tọa thủ: ${desc}`];
+
+    const hasHamMajor = majors.some((m) => m.brightness === 'H');
+    const hasBrightMajor = majors.some((m) => m.brightness === 'M' || m.brightness === 'V');
+
+    // Phản Vi Kỳ — Hãm địa đắc cứu giải (Tuần/Triệt trấn hoặc Hóa Khoa / Thiên Giải / Địa Giải / Nguyệt Đức)
+    if (hasHamMajor) {
+      const rescueSignals: string[] = [];
+      let rescueRecovery = 0;
+      if (palace.hasTuan || palace.hasTriet) {
+        rescueRecovery += 10;
+        rescueSignals.push(palace.hasTuan && palace.hasTriet ? 'Tuần–Triệt' : palace.hasTuan ? 'Tuần' : 'Triệt');
+      }
+      if (natalTuHoa.has('Hóa Khoa')) {
+        rescueRecovery += 8;
+        rescueSignals.push('Hóa Khoa');
+      }
+      for (const rescueStarName of ['Thiên Giải', 'Địa Giải', 'Nguyệt Đức'] as const) {
+        if (natalStars.some((s) => s.name === rescueStarName)) {
+          rescueRecovery += 6;
+          rescueSignals.push(rescueStarName);
+        }
+      }
+      if (rescueRecovery > 0) {
+        const appliedRecovery = Math.min(16, rescueRecovery);
+        rawL1 += appliedRecovery;
+        const reason = `Hãm địa đắc cứu giải (${rescueSignals.join(', ')}) — thế Phản Vi Kỳ giảm trừ điểm (+${appliedRecovery})`;
+        l1Notes.push(reason);
+        positiveFactors.push(reason);
+      }
+    }
+
+    // Phá Cách — Miếu/Vượng bị Không Kiếp + Hóa Kỵ vây phá (bản cung hoặc hội tụ Tam Phương Tứ Chính)
+    if (hasBrightMajor) {
+      const hasDiaKhongHere = natalStars.some((s) => s.name === 'Địa Không');
+      const hasDiaKiepHere = natalStars.some((s) => s.name === 'Địa Kiếp');
+      const hasHoaKyHere = natalTuHoa.has('Hóa Kỵ');
+
+      const tamPhuongAllStars = [
+        ...natalStars,
+        ...sub.trines[0].stars.filter((s) => s.temporalLayer === 'natal'),
+        ...sub.trines[1].stars.filter((s) => s.temporalLayer === 'natal'),
+        ...sub.opposite.stars.filter((s) => s.temporalLayer === 'natal'),
+      ];
+      const tpHasKhong = tamPhuongAllStars.some((s) => s.name === 'Địa Không');
+      const tpHasKiep = tamPhuongAllStars.some((s) => s.name === 'Địa Kiếp');
+      const tpHasKy = tamPhuongAllStars.some(
+        (s) =>
+          s.name === 'Hóa Kỵ' ||
+          s.transformations.some((t) => t.layer === 'natal' && t.type === 'Hóa Kỵ'),
+      );
+
+      if ((hasDiaKhongHere || hasDiaKiepHere) && hasHoaKyHere) {
+        const phaPenalty = hasDiaKhongHere && hasDiaKiepHere ? 22 : 14;
+        rawL1 -= phaPenalty;
+        const kkLabel =
+          hasDiaKhongHere && hasDiaKiepHere
+            ? 'Không Kiếp'
+            : hasDiaKhongHere
+              ? 'Địa Không'
+              : 'Địa Kiếp';
+        const reason = `Phá cách: Miếu/Vượng bị ${kkLabel} + Hóa Kỵ vây phá trực diện (-${phaPenalty})`;
+        l1Notes.push(reason);
+        negativeFactors.push(reason);
+      } else if (tpHasKhong && tpHasKiep && tpHasKy) {
+        const phaPenalty = 9;
+        rawL1 -= phaPenalty;
+        const reason = `Phá cách Tam Phương: Miếu/Vượng bị Không Kiếp + Hóa Kỵ vây chiếu (-${phaPenalty})`;
+        l1Notes.push(reason);
+        negativeFactors.push(reason);
+      }
+    }
+
+    layer1Raw = clamp0_100(rawL1);
+    layer1Detail = `${l1Notes.join(' · ')}.`;
 
     for (const m of majors) {
       if (m.brightness === 'M' || m.brightness === 'V') {
@@ -335,16 +420,6 @@ function evaluateSinglePalaceScore(chart: ZiWeiChart, palace: PalaceData): Palac
   layer2Raw -= lucSat.length * 10;
   layer2Raw -= Math.min(4, baiTinh.length) * 3.5;
 
-  // Tứ Hóa bản mệnh attached to resident stars (count each transformation once)
-  const natalTuHoa = new Set<string>();
-  for (const s of natalStars) {
-    if (s.category === 'tu_hoa') {
-      natalTuHoa.add(s.name);
-    }
-    for (const tr of s.transformations) {
-      if (tr.layer === 'natal') natalTuHoa.add(tr.type);
-    }
-  }
   if (natalTuHoa.has('Hóa Lộc')) {
     layer2Raw += 13;
     positiveFactors.push('Có Hóa Lộc bản mệnh tọa thủ');

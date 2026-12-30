@@ -6,6 +6,8 @@
  * Reference documentation: `docs/tuvi-rules.md`.
  */
 
+import type { BrightnessSchoolId } from './brightnessTables.js';
+
 export type TyHourMode = 'early_zi_next_day' | 'midnight_split';
 export type LeapMonthRule = 'split_15th' | 'keep_current' | 'next_month';
 export type YearBoundaryRule = 'lunar_new_year' | 'lichun';
@@ -15,6 +17,7 @@ export type KhoiVietTableVariant = 'nam_phai_ttl' | 'alt_canh_tan_suu_mui';
 export type NguyetHanMode = 'from_tieu_han' | 'from_luu_thai_tue';
 
 export interface TuViRuleConfig {
+  brightnessTable: BrightnessSchoolId;
   tyHourMode: TyHourMode;
   leapMonthRule: LeapMonthRule;
   yearBoundary: YearBoundaryRule;
@@ -24,13 +27,14 @@ export interface TuViRuleConfig {
   nguyetHanMode: NguyetHanMode;
 }
 
-export const TUVI_RULES_VERSION = '1.1.0-namphai-ttl';
+export const TUVI_RULES_VERSION = '1.2.0-namphai-ttl';
 
 /**
  * Approved default rule configuration:
  * Tử Vi Nam Phái Việt Nam (Vân Đằng Thái Thứ Lang, Tử Vi Đẩu Số Tân Biên).
  */
 export const DEFAULT_TUVI_RULE_CONFIG: Readonly<TuViRuleConfig> = Object.freeze({
+  brightnessTable: 'nam_phai',
   tyHourMode: 'early_zi_next_day',
   leapMonthRule: 'split_15th',
   yearBoundary: 'lunar_new_year',
@@ -40,12 +44,41 @@ export const DEFAULT_TUVI_RULE_CONFIG: Readonly<TuViRuleConfig> = Object.freeze(
   nguyetHanMode: 'from_tieu_han',
 });
 
+/**
+ * Returns the synchronized school-level rule defaults (brightness table, Tứ Hóa table, Hỏa/Linh rule)
+ * when switching between Nam Phái (default) and Toàn Thư (advanced).
+ */
+export function getSchoolPresetRuleConfig(
+  school: BrightnessSchoolId,
+): Pick<TuViRuleConfig, 'brightnessTable' | 'tuHoaTable' | 'hoaLinhMode'> {
+  if (school === 'toan_thu') {
+    return {
+      brightnessTable: 'toan_thu',
+      tuHoaTable: 'toan_thu',
+      hoaLinhMode: 'fixed_hoa_cw_linh_ccw',
+    };
+  }
+  return {
+    brightnessTable: 'nam_phai',
+    tuHoaTable: 'nam_phai_ttl',
+    hoaLinhMode: 'yin_yang_uck',
+  };
+}
+
 export function resolveTuViRuleConfig(overrides?: Partial<TuViRuleConfig>): TuViRuleConfig {
+  const cleanOverrides = overrides
+    ? (Object.fromEntries(
+        Object.entries(overrides).filter(([, v]) => v !== undefined),
+      ) as Partial<TuViRuleConfig>)
+    : {};
+  const presetDefaults =
+    cleanOverrides.brightnessTable === 'toan_thu'
+      ? getSchoolPresetRuleConfig('toan_thu')
+      : getSchoolPresetRuleConfig('nam_phai');
   return {
     ...DEFAULT_TUVI_RULE_CONFIG,
-    ...(overrides
-      ? Object.fromEntries(Object.entries(overrides).filter(([, v]) => v !== undefined))
-      : {}),
+    ...presetDefaults,
+    ...cleanOverrides,
   } as TuViRuleConfig;
 }
 

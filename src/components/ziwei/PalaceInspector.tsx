@@ -1119,37 +1119,52 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
               </div>
             )}
 
-            {/* Clickable Stars List */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-foreground">
-                Toàn bộ sao tại cung {target.palaceName} ({target.stars.length}) — bấm để xem chi tiết
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {target.stars.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectStar?.(s);
-                      setActiveTab('star');
-                    }}
-                    className={cn(
-                      'rounded-md border px-2 py-0.5 text-[0.7rem] font-medium transition-colors',
-                      s.category === 'chinh_tinh'
-                        ? 'border-gold bg-primary text-primary-foreground'
-                        : 'border-border bg-card text-foreground hover:border-gold',
-                      selectedStar?.id === s.id && 'ring-2 ring-gold',
-                    )}
-                  >
-                    {s.name}
-                    {s.brightness ? ` (${s.brightness})` : ''}
-                    {s.transformations.length > 0
-                      ? ` · ${s.transformations.map((t) => t.type).join(', ')}`
-                      : ''}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Clickable Stars List (deduplicated Tứ Hóa: never repeat standalone Hóa row when already badged on host star) */}
+            {(() => {
+              const coveredTuHoa = new Set<string>();
+              for (const st of target.stars) {
+                if (st.category === 'tu_hoa') continue;
+                if (st.tuHoa) coveredTuHoa.add(st.tuHoa);
+                for (const tr of st.transformations) {
+                  if (tr.layer === 'natal') coveredTuHoa.add(tr.type);
+                }
+              }
+              const displayStars = target.stars.filter(
+                (st) => !(st.category === 'tu_hoa' && coveredTuHoa.has(st.name)),
+              );
+              return (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-semibold text-foreground">
+                    Toàn bộ sao tại cung {target.palaceName} ({displayStars.length}) — bấm để xem chi tiết
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {displayStars.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectStar?.(s);
+                          setActiveTab('star');
+                        }}
+                        className={cn(
+                          'rounded-md border px-2 py-0.5 text-[0.7rem] font-medium transition-colors',
+                          s.category === 'chinh_tinh'
+                            ? 'border-gold bg-primary text-primary-foreground'
+                            : 'border-border bg-card text-foreground hover:border-gold',
+                          selectedStar?.id === s.id && 'ring-2 ring-gold',
+                        )}
+                      >
+                        {s.name}
+                        {s.brightness ? ` (${s.brightness})` : ''}
+                        {s.transformations.length > 0
+                          ? ` · ${s.transformations.map((t) => t.type.replace('Hóa ', t.layer === 'natal' ? 'H.' : t.layer === 'major_period' ? 'ĐH.' : 'L.')).join(', ')}`
+                          : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </>
         )}
 
@@ -1157,21 +1172,31 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
         {activeTab === 'star' && (
           <div className="space-y-3 text-xs">
             <div className="flex flex-wrap gap-1 border-b border-border pb-2.5">
-              {target.stars.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => onSelectStar?.(s)}
-                  className={cn(
-                    'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
-                    inspectedStar?.id === s.id
-                      ? 'border-gold bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {s.name}
-                </button>
-              ))}
+              {target.stars
+                .filter((st) => {
+                  if (st.category !== 'tu_hoa') return true;
+                  return !target.stars.some(
+                    (host) =>
+                      host.category !== 'tu_hoa' &&
+                      (host.tuHoa === st.name ||
+                        host.transformations.some((tr) => tr.layer === 'natal' && tr.type === st.name)),
+                  );
+                })
+                .map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => onSelectStar?.(s)}
+                    className={cn(
+                      'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                      inspectedStar?.id === s.id
+                        ? 'border-gold bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {s.name}
+                  </button>
+                ))}
             </div>
 
             {inspectedStar ? (

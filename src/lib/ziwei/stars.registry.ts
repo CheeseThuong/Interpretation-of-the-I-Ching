@@ -10,8 +10,12 @@
  */
 
 import type { FiveElement } from '../../types/index.js';
+import {
+  getStarBrightness,
+  isBrightnessGradedStar,
+  type BrightnessSchoolId,
+} from './brightnessTables.js';
 import { KHOI_VIET_TABLES, TUVI_RULES_VERSION, type TuViRuleConfig } from './config.js';
-import { MAJOR_STAR_BRIGHTNESS } from './constants.js';
 import type { StarBrightness } from './types.js';
 
 export type StarGroupId =
@@ -76,7 +80,7 @@ interface RawStarRegistryEntry {
   source: string;
   verificationNote?: string;
   place: (ctx: StarPlacementContext) => number;
-  getBrightness?: (branchIdx: number) => StarBrightness;
+  getBrightness?: (branchIdx: number, school?: BrightnessSchoolId) => StarBrightness;
 }
 
 export interface StarRegistryEntry extends RawStarRegistryEntry {
@@ -140,23 +144,6 @@ function getHoaLinhStartBranches(yearBranchIdx: number): { hoaStart: number; lin
   return { hoaStart: 9, linhStart: 10 }; // Hợi-Mão-Mùi -> Dậu, Tuất
 }
 
-/** Brightness tables for key auxiliary & malefic stars (Vân Đằng Thái Thứ Lang). */
-const MINOR_BRIGHTNESS: Record<string, readonly StarBrightness[]> = {
-  //                Tý    Sửu   Dần   Mão   Thìn  Tỵ    Ngọ   Mùi   Thân  Dậu   Tuất  Hợi
-  van_xuong:     ['H',  'Đ',  'H',  'H',  'Đ',  'Đ',  'H',  'Đ',  'H',  'Đ',  'Đ',  'Đ'],
-  van_khuc:      ['H',  'Đ',  'H',  'H',  'Đ',  'Đ',  'H',  'Đ',  'H',  'Đ',  'Đ',  'Đ'],
-  kinh_duong:    ['H',  'Đ',  null, 'H',  'Đ',  null, 'H',  'Đ',  null, 'H',  'Đ',  null],
-  da_la:         [null, 'Đ',  'Đ',  null, 'Đ',  'H',  null, 'Đ',  'Đ',  null, 'Đ',  'H'],
-  hoa_tinh:      ['H',  'H',  'Đ',  'Đ',  'Đ',  'Đ',  'Đ',  'H',  'H',  'H',  'Đ',  'H'],
-  linh_tinh:     ['H',  'H',  'Đ',  'Đ',  'Đ',  'Đ',  'Đ',  'H',  'H',  'H',  'Đ',  'H'],
-  dia_khong:     ['H',  'H',  'Đ',  'H',  'H',  'Đ',  'H',  'H',  'Đ',  'H',  'H',  'Đ'],
-  dia_kiep:      ['H',  'H',  'Đ',  'H',  'H',  'Đ',  'H',  'H',  'Đ',  'H',  'H',  'Đ'],
-  thien_ma:      [null, null, 'Đ',  null, null, 'Đ',  null, null, 'H',  null, null, 'H'],
-  thien_hinh:    ['H',  'H',  'Đ',  'Đ',  'H',  'H',  'H',  'H',  'Đ',  'Đ',  'H',  'H'],
-  thien_rieu:    ['H',  'H',  'Đ',  'Đ',  'H',  'H',  'H',  'H',  'H',  'Đ',  'Đ',  'H'],
-  hoa_ky:        ['H',  'Đ',  'H',  'H',  'Đ',  'H',  'H',  'Đ',  'H',  'H',  'Đ',  'H'],
-};
-
 const TTL_SOURCE = 'Tử Vi Đẩu Số Tân Biên — Vân Đằng Thái Thứ Lang';
 
 function majorEntry(
@@ -178,7 +165,7 @@ function majorEntry(
     ruleId: ring === 'vong_tu_vi' ? 'ZW_VONG_TU_VI' : 'ZW_VONG_THIEN_PHU',
     source: TTL_SOURCE,
     place,
-    getBrightness: (b) => MAJOR_STAR_BRIGHTNESS[name]?.[b] ?? null,
+    getBrightness: (b, school) => getStarBrightness(name, b, school ?? 'nam_phai'),
   };
 }
 
@@ -209,7 +196,7 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
   { id: 'thieu_duong', name: 'Thiếu Dương', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Hỏa', yinYang: 'Dương', nature: 'cat', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 1) },
   { id: 'tang_mon', name: 'Tang Môn', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Mộc', yinYang: 'Dương', nature: 'hung', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 2) },
   { id: 'thieu_am', name: 'Thiếu Âm', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Thủy', yinYang: 'Âm', nature: 'cat', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 3) },
-  { id: 'quan_phu_tt', name: 'Quan Phù', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Hỏa', yinYang: 'Dương', nature: 'hung', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 4) },
+  { id: 'quan_phu_thai_tue', name: 'Quan Phù', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Hỏa', yinYang: 'Dương', nature: 'hung', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 4) },
   { id: 'tu_phu', name: 'Tử Phù', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Hỏa', yinYang: 'Âm', nature: 'hung', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 5) },
   { id: 'tue_pha', name: 'Tuế Phá', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Hỏa', yinYang: 'Dương', nature: 'hung', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 6) },
   { id: 'long_duc', name: 'Long Đức', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Thủy', yinYang: 'Âm', nature: 'cat', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 7) },
@@ -219,7 +206,8 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
   { id: 'truc_phu', name: 'Trực Phù', group: 'phu_tinh', ring: 'vong_thai_tue', element: 'Hỏa', yinYang: 'Âm', nature: 'hung', ruleId: 'ZW_VONG_THAI_TUE', source: TTL_SOURCE, place: (c) => mod12(c.yearBranchIdx + 11) },
 
   // ================= 3. LỘC TỒN & VÒNG BÁC SĨ (1 + 12 sao) =================
-  { id: 'loc_ton', name: 'Lộc Tồn', group: 'loc_ma', ring: 'vong_loc_ton', element: 'Thổ', yinYang: 'Dương', nature: 'cat', ruleId: 'ZW_LOC_TON', source: TTL_SOURCE, place: (c) => c.locTonBranchIdx, getBrightness: () => 'M' },
+  // Lộc Tồn không phân Miếu/Hãm theo chuẩn Nam Phái (không gắn nhãn (M) tùy tiện)
+  { id: 'loc_ton', name: 'Lộc Tồn', group: 'loc_ma', ring: 'vong_loc_ton', element: 'Thổ', yinYang: 'Dương', nature: 'cat', ruleId: 'ZW_LOC_TON', source: TTL_SOURCE, place: (c) => c.locTonBranchIdx },
 
   { id: 'bac_si', name: 'Bác Sĩ', group: 'phu_tinh', ring: 'vong_bac_si', element: 'Thủy', yinYang: 'Dương', nature: 'cat', ruleId: 'ZW_VONG_BAC_SI', source: TTL_SOURCE, place: (c) => c.locTonBranchIdx },
   { id: 'luc_si', name: 'Lực Sĩ', group: 'phu_tinh', ring: 'vong_bac_si', element: 'Hỏa', yinYang: 'Dương', nature: 'cat', ruleId: 'ZW_VONG_BAC_SI', source: TTL_SOURCE, place: (c) => mod12(c.locTonBranchIdx + (c.isClockwise ? 1 : -1)) },
@@ -232,7 +220,7 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
   { id: 'benh_phu', name: 'Bệnh Phù', group: 'phu_tinh', ring: 'vong_bac_si', element: 'Thổ', yinYang: 'Âm', nature: 'hung', ruleId: 'ZW_VONG_BAC_SI', source: TTL_SOURCE, place: (c) => mod12(c.locTonBranchIdx + (c.isClockwise ? 8 : -8)) },
   { id: 'dai_hao', name: 'Đại Hao', group: 'phu_tinh', ring: 'vong_bac_si', element: 'Hỏa', yinYang: 'Dương', nature: 'hung', ruleId: 'ZW_VONG_BAC_SI', source: TTL_SOURCE, place: (c) => mod12(c.locTonBranchIdx + (c.isClockwise ? 9 : -9)) },
   { id: 'phuc_binh', name: 'Phục Binh', group: 'phu_tinh', ring: 'vong_bac_si', element: 'Hỏa', yinYang: 'Âm', nature: 'hung', ruleId: 'ZW_VONG_BAC_SI', source: TTL_SOURCE, place: (c) => mod12(c.locTonBranchIdx + (c.isClockwise ? 10 : -10)) },
-  { id: 'quan_phu_bs', name: 'Quan Phủ', group: 'phu_tinh', ring: 'vong_bac_si', element: 'Hỏa', yinYang: 'Dương', nature: 'hung', ruleId: 'ZW_VONG_BAC_SI', source: TTL_SOURCE, place: (c) => mod12(c.locTonBranchIdx + (c.isClockwise ? 11 : -11)) },
+  { id: 'quan_phu_bac_si', name: 'Quan Phủ', group: 'phu_tinh', ring: 'vong_bac_si', element: 'Hỏa', yinYang: 'Dương', nature: 'hung', ruleId: 'ZW_VONG_BAC_SI', source: TTL_SOURCE, place: (c) => mod12(c.locTonBranchIdx + (c.isClockwise ? 11 : -11)) },
 
   // ================= 4. VÒNG TRÀNG SINH (12 sao — khởi theo Ngũ Hành Cục) =================
   ...(
@@ -279,9 +267,7 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     nature: 'cat',
     ruleId: 'ZW_XUONG_KHUC',
     source: TTL_SOURCE,
-    verificationNote: '[CẦN XÁC MINH] Độ sáng Xương/Khúc tại Hợi/Mão có dị bản Bình/Đắc giữa các ấn bản Nam Phái.',
     place: (c) => c.vanXuongBranchIdx,
-    getBrightness: (b) => MINOR_BRIGHTNESS.van_xuong[b],
   },
   {
     id: 'van_khuc',
@@ -294,7 +280,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     ruleId: 'ZW_XUONG_KHUC',
     source: TTL_SOURCE,
     place: (c) => c.vanKhucBranchIdx,
-    getBrightness: (b) => MINOR_BRIGHTNESS.van_khuc[b],
   },
   {
     id: 'thien_khoi',
@@ -333,7 +318,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     ruleId: 'ZW_KINH_DA',
     source: TTL_SOURCE,
     place: (c) => mod12(c.locTonBranchIdx + 1),
-    getBrightness: (b) => MINOR_BRIGHTNESS.kinh_duong[b],
   },
   {
     id: 'da_la',
@@ -346,7 +330,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     ruleId: 'ZW_KINH_DA',
     source: TTL_SOURCE,
     place: (c) => mod12(c.locTonBranchIdx - 1),
-    getBrightness: (b) => MINOR_BRIGHTNESS.da_la[b],
   },
   {
     id: 'hoa_tinh',
@@ -363,7 +346,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
       const cw = c.config.hoaLinhMode === 'fixed_hoa_cw_linh_ccw' ? true : c.isClockwise;
       return cw ? mod12(hoaStart + c.hourBranchIdx) : mod12(hoaStart - c.hourBranchIdx);
     },
-    getBrightness: (b) => MINOR_BRIGHTNESS.hoa_tinh[b],
   },
   {
     id: 'linh_tinh',
@@ -380,7 +362,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
       const ccw = c.config.hoaLinhMode === 'fixed_hoa_cw_linh_ccw' ? true : c.isClockwise;
       return ccw ? mod12(linhStart - c.hourBranchIdx) : mod12(linhStart + c.hourBranchIdx);
     },
-    getBrightness: (b) => MINOR_BRIGHTNESS.linh_tinh[b],
   },
   {
     id: 'dia_khong',
@@ -393,7 +374,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     ruleId: 'ZW_KHONG_KIEP',
     source: TTL_SOURCE,
     place: (c) => mod12(11 - c.hourBranchIdx),
-    getBrightness: (b) => MINOR_BRIGHTNESS.dia_khong[b],
   },
   {
     id: 'dia_kiep',
@@ -406,7 +386,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     ruleId: 'ZW_KHONG_KIEP',
     source: TTL_SOURCE,
     place: (c) => mod12(11 + c.hourBranchIdx),
-    getBrightness: (b) => MINOR_BRIGHTNESS.dia_kiep[b],
   },
   {
     id: 'thien_ma',
@@ -424,7 +403,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
       if (c.yearBranchIdx === 5 || c.yearBranchIdx === 9 || c.yearBranchIdx === 1) return 11; // Hợi
       return 5; // Tỵ
     },
-    getBrightness: (b) => MINOR_BRIGHTNESS.thien_ma[b],
   },
 
   // ================= 7. PHỤ TINH THEO THIÊN CAN NĂM (6 sao) =================
@@ -778,7 +756,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     ruleId: 'ZW_HINH_RIEU_Y',
     source: TTL_SOURCE,
     place: (c) => mod12(9 + c.effectiveLunarMonth - 1),
-    getBrightness: (b) => MINOR_BRIGHTNESS.thien_hinh[b],
   },
   {
     id: 'thien_rieu',
@@ -790,9 +767,7 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     nature: 'hung',
     ruleId: 'ZW_HINH_RIEU_Y',
     source: TTL_SOURCE,
-    verificationNote: '[CẦN XÁC MINH] Độ sáng Thiên Riêu tại Dần/Hợi có dị bản giữa các tác giả Nam Phái.',
     place: (c) => mod12(1 + c.effectiveLunarMonth - 1),
-    getBrightness: (b) => MINOR_BRIGHTNESS.thien_rieu[b],
   },
   {
     id: 'thien_y',
@@ -1005,7 +980,6 @@ const RAW_STARS_REGISTRY: readonly RawStarRegistryEntry[] = [
     ruleId: 'ZW_TU_HOA_BAN_MENH',
     source: TTL_SOURCE,
     place: (c) => c.tuHoaBranchById.hoa_ky,
-    getBrightness: (b) => MINOR_BRIGHTNESS.hoa_ky[b],
   },
 ] as const;
 
@@ -1029,7 +1003,7 @@ const STAR_METADATA_BY_ID: Record<string, { zh: string; aliases?: string[]; rule
   thieu_duong: { zh: '少陽' },
   tang_mon: { zh: '喪門', aliases: ['Tang'] },
   thieu_am: { zh: '少陰' },
-  quan_phu_tt: { zh: '官符' },
+  quan_phu_thai_tue: { zh: '官符' },
   tu_phu: { zh: '死符' },
   tue_pha: { zh: '歲破' },
   long_duc: { zh: '龍德' },
@@ -1049,7 +1023,7 @@ const STAR_METADATA_BY_ID: Record<string, { zh: string; aliases?: string[]; rule
   benh_phu: { zh: '病符' },
   dai_hao: { zh: '大耗', aliases: ['Song Hao'] },
   phuc_binh: { zh: '伏兵' },
-  quan_phu_bs: { zh: '官府' },
+  quan_phu_bac_si: { zh: '官府' },
   trang_sinh: { zh: '長生', aliases: ['Trường Sinh'] },
   moc_duc: { zh: '沐浴' },
   quan_doi: { zh: '冠帶' },
@@ -1178,8 +1152,12 @@ function inferPlacementRule(entry: RawStarRegistryEntry, override?: string): str
 
 export const STARS_REGISTRY: readonly StarRegistryEntry[] = RAW_STARS_REGISTRY.map((raw) => {
   const meta = STAR_METADATA_BY_ID[raw.id];
+  const graded = isBrightnessGradedStar(raw.name);
   return {
     ...raw,
+    getBrightness: graded
+      ? (branchIdx, school = 'nam_phai') => getStarBrightness(raw.name, branchIdx, school)
+      : undefined,
     nameZh: meta?.zh ?? '',
     aliases: meta?.aliases ?? [],
     placementRule: inferPlacementRule(raw, meta?.rule),

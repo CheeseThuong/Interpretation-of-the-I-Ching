@@ -9,9 +9,16 @@
  * - `PASS`: All defined invariants verified.
  */
 
+import type { BranchName } from '../calendar/index.js';
+import {
+  BRIGHTNESS_TABLES,
+  getStarBrightness,
+  isBrightnessGradedStar,
+  type BrightnessSchoolId,
+} from './brightnessTables.js';
 import { getFlankingBranches, getOppositeBranch, getTrineBranches } from './relationships.js';
 import { ZiWeiDeepAnalyticsSchemaV1, ZiWeiEightStepBundleSchemaV1 } from './schema.js';
-import type { PalaceData, ZiWeiChart } from './types.js';
+import type { PalaceData, PalaceKey, ZiWeiChart } from './types.js';
 
 export type ValidationSeverity = 'CRITICAL' | 'ERROR' | 'WARNING' | 'UNSUPPORTED' | 'PASS';
 
@@ -32,6 +39,32 @@ export interface ChartValidationReport {
   findings: ChartValidationFinding[];
 }
 
+export interface ChartIntegrityIssue {
+  code:
+    | 'PALACE_COUNT'
+    | 'MAJOR_STAR_COUNT'
+    | 'DUPLICATE_STAR_ID'
+    | 'DUPLICATE_STAR_NAME'
+    | 'QUAN_PHU_COLLISION'
+    | 'BRIGHTNESS_MISMATCH'
+    | 'UNEXPECTED_BRIGHTNESS';
+  palaceKey?: PalaceKey;
+  branch?: BranchName;
+  starName?: string;
+  expected?: string;
+  actual?: string;
+  message: string;
+}
+
+export interface ChartIntegrityReport {
+  valid: boolean;
+  school: BrightnessSchoolId;
+  checkedPalaces: number;
+  checkedMajorStars: number;
+  checkedGradedStars: number;
+  issues: ChartIntegrityIssue[];
+}
+
 const VALID_THAN_PALACES = new Set([
   'menh',
   'phuc_duc',
@@ -40,6 +73,161 @@ const VALID_THAN_PALACES = new Set([
   'tai_bach',
   'phu_the',
 ]);
+
+const SUPPORTED_SCHOOL_IDS = new Set(['nam_phai_vn_v1', 'toan_thu_v1']);
+
+/**
+ * ChartIntegrityValidator (`validateChartIntegrity`):
+ * Strictly audits every compiled chart against 3 structural & doctrinal invariants:
+ * 1. Exactly 12 unique palaces and 14 unique Major Stars (each appearing exactly once).
+ * 2. Zero duplicate star `registryId` or display `name` across the natal chart
+ *    (explicitly asserting 1 `Quan Phù` [quan_phu_thai_tue] and 1 `Quan Phủ` [quan_phu_bac_si];
+ *    annual stars must always carry the `Lưu ` prefix so they never collide with natal names).
+ * 3. 100% of Major Stars and 20 graded Auxiliary Stars match `BRIGHTNESS_TABLES[school]`
+ *    exactly, while ungraded stars (e.g. `Lộc Tồn`) carry `brightness === null`.
+ */
+export function validateChartIntegrity(chart: ZiWeiChart): ChartIntegrityReport {
+  const issues: ChartIntegrityIssue[] = [];
+  const school: BrightnessSchoolId =
+    chart.ruleConfig?.brightnessTable ??
+    (chart.ruleProfile.schoolId === 'toan_thu_v1' ? 'toan_thu' : 'nam_phai');
+
+  // 1. Exactly 12 unique palaces covering all 12 branches
+  const branchSet = new Set(chart.palaces.map((p) => p.branchIdx));
+  const keySet = new Set(chart.palaces.map((p) => p.palaceKey));
+  if (chart.palaces.length !== 12 || branchSet.size !== 12 || keySet.size !== 12) {
+    issues.push({
+      code: 'PALACE_COUNT',
+      expected: '12 cung duy nhất trên 12 Địa Chi',
+      actual: `${chart.palaces.length} cung (${branchSet.size} Chi, ${keySet.size} khóa)`,
+      message: `Lá số phải có đúng 12 cung duy nhất trên 12 Địa Chi.`,
+    });
+  }
+
+  // 2. 14 Major Stars + Zero duplicate IDs/names + Quan Phù vs Quan Phủ separation + 100% Brightness compliance
+  const seenIds = new Map<string, string>();
+  const seenNames = new Map<string, string>();
+  const majorCounts = new Map<string, number>();
+  let checkedGradedStars = 0;
+  let quanPhuThaiTueCount = 0;
+  let quanPhuBacSiCount = 0;
+
+  for (const palace of chart.palaces) {
+    for (const star of palace.stars) {
+      if (star.temporalLayer !== 'natal') continue;
+
+      const canonicalId = star.registryId ?? star.id;
+      if (seenIds.has(canonicalId)) {
+        issues.push({
+          code: 'DUPLICATE_STAR_ID',
+          palaceKey: palace.palaceKey,
+          branch: palace.branch,
+          starName: star.name,
+          expected: 'ID duy nhất',
+          actual: canonicalId,
+          message: `Phát hiện trùng ID sao "${canonicalId}" (${star.name}) tại ${palace.palaceName} và ${seenIds.get(canonicalId)}.`,
+        });
+      } else {
+        seenIds.set(canonicalId, palace.palaceName);
+      }
+
+      if (seenNames.has(star.name)) {
+        issues.push({
+          code: 'DUPLICATE_STAR_NAME',
+          palaceKey: palace.palaceKey,
+          branch: palace.branch,
+          starName: star.name,
+          expected: 'Tên hiển thị duy nhất',
+          actual: star.name,
+          message: `Phát hiện trùng tên sao "${star.name}" tại ${palace.palaceName} và ${seenNames.get(star.name)}.`,
+        });
+      } else {
+        seenNames.set(star.name, palace.palaceName);
+      }
+
+      if (canonicalId === 'quan_phu_thai_tue' && star.name === 'Quan Phù') {
+        quanPhuThaiTueCount++;
+      }
+      if (canonicalId === 'quan_phu_bac_si' && star.name === 'Quan Phủ') {
+        quanPhuBacSiCount++;
+      }
+
+      if (star.category === 'chinh_tinh') {
+        majorCounts.set(star.name, (majorCounts.get(star.name) ?? 0) + 1);
+      }
+
+      // Brightness exact table audit
+      if (isBrightnessGradedStar(star.name)) {
+        checkedGradedStars++;
+        const expectedBrightness = getStarBrightness(star.name, palace.branchIdx, school);
+        if (star.brightness !== expectedBrightness) {
+          issues.push({
+            code: 'BRIGHTNESS_MISMATCH',
+            palaceKey: palace.palaceKey,
+            branch: palace.branch,
+            starName: star.name,
+            expected: expectedBrightness ?? 'null',
+            actual: star.brightness ?? 'null',
+            message: `Sai độ sáng sao ${star.name} tại cung ${palace.branch} (${BRIGHTNESS_TABLES[school].label}): mong đợi "${expectedBrightness ?? 'null'}", nhận "${star.brightness ?? 'null'}".`,
+          });
+        }
+      } else if (star.brightness !== null) {
+        issues.push({
+          code: 'UNEXPECTED_BRIGHTNESS',
+          palaceKey: palace.palaceKey,
+          branch: palace.branch,
+          starName: star.name,
+          expected: 'null',
+          actual: star.brightness,
+          message: `Sao không phân Miếu/Hãm "${star.name}" tại ${palace.branch} bị gắn nhãn độ sáng "${star.brightness}".`,
+        });
+      }
+    }
+  }
+
+  // Verify annual stars (if present) always carry "Lưu " prefix so they never collide with natal star names
+  if (chart.annualStars) {
+    for (const aStar of chart.annualStars) {
+      if (!aStar.name.startsWith('Lưu ') && seenNames.has(aStar.name)) {
+        issues.push({
+          code: 'DUPLICATE_STAR_NAME',
+          starName: aStar.name,
+          expected: 'Sao lưu phải có tiền tố "Lưu "',
+          actual: aStar.name,
+          message: `Sao lưu "${aStar.name}" trùng tên với sao gốc mà không có tiền tố "Lưu ".`,
+        });
+      }
+    }
+  }
+
+  const totalMajors = [...majorCounts.values()].reduce((acc, n) => acc + n, 0);
+  if (majorCounts.size !== 14 || totalMajors !== 14) {
+    issues.push({
+      code: 'MAJOR_STAR_COUNT',
+      expected: '14 chính tinh duy nhất (mỗi sao 1 lần)',
+      actual: `${totalMajors} chính tinh (${majorCounts.size} sao phân biệt)`,
+      message: `Số lượng chính tinh không hợp lệ: ${totalMajors} tổng / ${majorCounts.size} sao phân biệt.`,
+    });
+  }
+
+  if (quanPhuThaiTueCount !== 1 || quanPhuBacSiCount !== 1) {
+    issues.push({
+      code: 'QUAN_PHU_COLLISION',
+      expected: '1 Quan Phù (quan_phu_thai_tue) + 1 Quan Phủ (quan_phu_bac_si)',
+      actual: `Quan Phù=${quanPhuThaiTueCount}, Quan Phủ=${quanPhuBacSiCount}`,
+      message: `Thiếu hoặc trùng cặp sao Quan Phù (Vòng Thái Tuế) / Quan Phủ (Vòng Bác Sĩ).`,
+    });
+  }
+
+  return {
+    valid: issues.length === 0,
+    school,
+    checkedPalaces: chart.palaces.length,
+    checkedMajorStars: majorCounts.size,
+    checkedGradedStars,
+    issues,
+  };
+}
 
 export function validateZiWeiChart(chart: ZiWeiChart): ChartValidationReport {
   const findings: ChartValidationFinding[] = [];
@@ -104,7 +292,7 @@ export function validateZiWeiChart(chart: ZiWeiChart): ChartValidationReport {
     'ZW_NGU_HANH_CUC',
   );
 
-  // 4. 14 Unique Major Stars & 108 Total Natal Stars
+  // 4. 14 Unique Major Stars, 108 Total Natal Stars & Full ChartIntegrityValidator
   const natalStars = chart.palaces.flatMap((p) =>
     p.stars.filter((s) => s.temporalLayer === 'natal'),
   );
@@ -124,6 +312,23 @@ export function validateZiWeiChart(chart: ZiWeiChart): ChartValidationReport {
     `Phải có đúng 108 sao bản mệnh không nhân bản trái phép (hiện có ${natalStars.length}).`,
     'ZW_REGISTRY_108',
   );
+
+  const integrity = validateChartIntegrity(chart);
+  check(
+    integrity.valid,
+    'VAL_CHART_INTEGRITY_BRIGHTNESS_AND_NAMES',
+    'ERROR',
+    integrity.issues[0]?.message ?? 'Kiểm định toàn vẹn độ sáng và tên sao không đạt.',
+    'ZW_BRIGHTNESS_INTEGRITY',
+  );
+  if (
+    !integrity.valid &&
+    typeof import.meta !== 'undefined' &&
+    (import.meta as { env?: { DEV?: boolean; MODE?: string } }).env?.DEV &&
+    (import.meta as { env?: { MODE?: string } }).env?.MODE !== 'test'
+  ) {
+    console.warn('[ChartIntegrityValidator] Issues detected:', integrity.issues);
+  }
 
   // 5. Natal Tứ Hóa count & Temporal Layer Separation (no annual/decade stars masquerading as natal)
   const natalTuHoaTags = natalStars.flatMap((s) =>
@@ -252,7 +457,7 @@ export function validateZiWeiChart(chart: ZiWeiChart): ChartValidationReport {
 
   // 10. School support & Leap month convention warning
   check(
-    chart.ruleProfile.schoolId === 'nam_phai_vn_v1',
+    SUPPORTED_SCHOOL_IDS.has(chart.ruleProfile.schoolId),
     'VAL_SCHOOL_SUPPORTED',
     'UNSUPPORTED',
     `Trường phái ${chart.ruleProfile.schoolId} chưa có bộ kiểm định đầy đủ.`,

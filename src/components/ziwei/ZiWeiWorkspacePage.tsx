@@ -40,8 +40,10 @@ import {
   calculateZiWeiChart,
   exportReportToMarkdown,
   getLifespanYearBounds,
+  getSchoolPresetRuleConfig,
   getVietnamCurrentYearMonth,
   validateEightStepOutput,
+  type BrightnessSchoolId,
   type PalaceKey,
   type PlacedStar,
   type ZiWeiChart,
@@ -466,6 +468,37 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
       setActiveInput({ ...activeInput, hour: nextHour, minute: 0 });
     },
     [activeInput, hourCompareBase],
+  );
+
+  const handleSwitchSchoolPreset = useCallback(
+    (nextSchool: BrightnessSchoolId) => {
+      if (!activeInput) return;
+      const preset = getSchoolPresetRuleConfig(nextSchool);
+      const updated: ZiWeiChartInput = {
+        ...activeInput,
+        schoolId: nextSchool === 'toan_thu' ? 'toan_thu_v1' : 'nam_phai_vn_v1',
+        ruleConfig: {
+          ...activeInput.ruleConfig,
+          ...preset,
+        },
+      };
+      setActiveInput(updated);
+      setSelectedStar(null);
+      if (activeProfileId) {
+        const compiled = calculateZiWeiChart(updated);
+        void upsertProfile({
+          existingId: activeProfileId,
+          input: updated,
+          summary: buildProfileSummary(compiled),
+        });
+      }
+      setSavedNotice(
+        nextSchool === 'toan_thu'
+          ? 'Đã chuyển sang trường phái Tử Vi Đẩu Số Toàn Thư (đồng bộ độ sáng, Tứ Hóa & Hỏa/Linh).'
+          : 'Đã chuyển về trường phái Nam Phái — Vân Đằng Thái Thứ Lang (mặc định).',
+      );
+    },
+    [activeInput, activeProfileId],
   );
 
   const handleSelectProfileQuick = useCallback((prof: StoredProfileRecord) => {
@@ -965,6 +998,39 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                           : 'Cần kiểm tra'}
                     </span>
                   )}
+                  <div
+                    role="group"
+                    aria-label="Chọn trường phái độ sáng & Tứ Hóa"
+                    className="inline-flex items-center rounded-lg border border-border-gold bg-card p-0.5 text-[11px]"
+                    title="Chuyển đổi trường phái (tự động đồng bộ bảng Miếu/Vượng/Đắc/Bình/Hãm, Tứ Hóa và Hỏa/Linh)"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchSchoolPreset('nam_phai')}
+                      aria-pressed={activeChart.ruleConfig.brightnessTable === 'nam_phai'}
+                      className={cn(
+                        'rounded-md px-2 py-1 font-semibold transition-colors',
+                        activeChart.ruleConfig.brightnessTable === 'nam_phai'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Nam Phái
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchSchoolPreset('toan_thu')}
+                      aria-pressed={activeChart.ruleConfig.brightnessTable === 'toan_thu'}
+                      className={cn(
+                        'rounded-md px-2 py-1 font-semibold transition-colors',
+                        activeChart.ruleConfig.brightnessTable === 'toan_thu'
+                          ? 'bg-primary text-primary-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Toàn Thư
+                    </button>
+                  </div>
                   {(
                     [
                       { key: 'showLinks', label: 'Đường liên kết' },

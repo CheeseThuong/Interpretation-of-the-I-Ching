@@ -27,7 +27,7 @@ import type {
   ZiWeiDeepAnalytics,
 } from './deepAnalytics.js';
 
-export type ZiWeiSchoolId = 'nam_phai_vn_v1';
+export type ZiWeiSchoolId = 'nam_phai_vn_v1' | 'toan_thu_v1';
 
 export interface ZiWeiRuleProfile {
   schoolId: ZiWeiSchoolId;
