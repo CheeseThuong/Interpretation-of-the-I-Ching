@@ -55,25 +55,134 @@ export const PalaceRelationsSchemaV1 = z.object({
   nhiHop: z.number().int().min(0).max(11),
 });
 
+export const PalaceKeySchemaV1 = z.enum([
+  'menh',
+  'huynh_de',
+  'phu_the',
+  'tu_tuc',
+  'tai_bach',
+  'tat_ach',
+  'thien_di',
+  'no_boc',
+  'quan_loc',
+  'dien_trach',
+  'phuc_duc',
+  'phu_mau',
+]);
+
+export const BranchGroupSchemaV1 = z.enum(['Tứ Sinh', 'Tứ Vượng', 'Tứ Mộ']);
+
+export const ChangShengEnergyGroupSchemaV1 = z.enum([
+  'Khởi sinh',
+  'Thịnh vượng',
+  'Thu liễm',
+  'Chuyển hóa',
+]);
+
+export const ChangShengStageDetailSchemaV1 = z.object({
+  name: z.string().min(1),
+  energyGroup: ChangShengEnergyGroupSchemaV1,
+  shortTooltip: z.string().min(1),
+  palaceInterpretation: z.string().min(1),
+});
+
+export const PalaceTransformationEntrySchemaV1 = z.object({
+  type: TuHoaKindSchema,
+  shortCode: z.enum(['Lộc', 'Quyền', 'Khoa', 'Kỵ']),
+  badgeLabel: z.string().min(1),
+  starName: z.string().min(1),
+  layer: z.enum(['natal', 'major_period', 'annual']),
+  sourceStem: z.string().min(1),
+});
+
+export const PalaceFlyingArrowMetaSchemaV1 = z.object({
+  transformation: TuHoaKindSchema,
+  star: z.string().min(1),
+  targetPalaceKey: PalaceKeySchemaV1,
+  targetPalace: z.string().min(1),
+  targetBranch: z.string().min(1),
+  targetStemBranch: z.string().min(1),
+  isSelf: z.boolean(),
+  isOppositeSelf: z.boolean(),
+});
+
+export const PalaceFlyingStarsMetaSchemaV1 = z.object({
+  sourceStem: z.string().min(1),
+  loc: PalaceFlyingArrowMetaSchemaV1,
+  quyen: PalaceFlyingArrowMetaSchemaV1,
+  khoa: PalaceFlyingArrowMetaSchemaV1,
+  ky: PalaceFlyingArrowMetaSchemaV1,
+});
+
+export const IncomingFlyingStarMetaSchemaV1 = z.object({
+  sourcePalaceKey: PalaceKeySchemaV1,
+  sourcePalace: z.string().min(1),
+  sourceBranch: z.string().min(1),
+  sourceStem: z.string().min(1),
+  transformation: TuHoaKindSchema,
+  star: z.string().min(1),
+  isSelf: z.boolean(),
+  isOppositeSelf: z.boolean(),
+});
+
+export const PalaceLayeredMetaSchemaV1 = z.object({
+  // 1. Can Chi cung & Ngũ hành
+  palaceStemBranch: z.string().min(3),
+  palaceElement: FiveElementSchema,
+  // 2. Địa Chi 12 Con Giáp & Nhóm Đất
+  zodiacAnimal: z.string().min(1),
+  zodiacLabel: z.string().min(1),
+  zodiacDirection: z.string().min(1),
+  branchGroup: BranchGroupSchemaV1,
+  branchGroupRole: z.enum(['Dịch Mã', 'Đào Hoa', 'Kho tàng']),
+  branchGroupLabel: z.string().min(1),
+  branchGroupMeaningVi: z.string().min(1),
+  // 3. Đất Vòng Trường Sinh
+  changShengStage: ChangShengStageDetailSchemaV1,
+  // 4. Khoảng tuổi Đại Vận của cung
+  majorPeriodRange: z.string().min(3),
+  isCurrentMajorPeriod: z.boolean(),
+  // 5. Tên Đại Vận đang vận hành
+  activeMajorPeriodName: z.string().min(1),
+  // 6. Tên Cung Đại Vận xoay trên từng cung
+  majorPeriodPalaceKey: PalaceKeySchemaV1,
+  majorPeriodPalaceName: z.string().min(1),
+  // 7. Năm xem hạn & Lưu Niên
+  viewYear: z.number().int(),
+  viewYearStemBranch: z.string().min(3),
+  annualPalaceKey: PalaceKeySchemaV1,
+  annualPalaceName: z.string().min(1),
+  isAnnualNatalPalace: z.boolean(),
+  // 8. Tiểu Vận / Cung hạn theo Tiểu Vận
+  minorLimitBranch: z.string().min(1),
+  isCurrentMinorLimit: z.boolean(),
+  minorLimitAge: z.number().int().min(1),
+  minorLimitPalaceKey: PalaceKeySchemaV1,
+  minorLimitPalaceName: z.string().min(1),
+  // 9. Tháng xem hạn & Lưu Nguyệt (Ngũ Hổ Độn)
+  viewLunarMonth: z.number().int().min(1).max(12),
+  lunarMonthNumber: z.number().int().min(1).max(12),
+  lunarMonthStemBranch: z.string().min(3),
+  isSelectedLunarMonth: z.boolean(),
+  monthlyPalaceKey: PalaceKeySchemaV1,
+  monthlyPalaceName: z.string().min(1),
+  // 10. Tứ Hóa đa tầng của cung
+  natalTransformations: z.array(PalaceTransformationEntrySchemaV1),
+  majorTransformations: z.array(PalaceTransformationEntrySchemaV1),
+  annualTransformations: z.array(PalaceTransformationEntrySchemaV1),
+  // 11. Phi Hóa của cung & Phi Hóa bay vào cung
+  palaceFlyingStars: PalaceFlyingStarsMetaSchemaV1,
+  incomingFlyingStars: z.array(IncomingFlyingStarMetaSchemaV1),
+  // 12. Tóm tắt chồng cung vận hạn
+  layeredPalaceSummary: z.string().min(10),
+});
+
 export const PalaceSchemaV1 = z.object({
   index: z.number().int().min(0).max(11),
   chi: z.string().min(1),
   can: z.string().min(1),
   element: FiveElementSchema,
-  key: z.enum([
-    'menh',
-    'huynh_de',
-    'phu_the',
-    'tu_tuc',
-    'tai_bach',
-    'tat_ach',
-    'thien_di',
-    'no_boc',
-    'quan_loc',
-    'dien_trach',
-    'phuc_duc',
-    'phu_mau',
-  ]),
+  key: PalaceKeySchemaV1,
   name: z.string().min(1),
   isMenh: z.boolean(),
   isThan: z.boolean(),
@@ -88,6 +197,7 @@ export const PalaceSchemaV1 = z.object({
   tieuHan: z.string().min(1),
   nguyetHan: z.array(z.string().min(1)).min(1),
   relations: PalaceRelationsSchemaV1,
+  layeredMeta: PalaceLayeredMetaSchemaV1,
 });
 
 export const NatalChartSchemaV1 = z.object({
@@ -310,21 +420,6 @@ export const ZiWeiEightStepBundleSchemaV1 = z.object({
     ),
   }),
 });
-
-export const PalaceKeySchemaV1 = z.enum([
-  'menh',
-  'huynh_de',
-  'phu_the',
-  'tu_tuc',
-  'tai_bach',
-  'tat_ach',
-  'thien_di',
-  'no_boc',
-  'quan_loc',
-  'dien_trach',
-  'phuc_duc',
-  'phu_mau',
-]);
 
 /* ============================================================================
    5-LAYER DEEP ANALYTICS ZOD SCHEMA (Single Source of Truth)
@@ -743,5 +838,11 @@ export type NatalChartJsonV1 = z.infer<typeof NatalChartSchemaV1>;
 export type PalaceJsonV1 = z.infer<typeof PalaceSchemaV1>;
 export type PalaceStarJsonV1 = z.infer<typeof PalaceStarSchemaV1>;
 export type ZiWeiDeepAnalyticsJsonV1 = z.infer<typeof ZiWeiDeepAnalyticsSchemaV1>;
+export type PalaceLayeredMeta = z.infer<typeof PalaceLayeredMetaSchemaV1>;
+export type ChangShengStageDetail = z.infer<typeof ChangShengStageDetailSchemaV1>;
+export type PalaceTransformationEntry = z.infer<typeof PalaceTransformationEntrySchemaV1>;
+export type PalaceFlyingArrowMeta = z.infer<typeof PalaceFlyingArrowMetaSchemaV1>;
+export type PalaceFlyingStarsMeta = z.infer<typeof PalaceFlyingStarsMetaSchemaV1>;
+export type IncomingFlyingStarMeta = z.infer<typeof IncomingFlyingStarMetaSchemaV1>;
 
 

@@ -283,12 +283,20 @@ const NON_STAR_PHRASES_TO_STRIP: readonly string[] = [
   'Vòng Lộc Tồn',
   'Vòng Bác Sĩ',
   'Vòng Tràng Sinh',
+  'Vòng Trường Sinh',
   'Thái Tuế gốc',
   'Cung Phúc Đức',
   'cung Phúc Đức',
   'cung Quan Phủ',
   'Chính Đào Hoa',
   'Đào Hoa Thứ',
+  'Tứ Sinh (Dịch Mã)',
+  'Tứ Vượng (Đào Hoa)',
+  'Tứ Mộ (Kho tàng)',
+  'nhóm Tứ Sinh',
+  'nhóm Tứ Vượng',
+  'nhóm Tứ Mộ',
+  'đất Đào Hoa',
 ];
 
 const HYPOTHETICAL_BRIGHTNESS_PATTERNS: readonly RegExp[] = [

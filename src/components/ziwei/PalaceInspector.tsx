@@ -138,7 +138,6 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   );
   const palaceCtx = deepAnalytics.palaceContext[selectedPalaceKey];
   const elemDyn = deepAnalytics.palaceElementDynamics[selectedPalaceKey];
-  const palaceFlight = deepAnalytics.flyingStarsByPalace[selectedPalaceKey];
   const palaceDoubleStars = useMemo(
     () =>
       deepAnalytics.doubleStarResonances.filter(
@@ -401,6 +400,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   };
 
   const target = subgraph.target;
+  const layered = target.layeredMeta;
   const inspectedStar = selectedStar ?? target.stars[0] ?? null;
   const inspectedStarReg = inspectedStar ? STAR_REGISTRY_BY_NAME.get(inspectedStar.name) : undefined;
   const inspectedStarCtx = inspectedStar
@@ -448,11 +448,11 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-0.5">
                 <h3 className="m-0 font-heading text-lg font-bold text-foreground">
-                  Cung {target.palaceName} ({target.stem} {target.branch})
+                  Cung {target.palaceName} ({layered.palaceStemBranch})
                 </h3>
                 <p className="m-0 text-xs text-muted-foreground">
-                  Hành {target.element} · Đại Hạn {target.majorPeriodStartAge}–{target.majorPeriodEndAge} tuổi · Đất{' '}
-                  <strong className="text-foreground">{palaceCtx.trangSinhStage.name}</strong>
+                  Hành {layered.palaceElement} · {layered.zodiacLabel} · Đại Vận {layered.majorPeriodRange} tuổi · Đất{' '}
+                  <strong className="text-foreground">{layered.changShengStage.name}</strong>
                   {target.isThan ? ' · An Thân' : ''}
                   {target.isVoChinhDieu ? ' · Vô Chính Diệu' : ''}
                 </p>
@@ -471,6 +471,278 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                 </Button>
               </div>
             </div>
+
+            {/* HỒ SƠ ĐỊNH VỊ & VẬN HẠN CỦA CUNG (2 cột Desktop / 1 cột Mobile) */}
+            <section
+              aria-label="Hồ sơ định vị và vận hạn của cung"
+              className="space-y-3 rounded-xl border border-border-gold bg-card-soft/65 p-3.5 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border/70 pb-2">
+                <span className="font-heading text-sm font-bold text-foreground">
+                  Hồ Sơ Định Vị &amp; Vận Hạn Của Cung
+                </span>
+                <span className="rounded-full border border-border-gold bg-accent px-2 py-0.5 text-[10px] font-semibold text-gold-soft">
+                  {layered.viewYear} ({layered.viewYearStemBranch}) · Th{layered.viewLunarMonth} ÂL
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {/* 1. Can Chi & Con Giáp */}
+                <div className="rounded-lg border border-border/80 bg-card p-2.5">
+                  <div className="text-[10px] font-bold tracking-wider text-gold-soft uppercase">
+                    Can Chi &amp; Con Giáp
+                  </div>
+                  <div className="mt-1 font-semibold text-foreground">
+                    {layered.palaceStemBranch} · hành {layered.palaceElement}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    Con giáp: <strong className="text-foreground">{layered.zodiacAnimal}</strong> ({layered.branchGroup} · {layered.branchGroupRole} · {layered.zodiacDirection})
+                  </div>
+                </div>
+
+                {/* 2. Đất Vòng Trường Sinh */}
+                <div className="rounded-lg border border-border/80 bg-card p-2.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold tracking-wider text-gold-soft uppercase">
+                      Đất Vòng Trường Sinh
+                    </span>
+                    <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-gold-soft">
+                      {layered.changShengStage.energyGroup}
+                    </span>
+                  </div>
+                  <div className="mt-1 font-semibold text-foreground">
+                    {layered.changShengStage.name}
+                  </div>
+                  <p className="mt-0.5 mb-0 text-[11px] leading-snug text-muted-foreground">
+                    {layered.changShengStage.palaceInterpretation}
+                  </p>
+                </div>
+
+                {/* 3. Đại Vận */}
+                <div
+                  className={cn(
+                    'rounded-lg border p-2.5',
+                    layered.isCurrentMajorPeriod
+                      ? 'border-gold bg-accent/45'
+                      : 'border-border/80 bg-card',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold tracking-wider text-gold-soft uppercase">
+                      Đại Vận
+                    </span>
+                    {layered.isCurrentMajorPeriod && (
+                      <span className="rounded bg-gold/25 px-1.5 py-0.5 text-[9px] font-bold text-foreground">
+                        Đại Vận hiện tại
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted-foreground">
+                    Khoảng tuổi cung: <strong className="text-foreground">{layered.majorPeriodRange}</strong> · Đang xem:{' '}
+                    <strong className="text-foreground">{layered.activeMajorPeriodName}</strong>
+                  </div>
+                  <div className="mt-1 text-[11px] text-foreground">
+                    Vai trò cung: <strong className="text-primary">{layered.majorPeriodPalaceName}</strong>
+                  </div>
+                </div>
+
+                {/* 4. Lưu Niên */}
+                <div
+                  className={cn(
+                    'rounded-lg border p-2.5',
+                    layered.isAnnualNatalPalace
+                      ? 'border-cinnabar/55 bg-cinnabar-soft/45'
+                      : 'border-border/80 bg-card',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold tracking-wider text-cinnabar-text uppercase">
+                      Lưu Niên (Năm xem hạn)
+                    </span>
+                    {layered.isAnnualNatalPalace && (
+                      <span className="rounded bg-cinnabar px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground">
+                        Lưu Thái Tuế
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted-foreground">
+                    Năm <strong className="text-foreground">{layered.viewYear} ({layered.viewYearStemBranch})</strong>
+                  </div>
+                  <div className="mt-1 text-[11px] text-foreground">
+                    Vai trò cung: <strong className="text-cinnabar-text">{layered.annualPalaceName}</strong>
+                    {layered.isAnnualNatalPalace ? ' (Lưu Thái Tuế tọa thủ)' : ''}
+                  </div>
+                </div>
+
+                {/* 5. Tiểu Vận (Tiểu Hạn) */}
+                <div
+                  className={cn(
+                    'rounded-lg border p-2.5',
+                    layered.isCurrentMinorLimit
+                      ? 'border-primary/65 bg-primary/10'
+                      : 'border-border/80 bg-card',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold tracking-wider text-primary uppercase">
+                      Tiểu Vận (Tiểu Hạn)
+                    </span>
+                    {layered.isCurrentMinorLimit && (
+                      <span className="rounded bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground">
+                        Cung Tiểu Vận {layered.viewYear}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted-foreground">
+                    Chi Tiểu Vận: <strong className="text-foreground">{layered.minorLimitBranch}</strong> (mốc {layered.minorLimitAge} tuổi âm)
+                  </div>
+                  <div className="mt-1 text-[11px] text-foreground">
+                    Cung hạn Tiểu Vận: <strong className="text-primary">{layered.minorLimitPalaceName}</strong>
+                  </div>
+                </div>
+
+                {/* 6. Lưu Nguyệt (Tháng xem hạn) */}
+                <div
+                  className={cn(
+                    'rounded-lg border p-2.5',
+                    layered.isSelectedLunarMonth
+                      ? 'border-gold bg-accent/55'
+                      : 'border-border/80 bg-card',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold tracking-wider text-gold-soft uppercase">
+                      Lưu Nguyệt (Tháng xem hạn)
+                    </span>
+                    {layered.isSelectedLunarMonth && (
+                      <span className="rounded bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground">
+                        Tháng đang xem
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted-foreground">
+                    Tháng <strong className="text-foreground">{layered.lunarMonthNumber} Âm lịch</strong> · Can Chi:{' '}
+                    <strong className="text-foreground">{layered.lunarMonthStemBranch}</strong>
+                  </div>
+                  <div className="mt-1 text-[11px] text-foreground">
+                    Vai trò Lưu Nguyệt: <strong className="text-gold-soft">{layered.monthlyPalaceName}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* 7. Phi Hóa của cung (4 thẻ màu + Phi Hóa bay vào cung) */}
+              <div className="space-y-2 border-t border-border/70 pt-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="font-semibold text-foreground">
+                    Phi Tinh Tứ Hóa từ Can {layered.palaceFlyingStars.sourceStem} (Cung {target.palaceName})
+                  </span>
+                  <Badge variant="outline" className="text-[10px]">
+                    4 Mũi tên nhân quả
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        arrow: layered.palaceFlyingStars.loc,
+                        cardCls: 'border-border-gold bg-accent/45',
+                        titleCls: 'text-gold-soft',
+                      },
+                      {
+                        arrow: layered.palaceFlyingStars.quyen,
+                        cardCls: 'border-gold/55 bg-card',
+                        titleCls: 'text-foreground',
+                      },
+                      {
+                        arrow: layered.palaceFlyingStars.khoa,
+                        cardCls: 'border-border bg-card-soft/65',
+                        titleCls: 'text-gold-soft',
+                      },
+                      {
+                        arrow: layered.palaceFlyingStars.ky,
+                        cardCls: 'border-cinnabar/45 bg-cinnabar-soft/45',
+                        titleCls: 'text-cinnabar-text',
+                      },
+                    ] as const
+                  ).map(({ arrow, cardCls, titleCls }) => {
+                    const isOppositeKy = arrow.transformation === 'Hóa Kỵ' && arrow.isOppositeSelf;
+                    const extRole = deepAnalytics.palaceContext[arrow.targetPalaceKey]?.extendedRoles.shortRole;
+                    return (
+                      <button
+                        key={arrow.transformation}
+                        type="button"
+                        onClick={() => onSelectPalace(arrow.targetPalaceKey)}
+                        className={cn(
+                          'rounded-lg border p-2 text-left transition-colors hover:border-gold',
+                          cardCls,
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className={cn('font-bold', titleCls)}>
+                            {arrow.transformation} ({arrow.star})
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {arrow.isSelf && (
+                              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                                Tự Hóa
+                              </span>
+                            )}
+                            {isOppositeKy && (
+                              <span className="rounded bg-cinnabar px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground">
+                                Phi Kỵ xung đối cung
+                              </span>
+                            )}
+                            {!isOppositeKy && arrow.isOppositeSelf && (
+                              <span className="rounded bg-gold/25 px-1.5 py-0.5 text-[9px] font-bold text-foreground">
+                                Xung đối cung
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="mt-0.5 text-[11px] font-medium text-foreground">
+                          → Cung {arrow.targetPalace} ({arrow.targetStemBranch})
+                        </div>
+                        {extRole && (
+                          <div className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
+                            {extRole}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Phi Hóa bay vào cung P (`incomingFlyingStars`) */}
+                <div className="rounded-lg border border-border/70 bg-card px-2.5 py-2 text-[11px]">
+                  <span className="font-semibold text-foreground">
+                    Phi Hóa bay vào cung {target.palaceName} ({layered.incomingFlyingStars.length}):
+                  </span>{' '}
+                  {layered.incomingFlyingStars.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {layered.incomingFlyingStars.map((inc, idx) => (
+                        <button
+                          key={`${inc.sourcePalaceKey}-${inc.transformation}-${idx}`}
+                          type="button"
+                          onClick={() => onSelectPalace(inc.sourcePalaceKey)}
+                          className={cn(
+                            'rounded-md border px-1.5 py-0.5 text-[10px] font-medium transition-colors hover:border-gold',
+                            inc.transformation === 'Hóa Kỵ'
+                              ? 'border-cinnabar/40 bg-cinnabar-soft/50 text-cinnabar-text'
+                              : 'border-border-gold/70 bg-accent/45 text-foreground',
+                          )}
+                        >
+                          {inc.sourcePalace} ({inc.sourceStem}) → {inc.transformation.replace('Hóa ', 'H.')} ({inc.star})
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      Không có cung nào phi Tứ Hóa trực tiếp nhập cung này.
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
 
             {/* Vô Chính Diệu Borrowed Stars */}
             {target.isVoChinhDieu && target.borrowedMajorStars && target.borrowedMajorStars.length > 0 && (
@@ -591,52 +863,6 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     className="rounded-md border border-border bg-card px-2 py-1 text-[0.72rem] font-medium text-muted-foreground hover:border-gold hover:text-foreground"
                   >
                     Giáp cung: <strong className="text-foreground">{fl.palaceName}</strong> ({fl.branch})
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Phi Tinh Tứ Hóa từ Can bản cung */}
-            <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="font-semibold text-foreground">
-                  Phi Tinh Tứ Hóa từ Can {palaceFlight.sourceStem} (Cung {target.palaceName})
-                </span>
-                <Badge variant="outline" className="text-[10px]">
-                  4 Mũi tên nhân quả
-                </Badge>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                {[palaceFlight.locTo, palaceFlight.quyenTo, palaceFlight.khoaTo, palaceFlight.kyTo].map((arrow) => (
-                  <button
-                    key={arrow.transformation}
-                    type="button"
-                    onClick={() => onSelectPalace(arrow.targetPalaceKey)}
-                    className={cn(
-                      'rounded-lg border p-2 text-left transition-colors hover:border-gold',
-                      arrow.transformation === 'Hóa Kỵ'
-                        ? 'border-cinnabar/35 bg-cinnabar-soft/35'
-                        : arrow.transformation === 'Hóa Lộc'
-                          ? 'border-border-gold bg-accent/35'
-                          : 'border-border bg-card-soft/45',
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-foreground">
-                        {arrow.transformation} ({arrow.starName})
-                      </span>
-                      {arrow.isSelfTransformation && (
-                        <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold text-primary">
-                          Tự Hóa
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-[11px] font-medium text-primary">
-                      → Cung {arrow.targetPalaceName} ({arrow.targetBranch})
-                    </div>
-                    <div className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
-                      {arrow.targetExtendedRole}
-                    </div>
                   </button>
                 ))}
               </div>

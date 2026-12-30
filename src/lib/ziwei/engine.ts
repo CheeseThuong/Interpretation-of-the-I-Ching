@@ -62,6 +62,13 @@ import {
 import { validateZiWeiChart } from './chartValidator.js';
 import { computeEightStepBundle } from './eightStepEngine.js';
 import { computeZiWeiDeepAnalytics } from './deepAnalytics.js';
+import {
+  buildAllPalaceLayeredMeta,
+  computeLunarMonthPillar,
+  normalizeLunarMonth,
+  type RawPalaceLayerInput,
+} from './palaceLayers.js';
+import type { PalaceLayeredMeta } from './schema.js';
 import type {
   AnnualLayerInfo,
   CalculationTraceStep,
@@ -375,9 +382,10 @@ function compileNatalChartInternal(input: ZiWeiChartInput): InternalCompiledBund
     TRIET_BY_STEM[yearStemIdx % 5][1],
   ];
 
-  // Step 11: Đại Hạn, Tiểu Hạn & Nguyệt Hạn
+  // Step 11: Đại Hạn, Tiểu Hạn, Nguyệt Hạn & 12 Lớp Thông Tin Chồng Cung
   const tieuHanStart = computeTieuHanStartBranch(yearBranchIdx);
   const targetYear = input.targetYear ?? new Date().getFullYear();
+  const targetLunarMonth = normalizeLunarMonth(input.targetMonth);
   const targetYearPillar = getYearPillar(targetYear);
   const lunarAge = Math.max(1, targetYear - lunarDate.year + 1);
   const activeTieuHanBranch =
@@ -401,7 +409,24 @@ function compileNatalChartInternal(input: ZiWeiChartInput): InternalCompiledBund
     palaceSeqByBranch.set(mod12(menhBranchIdx - i), PALACE_SEQUENCE[i]);
   }
 
-  const palacesJson: PalaceJsonV1[] = [];
+  // Prepare raw palace inputs for 12-layer spatiotemporal & flying-star metadata
+  const rawLayerInputs: RawPalaceLayerInput[] = [];
+  const basePalaceRows: Array<{
+    branchIdx: number;
+    seq: { key: PalaceKey; name: string };
+    stemIdx: number;
+    branch: (typeof BRANCHES)[number];
+    stars: PalaceStarJsonV1[];
+    hasMajor: boolean;
+    fromAge: number;
+    toAge: number;
+    tieuHanLabel: (typeof BRANCHES)[number];
+    trines: [number, number];
+    opp: number;
+    flank: [number, number];
+    nhiHop: number;
+  }> = [];
+
   for (let branchIdx = 0; branchIdx < 12; branchIdx++) {
     const seq = palaceSeqByBranch.get(branchIdx)!;
     const stemIdx = getPalaceStemIdx(branchIdx);
@@ -426,30 +451,79 @@ function compileNatalChartInternal(input: ZiWeiChartInput): InternalCompiledBund
     const flank = getFlankingBranches(branchIdx);
     const nhiHop = getSixHarmonyBranch(branchIdx);
 
-    palacesJson.push({
-      index: branchIdx,
-      chi: branch,
-      can: STEMS[stemIdx],
-      element: BRANCH_ELEMENTS[branch],
-      key: seq.key,
-      name: seq.name,
-      isMenh: branchIdx === menhBranchIdx,
-      isThan: branchIdx === thanBranchIdx,
-      isVoChinhDieu: !hasMajor,
+    basePalaceRows.push({
+      branchIdx,
+      seq,
+      stemIdx,
+      branch,
       stars,
-      tuan: tuanBranches.includes(branchIdx),
-      triet: trietBranches.includes(branchIdx),
-      daiHan: { from: fromAge, to: toAge },
-      tieuHan: tieuHanLabel,
-      nguyetHan: nguyetHanByBranch[branchIdx],
-      relations: {
-        tamPhuongTuChinh: [trines[0], trines[1], opp],
-        xungChieu: opp,
-        giapCung: [flank[0], flank[1]],
-        nhiHop,
-      },
+      hasMajor,
+      fromAge,
+      toAge,
+      tieuHanLabel,
+      trines,
+      opp,
+      flank,
+      nhiHop,
+    });
+
+    const changShengStar = stars.find((s) => s.ring === 'vong_trang_sinh');
+    rawLayerInputs.push({
+      branchIdx,
+      branch,
+      stemIdx,
+      stem: STEMS[stemIdx],
+      element: BRANCH_ELEMENTS[branch],
+      palaceKey: seq.key,
+      palaceName: seq.name,
+      majorPeriodStartAge: fromAge,
+      majorPeriodEndAge: toAge,
+      tieuHanBranch: tieuHanLabel,
+      changShengStarName: changShengStar?.name ?? 'Tràng Sinh',
+      natalBaseStarNames: stars.filter((s) => s.group !== 'tu_hoa').map((s) => s.name),
     });
   }
+
+  const layeredMetaByBranch = buildAllPalaceLayeredMeta({
+    palaces: rawLayerInputs,
+    birthLunarYear: lunarDate.year,
+    birthYearStemIdx: yearStemIdx,
+    birthYearBranchIdx: yearBranchIdx,
+    effectiveBirthLunarMonth: effectiveLunarMonth,
+    birthHourBranchIdx: hourBranchIdx,
+    gender: input.gender,
+    cucNumber: cuc.number,
+    menhBranchIdx,
+    tieuHanStartBranchIdx: tieuHanStart,
+    ruleConfig,
+    viewYear: targetYear,
+    viewLunarMonth: targetLunarMonth,
+  });
+
+  const palacesJson: PalaceJsonV1[] = basePalaceRows.map((row) => ({
+    index: row.branchIdx,
+    chi: row.branch,
+    can: STEMS[row.stemIdx],
+    element: BRANCH_ELEMENTS[row.branch],
+    key: row.seq.key,
+    name: row.seq.name,
+    isMenh: row.branchIdx === menhBranchIdx,
+    isThan: row.branchIdx === thanBranchIdx,
+    isVoChinhDieu: !row.hasMajor,
+    stars: row.stars,
+    tuan: tuanBranches.includes(row.branchIdx),
+    triet: trietBranches.includes(row.branchIdx),
+    daiHan: { from: row.fromAge, to: row.toAge },
+    tieuHan: row.tieuHanLabel,
+    nguyetHan: nguyetHanByBranch[row.branchIdx],
+    relations: {
+      tamPhuongTuChinh: [row.trines[0], row.trines[1], row.opp],
+      xungChieu: row.opp,
+      giapCung: [row.flank[0], row.flank[1]],
+      nhiHop: row.nhiHop,
+    },
+    layeredMeta: layeredMetaByBranch.get(row.branchIdx)!,
+  }));
 
   const totalStarCount = palacesJson.reduce((acc, p) => acc + p.stars.length, 0);
   const thanPalaceJson = palacesJson[thanBranchIdx];
@@ -606,6 +680,7 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
       tieuHan: pj.tieuHan,
       nguyetHan: pj.nguyetHan,
       stars,
+      layeredMeta: pj.layeredMeta,
       borrowedMajorStars: pj.isVoChinhDieu
         ? canonicalJson.palaces[pj.relations.xungChieu].stars
             .filter((os) => os.group === 'chinh_tinh')
@@ -646,9 +721,11 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
   majorPeriods.sort((a, b) => a.index - b.index);
   const thanPalace = palaces.find((p) => p.isThan)!;
 
-  // Annual Layer (Lưu Niên) — canonicalJson remains 100% immutable
+  // Annual Layer (Lưu Niên & Lưu Nguyệt) — canonicalJson remains 100% immutable
   const targetYear = input.targetYear ?? new Date().getFullYear();
+  const targetLunarMonth = normalizeLunarMonth(input.targetMonth);
   const targetYearPillar = getYearPillar(targetYear);
+  const viewLunarMonthPillar = computeLunarMonthPillar(targetYearPillar.stemIdx, targetLunarMonth);
   const lunarAge = Math.max(1, targetYear - lunarDate.year + 1);
   const solarAge = Math.max(0, targetYear - solarDate.year);
   const luuThaiTueBranchIdx = targetYearPillar.branchIdx;
@@ -702,6 +779,8 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
 
   const annualLayer: AnnualLayerInfo = {
     targetYear,
+    targetLunarMonth,
+    viewLunarMonthPillar,
     yearPillar: targetYearPillar,
     lunarAge,
     solarAge,
@@ -711,6 +790,11 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     decadeTuHoa,
     luuTuHoa,
   };
+
+  const palaceLayeredMeta = {} as Record<PalaceKey, PalaceLayeredMeta>;
+  for (const p of palaces) {
+    palaceLayeredMeta[p.palaceKey] = p.layeredMeta;
+  }
 
   const inputFingerprint = makeFingerprint(
     input,
@@ -764,6 +848,7 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
     calculationTrace: trace,
     ruleConfig,
     canonicalJson,
+    palaceLayeredMeta,
     validationReport: {
       overallStatus: 'PASS',
       canRunAiInterpretation: true,

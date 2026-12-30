@@ -14,6 +14,7 @@ import {
   STAR_REGISTRY_BY_NAME,
   ZIWEI_EIGHT_STEP_RAG_CHUNKS,
   computeZiWeiDeepAnalytics,
+  describeZodiacChangShengSynergy,
   detectPalaceFormations,
   extractPalaceSubgraph,
   formatScopedStarWithOrigin,
@@ -46,7 +47,8 @@ function formatPalaceLine(p: PalaceData): string {
   const bad = p.stars
     .filter((s) => s.category !== 'chinh_tinh' && s.category !== 'trang_sinh' && s.nature === 'hung')
     .map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}`);
-  const trangSinh = p.stars.find((s) => s.category === 'trang_sinh')?.name ?? '—';
+  const lm = p.layeredMeta;
+  const trangSinh = lm?.changShengStage.name ?? p.stars.find((s) => s.category === 'trang_sinh')?.name ?? '—';
 
   const flags = [
     p.isMenh ? 'An Mệnh' : '',
@@ -61,17 +63,22 @@ function formatPalaceLine(p: PalaceData): string {
       ? ` | Chính tinh mượn tham chiếu từ đối cung ${p.borrowedMajorStars[0].fromPalaceName}: ${p.borrowedMajorStars.map((b) => `${b.name}${b.brightness ? `(${b.brightness})` : ''}`).join(', ')}`
       : '';
 
+  const zodiacTag = lm ? ` · ${lm.zodiacAnimal} (${lm.branchGroupLabel}, ${lm.zodiacDirection})` : '';
+  const layeredLine = lm ? `\n  Chồng cung vận hạn: ${lm.layeredPalaceSummary}` : '';
+
   return [
-    `- Cung ${p.palaceName} (${p.stem} ${p.branch}, hành ${p.element}${flags.length ? `, ${flags.join(', ')}` : ''}) | Đại Hạn ${p.majorPeriodStartAge}–${p.majorPeriodEndAge} tuổi | Vòng Tràng Sinh: ${trangSinh}`,
+    `- Cung ${p.palaceName} (${p.stem} ${p.branch}, hành ${p.element}${zodiacTag}${flags.length ? `, ${flags.join(', ')}` : ''}) | Đại Hạn ${p.majorPeriodStartAge}–${p.majorPeriodEndAge} tuổi | Vòng Trường Sinh: ${trangSinh}${lm ? ` (${lm.changShengStage.energyGroup})` : ''}`,
     `  Chính tinh: ${majors.length ? majors.join(', ') : 'Vô Chính Diệu'}${borrowedText}`,
     `  Cát/phụ tinh: ${good.join(', ') || 'Không đáng kể'}`,
-    `  Sát/hung tinh: ${bad.join(', ') || 'Không đáng kể'}`,
+    `  Sát/hung tinh: ${bad.join(', ') || 'Không đáng kể'}${layeredLine}`,
   ].join('\n');
 }
 
 function formatChartHeader(chart: ZiWeiChart): string {
   const menh = chart.palaces.find((p) => p.isMenh);
   const al = chart.annualLayer;
+  const minorLimitPalace = chart.palaces.find((p) => p.layeredMeta.isCurrentMinorLimit);
+  const selectedMonthPalace = chart.palaces.find((p) => p.layeredMeta.isSelectedLunarMonth);
   return [
     `THÔNG TIN LÁ SỐ TỬ VI NAM PHÁI:`,
     `- Họ tên: ${chart.input.fullName || 'Mệnh chủ'} | Âm Dương: ${chart.yinYangGender}`,
@@ -79,8 +86,9 @@ function formatChartHeader(chart: ZiWeiChart): string {
     `- Can Chi: Năm ${chart.pillars.year.label}, Tháng ${chart.pillars.month.label}, Ngày ${chart.pillars.day.label}, Giờ ${chart.pillars.hour.label}`,
     `- Bản Mệnh Nạp Âm: ${chart.banMenh.name} (hành ${chart.banMenh.element}) | Ngũ Hành Cục: ${chart.cuc.name} (hành ${chart.cuc.element})`,
     `- Tương quan Mệnh – Cục: ${chart.menhCucRelation}`,
-    `- Cung Mệnh đóng tại ${menh?.stem ?? ''} ${menh?.branch ?? ''} | Thân cư cung ${chart.thanCuPalaceName} | Mệnh Chủ: ${chart.menhChu} | Thân Chủ: ${chart.thanChu}`,
-    `- Năm đang xem vận hạn: ${al.targetYear} (${al.yearPillar.label}, ${al.lunarAge} tuổi âm) | Đại Hạn hiện tại: ${al.activeMajorPeriod ? `Cung ${al.activeMajorPeriod.palaceName} (${al.activeMajorPeriod.startAge}–${al.activeMajorPeriod.endAge} tuổi)` : 'Chưa vào Đại Hạn'} | Lưu Thái Tuế tại cung ${al.luuThaiTuePalaceName}`,
+    `- Cung Mệnh đóng tại ${menh?.stem ?? ''} ${menh?.branch ?? ''}${menh?.layeredMeta ? ` (${menh.layeredMeta.zodiacAnimal} · ${menh.layeredMeta.branchGroupLabel})` : ''} | Thân cư cung ${chart.thanCuPalaceName} | Mệnh Chủ: ${chart.menhChu} | Thân Chủ: ${chart.thanChu}`,
+    `- Năm & Tháng Âm lịch xem hạn: Năm ${al.targetYear} (${al.yearPillar.label}, ${al.lunarAge} tuổi âm) · Tháng ${al.targetLunarMonth} Âm lịch (${al.viewLunarMonthPillar.label})`,
+    `- Định vị 4 tầng hạn: ${menh?.layeredMeta.activeMajorPeriodName ?? (al.activeMajorPeriod ? `Đại Vận ${al.activeMajorPeriod.palaceName}` : 'Chưa vào Đại Vận')} | Lưu Thái Tuế: Cung ${al.luuThaiTuePalaceName} | Tiểu Vận ${al.targetYear}: Cung ${minorLimitPalace ? `${minorLimitPalace.palaceName} (${minorLimitPalace.branch})` : '—'} | Lưu Nguyệt Tháng ${al.targetLunarMonth}: Cung ${selectedMonthPalace ? `${selectedMonthPalace.palaceName} (${selectedMonthPalace.branch})` : '—'}`,
     `- Lưu Tứ Hóa năm ${al.targetYear}: ${al.luuTuHoa.map((t) => `${t.type} tại sao ${t.starName}`).join(', ')}`,
     chart.input.personalContext?.occupation || chart.input.personalContext?.currentGoal
       ? `- Bối cảnh thực tế người hỏi: Nghề nghiệp "${chart.input.personalContext.occupation || 'chưa ghi'}", Mục tiêu "${chart.input.personalContext.currentGoal || 'chưa ghi'}"`
@@ -150,6 +158,12 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
   const palaceResonances = analytics.doubleStarResonances.filter(
     (r) => r.activatedPalaceKey === palaceKey || r.natalPalaceKey === palaceKey,
   );
+  const lm = sub.target.layeredMeta;
+  const zodiacCsSynergy = describeZodiacChangShengSynergy(
+    palaceKey,
+    sub.target.branch,
+    lm.changShengStage.name,
+  );
 
   const starNamesForRag = [
     ...pCtx.majorStars.map((m) => m.name),
@@ -162,6 +176,7 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
   const ragHints = queryZiWeiDeepRag({
     stars: starNamesForRag,
     palace: pCtx.palaceName,
+    query: `${lm.branchGroup} ${lm.changShengStage.name} ${lm.zodiacAnimal} chồng cung Phi Hóa`,
     formations: formations.map((f) => f.name),
     annualTriggers: [
       ...pCtx.annualStarsAtPalace,
@@ -208,6 +223,14 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
     }
   }
 
+  const incomingPhiLines =
+    lm.incomingFlyingStars.length > 0
+      ? lm.incomingFlyingStars.map(
+          (inc) =>
+            `- Cung ${inc.sourcePalace} (Can ${inc.sourceStem} · ${inc.sourceBranch}) phi ${inc.transformation} nhập sao ${inc.star} tại bản cung${inc.isSelf ? ' [Tự Hóa bản cung]' : inc.isOppositeSelf ? ' [Xung từ đối cung]' : ''}`,
+        )
+      : ['- Không có mũi tên Phi Hóa nào từ 12 Thiên Can bay nhập trực tiếp vào các sao tại cung này.'];
+
   const lines: string[] = [
     formatChartHeader(chart),
     '',
@@ -218,11 +241,21 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
           `- TRỌNG TÂM AN THÂN (HẬU VẬN): ${pCtx.bodyPalaceFocus.headline} — ${pCtx.bodyPalaceFocus.midLifeShift} ${pCtx.bodyPalaceFocus.strategicMeaning}`,
         ]
       : []),
+    '',
+    'HỒ SƠ ĐỊNH VỊ 12 LỚP & CHỒNG CUNG VẬN HẠN CỦA CUNG:',
+    `- Can Chi & Con Giáp: ${lm.palaceStemBranch} · hành ${lm.palaceElement} · ${lm.zodiacLabel} (${lm.branchGroupLabel} · Phương vị ${lm.zodiacDirection})`,
+    `- Tương tác Nhóm đất Con Giáp × Đất Vòng Trường Sinh: ${zodiacCsSynergy}`,
+    `- Chồng cung vận hạn 4 tầng: ${lm.layeredPalaceSummary}`,
+    `- Chi tiết Đại Vận: Khoảng tuổi cung ${lm.majorPeriodRange}${lm.isCurrentMajorPeriod ? ' [ĐANG LÀ ĐẠI VẬN HIỆN HÀNH]' : ''} | Đang xem ${lm.activeMajorPeriodName} → Vai trò cung này: ${lm.majorPeriodPalaceName}`,
+    `- Chi tiết Lưu Niên: Năm ${lm.viewYear} (${lm.viewYearStemBranch}) → Vai trò cung này: ${lm.annualPalaceName}${lm.isAnnualNatalPalace ? ' [CUNG LƯU THÁI TUẾ]' : ''}`,
+    `- Chi tiết Tiểu Vận: Chi Tiểu Vận ${lm.minorLimitBranch} (${lm.minorLimitAge} tuổi âm) → Vai trò cung này: ${lm.minorLimitPalaceName}${lm.isCurrentMinorLimit ? ` [CUNG TIỂU VẬN NĂM ${lm.viewYear}]` : ''}`,
+    `- Chi tiết Lưu Nguyệt: Tháng ${lm.lunarMonthNumber} Âm lịch (${lm.lunarMonthStemBranch}) → Vai trò cung này: ${lm.monthlyPalaceName}${lm.isSelectedLunarMonth ? ` [ĐANG LÀ THÁNG XEM HẠN THÁNG ${lm.viewLunarMonth}]` : ''}`,
+    '',
     `- Lăng kính đời thực (Domain Lens): ${pCtx.domainLens.domainTitle} — ${pCtx.domainLens.lensSummary}`,
     `- Kỷ luật lời khuyên cho cung này: ${pCtx.domainLens.adviceDiscipline}`,
     `- Vai trò chính & mở rộng của cung: ${pCtx.extendedRoles.primaryRole} | Mở rộng: ${pCtx.extendedRoles.shortRole}`,
     `- Độ sáng thực tế Chính tinh: ${pCtx.majorStars.length > 0 ? pCtx.majorStars.map((m) => `${m.name}: ${m.brightnessLabel} (hành ${m.element})`).join('; ') : `Vô Chính Diệu (mượn tham chiếu đối cung ${pCtx.relations.xungChieu.palaceName}: ${pCtx.borrowedMajorStars.map((b) => `${b.name} ${b.brightnessLabel}`).join(', ') || 'không có'})`}`,
-    `- Vòng Tràng Sinh: Đất ${pCtx.trangSinhStage.name} (${pCtx.trangSinhStage.meaningVi})${pCtx.trangSinhStage.contrastWarning ? ` | Lưu ý nội lực: ${pCtx.trangSinhStage.contrastWarning}` : ''}`,
+    `- Vòng Trường Sinh: Đất ${pCtx.trangSinhStage.name} (${lm.changShengStage.energyGroup} · ${pCtx.trangSinhStage.meaningVi})${pCtx.trangSinhStage.contrastWarning ? ` | Lưu ý nội lực: ${pCtx.trangSinhStage.contrastWarning}` : ''}`,
     pCtx.tuanTrietNote ? `- Tuần/Triệt: ${pCtx.tuanTrietNote}` : '- Tuần/Triệt: Không án ngữ trực tiếp.',
     `- Ngũ hành Địa Chi (${elemDyn.branch} · ${elemDyn.branchElement}) ↔ Sao: ${elemDyn.summaryVi}`,
     '',
@@ -251,7 +284,7 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
     'CUNG XUNG CHIẾU (ĐỐI CUNG):',
     formatPalaceLine(sub.opposite),
     '',
-    `MA TRẬN PHI TINH TỨ HÓA TỪ CAN BẢN CUNG (CAN ${flight.sourceStem} · CUNG ${flight.sourcePalaceName.toUpperCase()}):`,
+    `MA TRẬN PHI TINH TỨ HÓA TỪ CAN BẢN CUNG (CHIỀU PHÓNG ĐI · CAN ${flight.sourceStem} · CUNG ${flight.sourcePalaceName.toUpperCase()}):`,
     ...(flight.multiArrowTargets.length > 0
       ? flight.multiArrowTargets.map(
           (m) =>
@@ -262,6 +295,9 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
     `- ${flight.quyenTo.causalSummaryVi}`,
     `- ${flight.khoaTo.causalSummaryVi}`,
     `- ${flight.kyTo.causalSummaryVi}`,
+    '',
+    `PHI HÓA BAY VÀO CUNG ${sub.target.palaceName.toUpperCase()} (CHIỀU NHẬN VÀO — ${lm.incomingFlyingStars.length} LUỒNG):`,
+    ...incomingPhiLines,
   ];
 
   if (formations.length > 0) {

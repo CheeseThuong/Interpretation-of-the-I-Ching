@@ -13,6 +13,7 @@
  * Strictly avoids medical diagnosis, investment predictions, or ungrounded numeric scores.
  */
 
+import { describeZodiacChangShengSynergy } from './palaceLayers.js';
 import { extractPalaceSubgraph } from './relationships.js';
 import { getContextualStarMeaning } from './starKnowledge.js';
 import { evaluatePalaceStarInteractions, type StarInteractionFinding } from './starInteractions.js';
@@ -432,21 +433,28 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
 
   const isActiveMajor = chart.annualLayer.activeMajorPeriod?.palaceKey === p.palaceKey;
   const isLuuThaiTue = chart.annualLayer.luuThaiTueBranchIdx === p.branchIdx;
+  const lm = p.layeredMeta;
+  const zodiacCsNote = describeZodiacChangShengSynergy(
+    p.palaceKey,
+    p.branch,
+    lm.changShengStage.name,
+  ).replace(/\*\*/g, '').replace(/\*/g, '');
   const J_temporalContext = [
+    `Chồng cung 4 tầng: ${lm.layeredPalaceSummary}.`,
     `Bản mệnh (bất biến): Đại Hạn đi qua cung ${p.palaceName} ở giai đoạn ${p.majorPeriodStartAge}–${p.majorPeriodEndAge} tuổi âm.`,
     isActiveMajor
-      ? `Năm ${chart.annualLayer.targetYear} (${chart.annualLayer.lunarAge} tuổi âm): ĐANG nằm trong Đại Hạn cung ${p.palaceName}.`
-      : `Đại Hạn hiện tại năm ${chart.annualLayer.targetYear} đang ở cung ${chart.annualLayer.activeMajorPeriod?.palaceName ?? 'chưa xác định'}.`,
+      ? `Năm ${chart.annualLayer.targetYear} (${chart.annualLayer.lunarAge} tuổi âm): ĐANG nằm trong Đại Hạn cung ${p.palaceName} (${lm.majorPeriodPalaceName}).`
+      : `Đang vận hành ${lm.activeMajorPeriodName} → cung này đóng vai trò ${lm.majorPeriodPalaceName}.`,
     isLuuThaiTue
-      ? `Lưu Thái Tuế năm ${chart.annualLayer.targetYear} (${chart.annualLayer.yearPillar.label}) nhập trực tiếp cung ${p.palaceName}.`
-      : `Lưu Thái Tuế năm ${chart.annualLayer.targetYear} nằm tại cung ${chart.annualLayer.luuThaiTuePalaceName}.`,
+      ? `Lưu Thái Tuế năm ${chart.annualLayer.targetYear} (${chart.annualLayer.yearPillar.label}) nhập trực tiếp cung ${p.palaceName} (${lm.annualPalaceName}).`
+      : `Lưu Niên năm ${chart.annualLayer.targetYear} (${chart.annualLayer.yearPillar.label}): cung này đóng vai trò ${lm.annualPalaceName} (Lưu Thái Tuế tại cung ${chart.annualLayer.luuThaiTuePalaceName}).`,
+    `Tiểu Vận: Chi ${lm.minorLimitBranch} (${lm.minorLimitPalaceName}${lm.isCurrentMinorLimit ? ` — Cung Tiểu Vận năm ${lm.viewYear}` : ''}); Lưu Nguyệt: Tháng ${lm.lunarMonthNumber} ÂL (${lm.lunarMonthStemBranch} · ${lm.monthlyPalaceName}${lm.isSelectedLunarMonth ? ' — Tháng đang xem hạn' : ''}).`,
     decadeTrs.length > 0
       ? `Tứ Hóa Đại Hạn hiện hành kích hoạt tại cung: ${decadeTrs.map((t) => `ĐH.${t.type} (${t.star})`).join(', ')}.`
       : '',
     annualTrs.length > 0
       ? `Lưu Tứ Hóa năm ${chart.annualLayer.targetYear} kích hoạt tại cung: ${annualTrs.map((t) => `LN.${t.type} (${t.star})`).join(', ')}.`
       : '',
-    p.tieuHan ? `Tiểu Hạn gốc tại cung ứng với các năm Chi ${p.tieuHan}; Nguyệt Hạn năm ${chart.annualLayer.targetYear}: ${(p.nguyetHan ?? []).join(', ') || '—'}.` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -454,7 +462,7 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
   const claim = sub.claims[0];
   const I_logicalSynthesis = `${claim.statement} Tổng hợp giữa ${G_favorablePoints.length} điểm nâng đỡ và ${H_cautionPoints.length} yếu tố cần lưu tâm cho thấy trạng thái luận giải của cung ở mức "${claim.statusLabel}".`;
 
-  const K_realLifeInterpretation = `${domain.practicalFocus} Với cấu trúc ${summarizePalaceStarsShort(p)}, mệnh chủ nên chú trọng phát huy điểm mạnh có sẵn và chủ động quản trị những điểm dễ tạo áp lực thay vì phản ứng bị động.`;
+  const K_realLifeInterpretation = `${domain.practicalFocus} ${zodiacCsNote} Với cấu trúc ${summarizePalaceStarsShort(p)}, mệnh chủ nên chú trọng phát huy điểm mạnh có sẵn và chủ động quản trị những điểm dễ tạo áp lực thay vì phản ứng bị động.`;
 
   const L_practicalAdvice = [
     domain.healthyAdvice,
@@ -479,7 +487,7 @@ export function buildSinglePalaceReport(chart: ZiWeiChart, palaceKey: PalaceKey)
       ruleIds: pat.ruleIds,
     }));
 
-  const A_overviewText = `Cung ${p.palaceName} đóng tại ${p.stem} ${p.branch} (hành ${p.element}${p.isThan ? ', có cung Thân đồng cư' : ''}${p.isVoChinhDieu ? ', Vô Chính Diệu' : ''}). Vai trò truyền thống: ${domain.role}`;
+  const A_overviewText = `Cung ${p.palaceName} đóng tại ${p.stem} ${p.branch} (hành ${p.element} · ${lm.zodiacLabel} · ${lm.branchGroupLabel} · đất ${lm.changShengStage.name}${p.isThan ? ', có cung Thân đồng cư' : ''}${p.isVoChinhDieu ? ', Vô Chính Diệu' : ''}). Vai trò truyền thống: ${domain.role}`;
 
   const classicalCitations = [
     {

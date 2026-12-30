@@ -11,7 +11,7 @@ import type {
   ZiHourRule,
 } from '../calendar/index.js';
 import type { TuViRuleConfig } from './config.js';
-import type { NatalChartJsonV1 } from './schema.js';
+import type { NatalChartJsonV1, PalaceLayeredMeta } from './schema.js';
 import type { ChartValidationReport } from './chartValidator.js';
 import type { StarGroupId, StarNature, StarRingId } from './stars.registry.js';
 import type { ZiWeiEightStepBundle } from './eightStepEngine.js';
@@ -160,6 +160,8 @@ export interface PalaceData {
   tieuHan?: string;
   nguyetHan?: string[];
   stars: PlacedStar[];
+  /** Full 12-layer spatiotemporal & flying-star metadata for (viewYear, viewLunarMonth) */
+  layeredMeta: PalaceLayeredMeta;
   /** Populated ONLY when `isVoChinhDieu === true`: opposite palace major stars marked explicitly as borrowed reference */
   borrowedMajorStars?: BorrowedStarRef[];
   /** Structural relationships computed from actual Earthly Branch coordinates */
@@ -184,6 +186,8 @@ export interface MajorPeriodInfo {
 
 export interface AnnualLayerInfo {
   targetYear: number;
+  targetLunarMonth: number;
+  viewLunarMonthPillar: SexagenaryPillar;
   yearPillar: SexagenaryPillar;
   lunarAge: number;
   solarAge: number;
@@ -338,6 +342,7 @@ export interface ZiWeiChart {
   deepAnalytics?: ZiWeiDeepAnalytics;
   palaceElementDynamics?: Record<PalaceKey, PalaceElementDynamics>;
   palaceContext?: Record<PalaceKey, PalaceExtendedContext>;
+  palaceLayeredMeta?: Record<PalaceKey, PalaceLayeredMeta>;
   annualStars?: AnnualStarPlacement[];
   doubleStarResonances?: DoubleStarResonance[];
   flyingStarsByPalace?: Record<PalaceKey, PalaceFlyingStars>;

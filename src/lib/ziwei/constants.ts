@@ -6,6 +6,7 @@
  */
 
 import type { FiveElement } from '../../types/index.js';
+import type { BranchName } from '../calendar/index.js';
 import type { PalaceKey, StarBrightness, TransformationType, ZiWeiRuleProfile } from './types.js';
 
 export const ZIWEI_ENGINE_VERSION = '1.0.0-namphai';
@@ -217,6 +218,217 @@ export const TRANG_SINH_START_BY_CUC: Record<2 | 3 | 4 | 5 | 6, number> = {
 export const SIX_HARMONY_BRANCH: readonly number[] = [
   1, 0, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2,
 ];
+
+export type BranchGroupType = 'Tứ Sinh' | 'Tứ Vượng' | 'Tứ Mộ';
+
+export interface BranchZodiacMeta {
+  branch: BranchName;
+  animal: string;
+  zodiacLabel: string;
+  direction: string;
+  branchGroup: BranchGroupType;
+  branchGroupRole: 'Dịch Mã' | 'Đào Hoa' | 'Kho tàng';
+  branchGroupLabel: string;
+  groupMeaningVi: string;
+}
+
+/**
+ * Ánh xạ chuẩn 12 Địa Chi → 12 Con Giáp + Phương vị + Nhóm Đất (Tứ Sinh / Tứ Vượng / Tứ Mộ).
+ */
+export const BRANCH_ZODIAC_META: Readonly<Record<BranchName, BranchZodiacMeta>> = {
+  Tý: {
+    branch: 'Tý',
+    animal: 'Chuột',
+    zodiacLabel: 'Tý (Chuột)',
+    direction: 'Bắc',
+    branchGroup: 'Tứ Vượng',
+    branchGroupRole: 'Đào Hoa',
+    branchGroupLabel: 'Tứ Vượng (Đào Hoa)',
+    groupMeaningVi: 'Đất đỉnh điểm khí chất, biểu đạt rõ nét, giàu sức hút và dễ trở thành tâm điểm giao tế.',
+  },
+  Sửu: {
+    branch: 'Sửu',
+    animal: 'Trâu',
+    zodiacLabel: 'Sửu (Trâu)',
+    direction: 'Đông Bắc',
+    branchGroup: 'Tứ Mộ',
+    branchGroupRole: 'Kho tàng',
+    branchGroupLabel: 'Tứ Mộ (Kho tàng)',
+    groupMeaningVi: 'Đất kho tàng tích lũy, chín chậm nhưng bền chắc, thiên về chiều sâu và nội tâm kín đáo.',
+  },
+  Dần: {
+    branch: 'Dần',
+    animal: 'Hổ',
+    zodiacLabel: 'Dần (Hổ)',
+    direction: 'Đông Bắc',
+    branchGroup: 'Tứ Sinh',
+    branchGroupRole: 'Dịch Mã',
+    branchGroupLabel: 'Tứ Sinh (Dịch Mã)',
+    groupMeaningVi: 'Đất khởi động và dịch chuyển, hay thay đổi môi trường và phát triển mạnh từ sự mở rộng.',
+  },
+  Mão: {
+    branch: 'Mão',
+    animal: 'Mèo',
+    zodiacLabel: 'Mão (Mèo)',
+    direction: 'Đông',
+    branchGroup: 'Tứ Vượng',
+    branchGroupRole: 'Đào Hoa',
+    branchGroupLabel: 'Tứ Vượng (Đào Hoa)',
+    groupMeaningVi: 'Đất đỉnh điểm khí chất, biểu đạt rõ nét, giàu sức hút và dễ trở thành tâm điểm giao tế.',
+  },
+  Thìn: {
+    branch: 'Thìn',
+    animal: 'Rồng',
+    zodiacLabel: 'Thìn (Rồng)',
+    direction: 'Đông Nam',
+    branchGroup: 'Tứ Mộ',
+    branchGroupRole: 'Kho tàng',
+    branchGroupLabel: 'Tứ Mộ (Kho tàng)',
+    groupMeaningVi: 'Đất kho tàng tích lũy, chín chậm nhưng bền chắc, thiên về chiều sâu và nội tâm kín đáo.',
+  },
+  Tỵ: {
+    branch: 'Tỵ',
+    animal: 'Rắn',
+    zodiacLabel: 'Tỵ (Rắn)',
+    direction: 'Đông Nam',
+    branchGroup: 'Tứ Sinh',
+    branchGroupRole: 'Dịch Mã',
+    branchGroupLabel: 'Tứ Sinh (Dịch Mã)',
+    groupMeaningVi: 'Đất khởi động và dịch chuyển, hay thay đổi môi trường và phát triển mạnh từ sự mở rộng.',
+  },
+  Ngọ: {
+    branch: 'Ngọ',
+    animal: 'Ngựa',
+    zodiacLabel: 'Ngọ (Ngựa)',
+    direction: 'Nam',
+    branchGroup: 'Tứ Vượng',
+    branchGroupRole: 'Đào Hoa',
+    branchGroupLabel: 'Tứ Vượng (Đào Hoa)',
+    groupMeaningVi: 'Đất đỉnh điểm khí chất, biểu đạt rõ nét, giàu sức hút và dễ trở thành tâm điểm giao tế.',
+  },
+  Mùi: {
+    branch: 'Mùi',
+    animal: 'Dê',
+    zodiacLabel: 'Mùi (Dê)',
+    direction: 'Tây Nam',
+    branchGroup: 'Tứ Mộ',
+    branchGroupRole: 'Kho tàng',
+    branchGroupLabel: 'Tứ Mộ (Kho tàng)',
+    groupMeaningVi: 'Đất kho tàng tích lũy, chín chậm nhưng bền chắc, thiên về chiều sâu và nội tâm kín đáo.',
+  },
+  Thân: {
+    branch: 'Thân',
+    animal: 'Khỉ',
+    zodiacLabel: 'Thân (Khỉ)',
+    direction: 'Tây Nam',
+    branchGroup: 'Tứ Sinh',
+    branchGroupRole: 'Dịch Mã',
+    branchGroupLabel: 'Tứ Sinh (Dịch Mã)',
+    groupMeaningVi: 'Đất khởi động và dịch chuyển, hay thay đổi môi trường và phát triển mạnh từ sự mở rộng.',
+  },
+  Dậu: {
+    branch: 'Dậu',
+    animal: 'Gà',
+    zodiacLabel: 'Dậu (Gà)',
+    direction: 'Tây',
+    branchGroup: 'Tứ Vượng',
+    branchGroupRole: 'Đào Hoa',
+    branchGroupLabel: 'Tứ Vượng (Đào Hoa)',
+    groupMeaningVi: 'Đất đỉnh điểm khí chất, biểu đạt rõ nét, giàu sức hút và dễ trở thành tâm điểm giao tế.',
+  },
+  Tuất: {
+    branch: 'Tuất',
+    animal: 'Chó',
+    zodiacLabel: 'Tuất (Chó)',
+    direction: 'Tây Bắc',
+    branchGroup: 'Tứ Mộ',
+    branchGroupRole: 'Kho tàng',
+    branchGroupLabel: 'Tứ Mộ (Kho tàng)',
+    groupMeaningVi: 'Đất kho tàng tích lũy, chín chậm nhưng bền chắc, thiên về chiều sâu và nội tâm kín đáo.',
+  },
+  Hợi: {
+    branch: 'Hợi',
+    animal: 'Lợn',
+    zodiacLabel: 'Hợi (Lợn)',
+    direction: 'Tây Bắc',
+    branchGroup: 'Tứ Sinh',
+    branchGroupRole: 'Dịch Mã',
+    branchGroupLabel: 'Tứ Sinh (Dịch Mã)',
+    groupMeaningVi: 'Đất khởi động và dịch chuyển, hay thay đổi môi trường và phát triển mạnh từ sự mở rộng.',
+  },
+};
+
+export type ChangShengEnergyGroup = 'Khởi sinh' | 'Thịnh vượng' | 'Thu liễm' | 'Chuyển hóa';
+
+export interface ChangShengEnergyMeta {
+  name: string;
+  energyGroup: ChangShengEnergyGroup;
+  shortTooltip: string;
+}
+
+/** 12 đất Vòng Tràng Sinh kèm nhóm năng lượng & giải thích nhanh cho tooltip. */
+export const CHANG_SHENG_ENERGY_META: Readonly<Record<string, ChangShengEnergyMeta>> = {
+  'Tràng Sinh': {
+    name: 'Tràng Sinh',
+    energyGroup: 'Khởi sinh',
+    shortTooltip: 'Khởi sinh dồi dào, giàu sinh khí nảy nở và sức bật bền bỉ đường dài.',
+  },
+  'Mộc Dục': {
+    name: 'Mộc Dục',
+    energyGroup: 'Chuyển hóa',
+    shortTooltip: 'Đất đổi mới, nhạy cảm thẩm mỹ và cảm xúc; dễ biến chuyển theo môi trường.',
+  },
+  'Quan Đới': {
+    name: 'Quan Đới',
+    energyGroup: 'Thịnh vượng',
+    shortTooltip: 'Đất trưởng thành, định hình uy tín, chuẩn mực và vai trò trách nhiệm.',
+  },
+  'Lâm Quan': {
+    name: 'Lâm Quan',
+    energyGroup: 'Thịnh vượng',
+    shortTooltip: 'Đất chín muồi năng lực thực thi, tự chủ cao và sẵn sàng gánh vác lớn.',
+  },
+  'Đế Vượng': {
+    name: 'Đế Vượng',
+    energyGroup: 'Thịnh vượng',
+    shortTooltip: 'Đỉnh cao khí lực, tự tin quyết đoán và sức chịu tải lớn.',
+  },
+  Suy: {
+    name: 'Suy',
+    energyGroup: 'Thu liễm',
+    shortTooltip: 'Khí lực thu liễm, cần làm chắc từng bước và bảo trì nền tảng thay vì dàn trải.',
+  },
+  'Bệnh': {
+    name: 'Bệnh',
+    energyGroup: 'Thu liễm',
+    shortTooltip: 'Đất nhạy cảm cần chăm chút, bảo trì định kỳ và tránh quá tải kéo dài.',
+  },
+  'Tử': {
+    name: 'Tử',
+    energyGroup: 'Thu liễm',
+    shortTooltip: 'Đất tĩnh tại sâu sắc, thu lực vào bên trong, hợp chiêm nghiệm và kỷ luật kín đáo.',
+  },
+  'Mộ': {
+    name: 'Mộ',
+    energyGroup: 'Thu liễm',
+    shortTooltip: 'Đất kho tàng tích trữ âm thầm, giữ kín nguồn lực và bền bỉ theo năm tháng.',
+  },
+  'Tuyệt': {
+    name: 'Tuyệt',
+    energyGroup: 'Chuyển hóa',
+    shortTooltip: 'Đất chuyển giao giữa chu kỳ cũ và mới; cần tái tạo động lực để bật sáng.',
+  },
+  Thai: {
+    name: 'Thai',
+    energyGroup: 'Khởi sinh',
+    shortTooltip: 'Đất ấp ủ mầm ý tưởng và tiềm năng mới, cần thời gian nuôi dưỡng.',
+  },
+  'Dưỡng': {
+    name: 'Dưỡng',
+    energyGroup: 'Khởi sinh',
+    shortTooltip: 'Đất bồi đắp và nuôi dưỡng nền tảng ổn định từng bước một.',
+  },
+};
 
 /** Quan hệ Sinh / Khắc Ngũ Hành giữa Bản Mệnh và Ngũ Hành Cục. */
 export function describeElementRelation(menh: FiveElement, cuc: FiveElement): string {

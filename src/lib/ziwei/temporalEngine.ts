@@ -22,6 +22,18 @@ import {
 import { TRANSFORMATION_TYPES } from './constants.js';
 import { TU_HOA_TABLES } from './config.js';
 import { calculateZiWeiChart } from './engine.js';
+import {
+  buildAllPalaceLayeredMeta,
+  computeLunarMonthPillar,
+  getBranchZodiacInfo,
+  getBranchZodiacInfoByIndex,
+  getChangShengStageInfo,
+  getLunarMonthPillarForYear,
+  normalizeLunarMonth,
+  resolveDefaultLunarViewDate,
+  resolveLayeredPalaceSlot,
+} from './palaceLayers.js';
+import type { PalaceLayeredMeta } from './schema.js';
 import type {
   MajorPeriodInfo,
   PalaceData,
@@ -30,6 +42,18 @@ import type {
   ZiWeiChart,
   ZiWeiChartInput,
 } from './types.js';
+
+export {
+  buildAllPalaceLayeredMeta,
+  computeLunarMonthPillar,
+  getBranchZodiacInfo,
+  getBranchZodiacInfoByIndex,
+  getChangShengStageInfo,
+  getLunarMonthPillarForYear,
+  normalizeLunarMonth,
+  resolveDefaultLunarViewDate,
+  resolveLayeredPalaceSlot,
+};
 
 function mod12(n: number): number {
   return ((n % 12) + 12) % 12;
@@ -57,6 +81,66 @@ export function computeTieuHanBranch(
   return gender === 'male' ? mod12(start + offset) : mod12(start - offset);
 }
 
+/**
+ * Computes full 12-layer spatiotemporal & flying-star metadata for all 12 palaces of `chart`
+ * at any `(viewYear, viewLunarMonth)` without mutating natal data.
+ */
+export function computePalaceLayeredMetadata(
+  chart: ZiWeiChart,
+  viewYear: number = chart.annualLayer.targetYear,
+  viewLunarMonth: number = chart.annualLayer.targetLunarMonth,
+): Record<PalaceKey, PalaceLayeredMeta> {
+  const resolvedMonth = normalizeLunarMonth(viewLunarMonth);
+  const tieuHanStart = getTieuHanStartBranch(chart.pillars.year.branchIdx);
+  const effectiveBirthLunarMonth =
+    chart.canonicalJson?.calendar.lunar.effectiveMonth ?? chart.lunarDate.month;
+
+  const rawInputs = chart.palaces.map((p) => {
+    const changShengStar = p.stars.find((s) => s.category === 'trang_sinh');
+    const tieuHanBranch = (p.tieuHan ?? BRANCHES[0]) as BranchName;
+    const natalBaseStarNames = p.stars
+      .filter((s) => s.temporalLayer === 'natal' && s.category !== 'tu_hoa')
+      .map((s) => s.name);
+
+    return {
+      branchIdx: p.branchIdx,
+      branch: p.branch,
+      stemIdx: p.stemIdx,
+      stem: p.stem,
+      element: p.element,
+      palaceKey: p.palaceKey,
+      palaceName: p.palaceName,
+      majorPeriodStartAge: p.majorPeriodStartAge,
+      majorPeriodEndAge: p.majorPeriodEndAge,
+      tieuHanBranch,
+      changShengStarName: changShengStar?.name ?? 'Tràng Sinh',
+      natalBaseStarNames,
+    };
+  });
+
+  const byBranchMap = buildAllPalaceLayeredMeta({
+    palaces: rawInputs,
+    birthLunarYear: chart.lunarDate.year,
+    birthYearStemIdx: chart.pillars.year.stemIdx,
+    birthYearBranchIdx: chart.pillars.year.branchIdx,
+    effectiveBirthLunarMonth,
+    birthHourBranchIdx: chart.pillars.hour.branchIdx,
+    gender: chart.input.gender,
+    cucNumber: chart.cuc.number,
+    menhBranchIdx: chart.menhBranchIdx,
+    tieuHanStartBranchIdx: tieuHanStart,
+    ruleConfig: chart.ruleConfig,
+    viewYear,
+    viewLunarMonth: resolvedMonth,
+  });
+
+  const out = {} as Record<PalaceKey, PalaceLayeredMeta>;
+  for (const p of chart.palaces) {
+    out[p.palaceKey] = byBranchMap.get(p.branchIdx)!;
+  }
+  return out;
+}
+
 export interface MonthlyTemporalInfo {
   lunarMonth: number;
   isLeapMonthYear: boolean;
@@ -75,6 +159,8 @@ export interface MonthlyTemporalInfo {
 
 export interface AnnualTemporalSnapshot {
   year: number;
+  viewLunarMonth: number;
+  viewLunarMonthPillar: SexagenaryPillar;
   yearPillar: SexagenaryPillar;
   lunarAge: number;
   solarAge: number;
@@ -90,6 +176,7 @@ export interface AnnualTemporalSnapshot {
   luuTuHoa: Array<{ type: TransformationType; starName: string; palaceName: string }>;
   leapLunarMonth: number | null;
   months: MonthlyTemporalInfo[];
+  palaceLayers: Record<PalaceKey, PalaceLayeredMeta>;
   focusSummary: string;
   ruleIds: string[];
 }
@@ -105,11 +192,18 @@ function summarizePalaceForces(p: PalaceData) {
 }
 
 /**
- * Computes full annual + 12-month Lưu Nguyệt snapshot for any `year` without mutating natal data.
+ * Computes full annual + 12-month Lưu Nguyệt + 12-layer palace snapshot for any `(year, viewLunarMonth)`
+ * without mutating natal data.
  */
-export function computeTemporalSnapshot(chart: ZiWeiChart, year: number): AnnualTemporalSnapshot {
+export function computeTemporalSnapshot(
+  chart: ZiWeiChart,
+  year: number,
+  viewLunarMonth: number = chart.annualLayer.targetLunarMonth,
+): AnnualTemporalSnapshot {
   const byBranch = new Map(chart.palaces.map((p) => [p.branchIdx, p]));
   const yearPillar = getYearPillar(year);
+  const resolvedMonth = normalizeLunarMonth(viewLunarMonth);
+  const viewLunarMonthPillar = computeLunarMonthPillar(yearPillar.stemIdx, resolvedMonth);
   const lunarAge = Math.max(1, year - chart.lunarDate.year + 1);
   const solarAge = Math.max(0, year - chart.solarDate.year);
 
@@ -190,8 +284,12 @@ export function computeTemporalSnapshot(chart: ZiWeiChart, year: number): Annual
     });
   }
 
+  const palaceLayers = computePalaceLayeredMetadata(chart, year, resolvedMonth);
+
   return {
     year,
+    viewLunarMonth: resolvedMonth,
+    viewLunarMonthPillar,
     yearPillar,
     lunarAge,
     solarAge,
@@ -207,7 +305,8 @@ export function computeTemporalSnapshot(chart: ZiWeiChart, year: number): Annual
     luuTuHoa,
     leapLunarMonth,
     months,
-    focusSummary: `Năm ${year} (${yearPillar.label}, ${lunarAge} tuổi âm): Đại Hạn tại ${activeMajorPeriod?.palaceName ?? '—'}, Lưu Thái Tuế tại ${luuThaiTuePalace.palaceName}, Tiểu Hạn tại ${tieuHanPalace.palaceName}.`,
+    palaceLayers,
+    focusSummary: `Năm ${year} (${yearPillar.label}, ${lunarAge} tuổi âm · Tháng ${resolvedMonth} ÂL ${viewLunarMonthPillar.label}): Đại Hạn tại ${activeMajorPeriod?.palaceName ?? '—'}, Lưu Thái Tuế tại ${luuThaiTuePalace.palaceName}, Tiểu Hạn tại ${tieuHanPalace.palaceName}.`,
     ruleIds: ['ZW_DAI_HAN', 'ZW_TIEU_HAN_NAM_PHAI', 'ZW_LUU_THAI_TUE', 'ZW_LUU_TU_HOA', 'ZW_LUU_NGUYET_DAU_QUAN'],
   };
 }

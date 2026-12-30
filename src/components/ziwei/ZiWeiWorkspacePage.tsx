@@ -181,6 +181,11 @@ const ZiWeiWorkspacePage: React.FC = () => {
     showFlanking: false,
     showAnnualLayer: true,
     showTuHoaBadges: true,
+    showMajorPeriodLayer: true,
+    showAnnualPalaceLayer: true,
+    showMinorLimitLayer: true,
+    showLunarMonthLayer: true,
+    showFlyingStarsLayer: false,
     zoomScale: 1,
   });
 
@@ -308,6 +313,21 @@ const ZiWeiWorkspacePage: React.FC = () => {
   const setExactTargetYear = (year: number) => {
     if (!activeInput) return;
     const updated = { ...activeInput, targetYear: year };
+    setActiveInput(updated);
+    if (activeProfileId) {
+      const compiled = calculateZiWeiChart(updated);
+      void upsertProfile({
+        existingId: activeProfileId,
+        input: updated,
+        summary: buildProfileSummary(compiled),
+      });
+    }
+  };
+
+  const setExactTargetLunarMonth = (month: number) => {
+    if (!activeInput) return;
+    const clamped = Math.max(1, Math.min(12, Math.round(month)));
+    const updated = { ...activeInput, targetMonth: clamped };
     setActiveInput(updated);
     if (activeProfileId) {
       const compiled = calculateZiWeiChart(updated);
@@ -835,6 +855,9 @@ const ZiWeiWorkspacePage: React.FC = () => {
                     onSelectPalace={handleSelectPalace}
                     onSelectStar={handleSelectStar}
                     options={displayOptions}
+                    onChangeTargetYear={setExactTargetYear}
+                    onChangeTargetLunarMonth={setExactTargetLunarMonth}
+                    onUpdateDisplayOptions={setDisplayOptions}
                   />
                   <PalaceInspector
                     chart={activeChart}
