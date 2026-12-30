@@ -108,6 +108,7 @@ const EightStepInterpretationView = lazy(() =>
   })),
 );
 const ThreeEraTimelineView = lazy(() => import('./ThreeEraTimelineView'));
+const FullReportPrintModal = lazy(() => import('./FullReportPrintModal'));
 
 function WorkspacePanelFallback() {
   return (
@@ -216,6 +217,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [fullReportPrintOpen, setFullReportPrintOpen] = useState(false);
   const [chatFocusSignal, setChatFocusSignal] = useState(0);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -920,12 +922,24 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                           role="menuitem"
                           onClick={() => {
                             setExportMenuOpen(false);
+                            setFullReportPrintOpen(true);
+                          }}
+                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg bg-accent/60 px-3 py-2 text-left text-xs font-bold text-primary hover:bg-accent"
+                        >
+                          <Printer className="size-3.5 text-primary" />
+                          Xuất Báo Cáo PDF Đầy Đủ (A4)
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
                             window.print();
                           }}
                           className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
                         >
                           <Printer className="size-3.5 text-muted-foreground" />
-                          In trang / Xuất PDF
+                          In nhanh màn hình hiện tại
                         </button>
                       </div>
                     )}
@@ -1494,6 +1508,15 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
         open={shortcutsHelpOpen}
         onClose={() => setShortcutsHelpOpen(false)}
       />
+
+      {fullReportPrintOpen && activeChart && (
+        <Suspense fallback={null}>
+          <FullReportPrintModal
+            chart={activeChart}
+            onClose={() => setFullReportPrintOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -30,6 +30,7 @@ import {
 } from '@/lib/ziwei';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
 import { ThienBanMandalaWatermark } from '@/components/ui/RoyalWatermarks';
+import { FlyingStarLegendBar, FlyingStarSvgOverlay } from './FlyingStarOverlay';
 import { cn } from '@/lib/utils';
 
 const ELEMENT_TOKEN_COLOR: Record<string, string> = {
@@ -1441,6 +1442,15 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
           )}
         </svg>
       )}
+
+      {/* Interactive 4-Color Curved SVG Flying Star (Phi Hóa) Overlay */}
+      {showFlyingStarsLayer && (
+        <FlyingStarSvgOverlay
+          chart={chart}
+          sourcePalaceKey={selectedPalaceKey}
+          className={force4Col ? 'block' : 'hidden lg:block'}
+        />
+      )}
     </div>
   );
 
@@ -1772,6 +1782,14 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
           <div className="space-y-2.5">{renderTraditional4x4Grid(false)}</div>
         )}
 
+        {showFlyingStarsLayer && (
+          <FlyingStarLegendBar
+            chart={chart}
+            sourcePalaceKey={selectedPalaceKey}
+            onSelectPalace={handlePalaceClick}
+          />
+        )}
+
         {/* Fullscreen Interactive Modal on Mobile */}
         {isFullscreenModal && (
           <div
@@ -1869,6 +1887,13 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       >
         {renderTraditional4x4Grid(false)}
       </div>
+      {showFlyingStarsLayer && (
+        <FlyingStarLegendBar
+          chart={chart}
+          sourcePalaceKey={selectedPalaceKey}
+          onSelectPalace={handlePalaceClick}
+        />
+      )}
       {renderCanLuongModal()}
     </div>
   );

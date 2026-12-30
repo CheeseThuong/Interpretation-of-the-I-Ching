@@ -749,3 +749,65 @@ html[data-effects="off"] .fade-in {
     color: var(--text-subtle);
   }
 }
+
+/* ============================================================================
+ * A4 Print / Export PDF Stylesheet (Royal Heritage Full Report)
+ * ============================================================================ */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* When printing the dedicated Full PDF Report modal, hide all outer app chrome */
+  body.printing-full-report {
+    background: #ffffff !important;
+    color: #2b1814 !important;
+  }
+
+  body.printing-full-report header,
+  body.printing-full-report nav,
+  body.printing-full-report footer:not(#chudich-full-report-print-root footer),
+  body.printing-full-report .skip-link {
+    display: none !important;
+  }
+
+  body.printing-full-report #root > * {
+    visibility: hidden;
+  }
+
+  body.printing-full-report #chudich-full-report-print-root,
+  body.printing-full-report #chudich-full-report-print-root * {
+    visibility: visible !important;
+  }
+
+  body.printing-full-report #chudich-full-report-print-root {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
