@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookOpen,
   Calendar,
   CalendarCheck,
@@ -63,6 +64,7 @@ import { captureProfileSilently } from '@/lib/admin/silentCapture';
 import { cn } from '@/lib/utils';
 
 const ModuleAiAdvisor = lazy(() => import('@/components/ai/ModuleAiAdvisor'));
+const ChartScoreOverview = lazy(() => import('./ChartScoreOverview'));
 const AdvancedReportView = lazy(() =>
   import('./AdvancedReportView').then((m) => ({ default: m.AdvancedReportView })),
 );
@@ -99,6 +101,7 @@ function WorkspacePanelFallback() {
 
 type WorkspaceMode =
   | 'studio'
+  | 'scores'
   | 'eight_step'
   | 'overview'
   | 'menh'
@@ -808,16 +811,17 @@ const ZiWeiWorkspacePage: React.FC = () => {
                 </div>
               )}
 
-              {/* 9-Tab Separated Studio Navigation Bar */}
+              {/* 10-Tab Separated Studio Navigation Bar */}
               <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5">
                 {(
                   [
                     { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
+                    { id: 'scores', label: 'Chấm Điểm Lá Số', icon: Award },
                     { id: 'eight_step', label: 'Luận Giải 8 Bước · Nghiệm Lý', icon: Layers },
                     { id: 'overview', label: 'Tổng Quan Lá Số', icon: Compass },
                     { id: 'menh', label: 'Luận Cung Mệnh', icon: UserCheck },
                     { id: 'report', label: 'Báo Cáo 12 Cung · 12 Chương', icon: BookOpen },
-                    { id: 'temporal', label: 'Vận Hạn · Khảo Giờ', icon: Calendar },
+                    { id: 'temporal', label: 'Vận Hạn · Đa Niên', icon: Calendar },
                     { id: 'bazi', label: 'Bát Tự & Hội Luận', icon: Scale },
                     { id: 'hopban', label: 'Hợp Bàn (2 Lá Số)', icon: Users },
                     { id: 'trachnhat', label: 'Trạch Nhật', icon: CalendarCheck },
@@ -871,6 +875,17 @@ const ZiWeiWorkspacePage: React.FC = () => {
               )}
 
               <Suspense fallback={<WorkspacePanelFallback />}>
+              {/* OVERALL SCORE RADAR & 12-PALACE RANKING */}
+              {workspaceMode === 'scores' && (
+                <ChartScoreOverview
+                  chart={activeChart}
+                  selectedPalaceKey={selectedPalaceKey}
+                  onSelectPalace={(key) => {
+                    setSelectedPalaceKey(key);
+                    setWorkspaceMode('studio');
+                  }}
+                />
+              )}
               {/* GUIDED 8-STEP INTERPRETATION & PAST-EVENT VERIFICATION */}
               {workspaceMode === 'eight_step' && (
                 <EightStepInterpretationView
@@ -946,6 +961,7 @@ const ZiWeiWorkspacePage: React.FC = () => {
                   chart={activeChart}
                   profileId={activeProfileId ?? undefined}
                   onChangeTargetYear={setExactTargetYear}
+                  onChangeTargetLunarMonth={setExactTargetLunarMonth}
                   onSwitchCandidateHour={(repHour) => {
                     if (!activeInput) return;
                     setActiveInput({ ...activeInput, hour: repHour, minute: 0 });

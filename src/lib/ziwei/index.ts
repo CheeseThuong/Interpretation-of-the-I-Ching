@@ -13,6 +13,7 @@ export * from './interpretationEngine.js';
 export * from './consistencyValidator.js';
 export * from './reportOrchestrator.js';
 export * from './palaceLayers.js';
+export * from './scoringEngine.js';
 export * from './temporalEngine.js';
 export * from './eightStepEngine.js';
 export * from './eightStepKnowledge.js';

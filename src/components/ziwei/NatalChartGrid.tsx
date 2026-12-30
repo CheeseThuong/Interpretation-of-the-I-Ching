@@ -15,8 +15,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   computeLunarMonthPillar,
+  scoreAllPalaces,
   type PalaceData,
   type PalaceKey,
+  type PalaceScoreResult,
   type PlacedStar,
   type StarTransformationTag,
   type ZiWeiChart,
@@ -222,6 +224,7 @@ const BASE_CANVAS_WIDTH = 940;
 
 interface PalaceCellProps {
   palace: PalaceData;
+  scoreInfo?: PalaceScoreResult;
   isSelected: boolean;
   isHovered: boolean;
   isTrine: boolean;
@@ -251,6 +254,7 @@ interface PalaceCellProps {
 const PalaceCell = memo<PalaceCellProps>(
   ({
     palace: p,
+    scoreInfo,
     isSelected,
     isHovered,
     isTrine,
@@ -322,6 +326,22 @@ const PalaceCell = memo<PalaceCellProps>(
                 {p.isThan && (
                   <span className="rounded bg-cinnabar px-1 py-0.5 text-[0.56rem] font-bold text-primary-foreground">
                     THÂN
+                  </span>
+                )}
+                {scoreInfo?.isTopBest && (
+                  <span
+                    title={`Top ${scoreInfo.rank} Cung đẹp nhất lá số (${scoreInfo.score}/100 · ${scoreInfo.tier})`}
+                    className="rounded border border-gold bg-accent px-1 py-[1px] text-[0.52rem] leading-tight font-bold text-gold-soft"
+                  >
+                    ★ {scoreInfo.rank === 1 ? 'Đẹp nhất' : 'Top sáng'} · {scoreInfo.score}đ
+                  </span>
+                )}
+                {scoreInfo?.isBottomCaution && (
+                  <span
+                    title={`Cung cần lưu tâm (${scoreInfo.score}/100 · ${scoreInfo.tier})`}
+                    className="rounded border border-cinnabar/45 bg-cinnabar-soft px-1 py-[1px] text-[0.52rem] leading-tight font-bold text-cinnabar-text"
+                  >
+                    ▲ Lưu tâm · {scoreInfo.score}đ
                   </span>
                 )}
                 {isTrine && !isSelected && !isHovered && (
@@ -906,6 +926,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
   }, [focalPalace]);
 
   const showTuHoaBadges = options.showTuHoaBadges !== false;
+  const palaceScoreReport = useMemo(() => scoreAllPalaces(chart), [chart]);
 
   const renderPalaceCell = (branchIdx: number) => {
     const p = byBranch.get(branchIdx);
@@ -925,6 +946,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       <PalaceCell
         key={branchIdx}
         palace={p}
+        scoreInfo={palaceScoreReport.byPalace[p.palaceKey]}
         isSelected={isSelected}
         isHovered={isHovered}
         isTrine={isTrine}
