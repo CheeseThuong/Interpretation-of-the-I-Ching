@@ -105,6 +105,7 @@ const EightStepInterpretationView = lazy(() =>
     default: m.EightStepInterpretationView,
   })),
 );
+const ThreeEraTimelineView = lazy(() => import('./ThreeEraTimelineView'));
 
 function WorkspacePanelFallback() {
   return (
@@ -122,6 +123,7 @@ function WorkspacePanelFallback() {
 type WorkspaceMode =
   | 'studio'
   | 'scores'
+  | 'three_eras'
   | 'eight_step'
   | 'overview'
   | 'menh'
@@ -1209,12 +1211,13 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 </div>
               )}
 
-              {/* 10-Tab Separated Studio Navigation Bar */}
+              {/* 11-Tab Separated Studio Navigation Bar */}
               <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5">
                 {(
                   [
                     { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
                     { id: 'scores', label: 'Chấm Điểm Lá Số', icon: Award },
+                    { id: 'three_eras', label: 'Quá Khứ · Hiện Tại · Vị Lai', icon: History },
                     { id: 'eight_step', label: 'Luận Giải 8 Bước · Nghiệm Lý', icon: Layers },
                     { id: 'overview', label: 'Tổng Quan Lá Số', icon: Compass },
                     { id: 'menh', label: 'Luận Cung Mệnh', icon: UserCheck },
@@ -1285,6 +1288,21 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                   }}
                 />
               )}
+
+              {/* THREE-ERA TIMELINE: QUÁ KHỨ · HIỆN TẠI · VỊ LAI */}
+              {workspaceMode === 'three_eras' && (
+                <ThreeEraTimelineView
+                  chart={activeChart}
+                  onSelectYear={(year) => {
+                    setExactTargetYear(year);
+                  }}
+                  onJumpToPalace={(key) => {
+                    setSelectedPalaceKey(key);
+                    setWorkspaceMode('studio');
+                  }}
+                />
+              )}
+
               {/* GUIDED 8-STEP INTERPRETATION & PAST-EVENT VERIFICATION */}
               {workspaceMode === 'eight_step' && (
                 <EightStepInterpretationView
@@ -1303,33 +1321,33 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {/* DEDICATED FUNCTION 1: TỔNG QUAN TOÀN LÁ SỐ */}
+              {/* DEDICATED FUNCTION 1: TỔNG QUAN TOÀN LÁ SỐ (8 MỤC CHUẨN) */}
               {workspaceMode === 'overview' && (
                 <ModuleAiAdvisor
                   mode="chart_overview"
                   scopeId={activeChart.chartId}
                   subKey="full_chart_overview"
-                  title={`Tổng Hợp Toàn Lá Số — ${activeChart.input.fullName || 'Mệnh chủ'}`}
-                  subtitle="Tổng hợp toàn bàn theo 5 khối liên kết: Chân dung Mệnh – An Thân, Điểm sáng & Điểm yếu nhất, 6 trục đối cung kéo đẩy nhau, Bản đồ Điểm tụ Phi Tinh toàn bàn và Chiến lược vận hạn năm xem."
-                  buttonLabel="Luận Tổng Hợp Toàn Lá Số"
+                  title={`Tổng Quan & Nền Tảng Toàn Lá Số — ${activeChart.input.fullName || 'Mệnh chủ'}`}
+                  subtitle="Luận giải trọn vẹn 8 mục cố định: Khung nền Âm Dương – Mệnh Cục – Đất Mệnh, Chủ Mệnh/Thân & An Thân, Lai Nhân Cung, Cân Lượng, Tuần–Triệt toàn bàn, Kết hợp 12 cung & Điểm số, Quá Khứ – Hiện Tại – Vị Lai và Định hướng tổng thể."
+                  buttonLabel="Luận Tổng Quan Toàn Lá Số"
                   profileId={activeProfileId ?? undefined}
                   chartId={activeChart.chartId}
                   chart={activeChart}
                   targetYear={activeChart.annualLayer.targetYear}
                   buildContext={() => buildChartOverviewContext(activeChart)}
                   postProcessText={(raw) => validateEightStepOutput(activeChart, raw).sanitizedText}
-                  userRequest="Hãy viết bài Tổng hợp toàn bộ lá số theo đúng 5 khối liên kết mạch lạc: (1) Chân dung Cốt lõi & Trục Mệnh – An Thân; (2) Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn; (3) Liên kết 3 cụm trục đời sống & 6 trục đối cung; (4) Bản đồ Nhân quả Phi Tinh Toàn Lá Số (điểm tụ Lộc/Khoa vs điểm tụ Kỵ); (5) Tổng hợp Vận hạn năm xem và 3–5 chiến lược hành động cụ thể."
+                  userRequest="Hãy viết bài Tổng Quan & Nền Tảng Toàn Lá Số theo đúng trình tự 8 mục cố định: (1) Khung Nền Bản Mệnh (Âm Dương Thuận/Nghịch lý, Mệnh–Cục, Mệnh trên Đất); (2) Chủ Mệnh, Chủ Thân & Cung An Thân; (3) Lai Nhân Cung & Gốc Nghiệp Duyên Tứ Hóa; (4) Cân Lượng Viên Thiên Cang; (5) Bức Tranh Tuần – Triệt Toàn Bàn; (6) Tổng Hợp Kết Hợp 12 Cung, Tam Phương Tứ Chính & Bản Đồ Phi Tinh; (7) Luận Giải Quá Khứ – Hiện Tại – Vị Lai; (8) Định Hướng Tổng Thể & Chiến Lược Ứng Xử."
                 />
               )}
 
-              {/* DEDICATED FUNCTION 2: LUẬN CHUYÊN SÂU CUNG MỆNH */}
+              {/* DEDICATED FUNCTION 2: LUẬN CHUYÊN SÂU CUNG MỆNH (6 BƯỚC CHUẨN) */}
               {workspaceMode === 'menh' && (
                 <ModuleAiAdvisor
                   mode="menh_palace"
                   scopeId={activeChart.chartId}
                   subKey="menh"
                   title={`Luận Chuyên Sâu Cung Mệnh — ${activeChart.input.fullName || 'Mệnh chủ'}`}
-                  subtitle="Đào sâu riêng vào Cung Mệnh theo đúng 5 khối chuẩn: Khí chất & Ngũ hành cung vị, Tam phương tứ chính – Giáp cung – Nhị hợp, Biểu hiện đời thực, Điểm sáng cứu giải & Chế hóa ứng tượng, và Phi Tinh Tứ Hóa từ Can bản cung."
+                  subtitle="Đào sâu riêng Cung Mệnh theo đúng 6 bước chuẩn: Tóm tắt & Định vị Đất Trường Sinh, Giải mã từng sao bản cung, Phân tích Tuần–Triệt, Tam phương tứ chính – Giáp – Nhị hợp – Lục hại, Mạch Phi Hóa & Quá Khứ – Hiện Tại – Vị Lai, và Cách chế hóa."
                   buttonLabel="Luận Chuyên Sâu Cung Mệnh"
                   profileId={activeProfileId ?? undefined}
                   chartId={activeChart.chartId}
@@ -1340,7 +1358,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                   postProcessText={(raw) =>
                     validateEightStepOutput(activeChart, raw, 'menh').sanitizedText
                   }
-                  userRequest="Hãy luận giải chuyên sâu riêng Cung Mệnh theo đúng 5 khối chuẩn: (1) Khí chất Bản cung, Ngũ hành & Nội lực; (2) Tam phương tứ chính, Giáp cung & Nhị hợp; (3) Biểu hiện Đời thực (vỏ ngoài vs nội tâm/thể lực, điểm mạnh, điểm yếu); (4) Điểm sáng Cứu giải & Phương pháp Chế hóa ứng tượng; (5) Phân tích Phi Tinh Tứ Hóa từ Can bản cung."
+                  userRequest="Hãy luận giải chuyên sâu riêng Cung Mệnh theo đúng 6 bước chuẩn: (1) Tóm tắt nhanh & Định vị Đất cung (Bản Mệnh trên Đất & Đất Vòng Trường Sinh tại Mệnh); (2) Giải mã chi tiết từng sao bản cung; (3) Phân tích Tuần – Triệt tại cung; (4) Kết hợp Tam Phương Tứ Chính, Giáp Cung, Nhị Hợp & Đại Cách Cục; (5) Mạch Phi Tinh Tứ Hóa 2 chiều & Trục Quá Khứ – Hiện Tại – Vị Lai tại cung; (6) Cách ứng xử, Chế hóa & Hành động Thực tế."
                 />
               )}
 

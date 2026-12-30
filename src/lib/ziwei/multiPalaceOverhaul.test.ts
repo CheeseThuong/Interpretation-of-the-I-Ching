@@ -217,11 +217,14 @@ describe('Overhaul Verification — All 12 Palaces, Strict Allowlist & 5-Block F
     const directMd = buildFullChartSynthesisFallbackMarkdown(chart);
 
     expect(md).toBe(directMd);
-    expect(md).toContain('## 1. Chân dung Cốt lõi & Quỹ đạo Mệnh – Thân');
-    expect(md).toContain('## 2. Điểm Sáng Lớn Nhất (Cung Đẹp Nhất) & Mắt Xích Cần Lưu Tâm (Cung Yếu Nhất)');
-    expect(md).toContain('## 3. Liên kết 6 Trục Đối Cung & 3 Cụm Đời Sống');
-    expect(md).toContain('## 4. Bản đồ Phi Tinh Toàn Bàn');
-    expect(md).toContain('## 5. Tổng hợp Vận Hạn Năm 2026 (4 Trụ Cột) & Ưu Tiên Hành Động');
+    expect(md).toContain('## 1. Khung Nền Bản Mệnh (Âm Dương · Mệnh – Cục · Mệnh trên Đất)');
+    expect(md).toContain('## 2. Chủ Mệnh, Chủ Thân & Cung An Thân');
+    expect(md).toContain('## 3. Lai Nhân Cung & Gốc Nghiệp Duyên Tứ Hóa');
+    expect(md).toContain('## 4. Cân Lượng (Cân Xương Tính Số Viên Thiên Cang)');
+    expect(md).toContain('## 5. Bức Tranh Tuần – Triệt Toàn Bàn');
+    expect(md).toContain('## 6. Tổng Hợp Kết Hợp Các Cung, Tam Phương Tứ Chính & Bản Đồ Phi Tinh');
+    expect(md).toContain('## 7. Luận Giải Quá Khứ – Hiện Tại – Vị Lai');
+    expect(md).toContain('## 8. Định Hướng Tổng Thể & Chiến Lược Ứng Xử');
 
     // Covers An Thân + all 6 opposite axes + Vitality/Bottleneck hubs
     expect(md).toContain('Thân cư Thiên Di');
@@ -232,7 +235,7 @@ describe('Overhaul Verification — All 12 Palaces, Strict Allowlist & 5-Block F
     expect(md).toContain('Phụ Mẫu – Tật Ách');
     expect(md).toContain('Huynh Đệ – Nô Bộc');
     expect(md).toContain('Điểm tụ Lộc / Khoa');
-    expect(md).toContain('Điểm tụ Kỵ / Xung Kỵ');
+    expect(md).toContain('Điểm nghẽn Hóa Kỵ');
 
     for (const re of GLOBAL_ANTI_TEMPLATE_PATTERNS) {
       expect(md).not.toMatch(re);
@@ -240,7 +243,7 @@ describe('Overhaul Verification — All 12 Palaces, Strict Allowlist & 5-Block F
     expect(detectForbiddenDebugTokens(md)).toEqual([]);
   });
 
-  it('Global Sweep — ALL 12 Palaces pass strict allowlist, zero (), zero snake_case, distinct Block 4 advice & single Vercel serverless function', () => {
+  it('Global Sweep — ALL 12 Palaces pass strict allowlist, zero (), zero snake_case, distinct Step 6 advice & single Vercel serverless function', () => {
     const block4Signatures = new Set<string>();
 
     for (const pk of ALL_TWELVE_PALACES) {
@@ -267,13 +270,13 @@ describe('Overhaul Verification — All 12 Palaces, Strict Allowlist & 5-Block F
       expect(ctxStr).toContain('PHÂN VÙNG PHẠM VI SAO BẤT BIẾN');
       expect(ctxStr).toContain('Lăng kính đời thực');
 
-      // Ensure Part 5 mitigation advice is genuinely unique per palace (zero shared boilerplate)
-      const p5Match = md.match(/## 5\. Cách ứng xử & Chế hóa thực tế[\s\S]*$/);
-      expect(p5Match, `Part 5 missing on ${pk}`).not.toBeNull();
-      block4Signatures.add(p5Match![0].trim());
+      // Ensure Step 6 mitigation advice is genuinely unique per palace (zero shared boilerplate)
+      const p6Match = md.match(/## 6\. Cách ứng xử, Chế hóa & Hành động Thực tế[\s\S]*$/);
+      expect(p6Match, `Step 6 missing on ${pk}`).not.toBeNull();
+      block4Signatures.add(p6Match![0].trim());
     }
 
-    // All 12 palaces must produce 12 distinct Block 4 mitigation sections!
+    // All 12 palaces must produce 12 distinct Step 6 mitigation sections!
     expect(block4Signatures.size).toBe(12);
 
     // Confirm strictly 1 top-level serverless entrypoint in api/

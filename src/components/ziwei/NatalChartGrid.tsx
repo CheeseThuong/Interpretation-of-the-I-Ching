@@ -7,6 +7,7 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
+  Scale,
   X,
   ZoomIn,
   ZoomOut,
@@ -14,11 +15,15 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+  computeFoundationProfile,
   computeLunarMonthPillar,
+  computeTuanTrietAnalysis,
   scoreAllPalaces,
+  scoreOverallChart,
   type PalaceData,
   type PalaceKey,
   type PalaceScoreResult,
+  type PalaceTuanTrietDetail,
   type PlacedStar,
   type StarTransformationTag,
   type ZiWeiChart,
@@ -225,6 +230,9 @@ const BASE_CANVAS_WIDTH = 940;
 interface PalaceCellProps {
   palace: PalaceData;
   scoreInfo?: PalaceScoreResult;
+  isLaiNhan?: boolean;
+  laiNhanTooltip?: string;
+  tuanTrietInfo?: PalaceTuanTrietDetail;
   isSelected: boolean;
   isHovered: boolean;
   isTrine: boolean;
@@ -255,6 +263,9 @@ const PalaceCell = memo<PalaceCellProps>(
   ({
     palace: p,
     scoreInfo,
+    isLaiNhan,
+    laiNhanTooltip,
+    tuanTrietInfo,
     isSelected,
     isHovered,
     isTrine,
@@ -326,6 +337,14 @@ const PalaceCell = memo<PalaceCellProps>(
                 {p.isThan && (
                   <span className="rounded bg-cinnabar px-1 py-0.5 text-[0.56rem] font-bold text-primary-foreground">
                     THÂN
+                  </span>
+                )}
+                {isLaiNhan && (
+                  <span
+                    title={laiNhanTooltip || 'Lai Nhân Cung — Gốc phát khởi Sinh Niên Tứ Hóa'}
+                    className="rounded border border-gold bg-gold/25 px-1 py-[1px] text-[0.52rem] leading-tight font-bold text-foreground"
+                  >
+                    LAI NHÂN
                   </span>
                 )}
                 {scoreInfo?.isTopBest && (
@@ -590,15 +609,32 @@ const PalaceCell = memo<PalaceCellProps>(
         {/* Bottom Footer: Tuần / Triệt / TV / Lưu Nguyệt / L.Thái Tuế (Left) + Vòng Trường Sinh (Right) */}
         <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/60 pt-1 text-[0.58rem]">
           <div className="flex flex-wrap items-center gap-1">
-            {p.hasTuan && (
-              <span className="rounded bg-foreground px-1 py-0.5 font-bold text-background">
-                TUẦN
+            {p.hasTuan && p.hasTriet ? (
+              <span
+                title={tuanTrietInfo?.compactTooltipVi || 'Tuần – Triệt đồng cung'}
+                className="rounded border border-gold bg-cinnabar px-1 py-0.5 font-bold text-primary-foreground shadow-2xs"
+              >
+                TUẦN·TRIỆT
               </span>
-            )}
-            {p.hasTriet && (
-              <span className="rounded bg-cinnabar px-1 py-0.5 font-bold text-primary-foreground">
-                TRIỆT
-              </span>
+            ) : (
+              <>
+                {p.hasTuan && (
+                  <span
+                    title={tuanTrietInfo?.compactTooltipVi || 'Tuần Trung Không Vong'}
+                    className="rounded bg-foreground px-1 py-0.5 font-bold text-background"
+                  >
+                    TUẦN
+                  </span>
+                )}
+                {p.hasTriet && (
+                  <span
+                    title={tuanTrietInfo?.compactTooltipVi || 'Triệt Lộ Không Vong'}
+                    className="rounded bg-cinnabar px-1 py-0.5 font-bold text-primary-foreground"
+                  >
+                    TRIỆT
+                  </span>
+                )}
+              </>
             )}
             <span
               title={`Tiểu Vận: Chi ${meta.minorLimitBranch} (${meta.minorLimitAge} tuổi · ${meta.minorLimitPalaceName})${meta.isCurrentMinorLimit ? ` — Cung Tiểu Vận năm ${meta.viewYear}` : ''}`}
@@ -636,7 +672,7 @@ const PalaceCell = memo<PalaceCellProps>(
                 e.stopPropagation();
                 onStarPick(trangSinh, p.palaceKey);
               }}
-              title={`${meta.changShengStage.name} (${meta.changShengStage.energyGroup}): ${meta.changShengStage.shortTooltip}`}
+              title={`${meta.changShengStage.name} tại ${p.palaceName} (${meta.changShengStage.energyGroup}): ${meta.changShengStage.shortTooltip}`}
               className="rounded px-1 py-[1px] font-semibold text-foreground/85 hover:bg-gold/20"
             >
               {meta.changShengStage.name}
@@ -926,7 +962,94 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
   }, [focalPalace]);
 
   const showTuHoaBadges = options.showTuHoaBadges !== false;
+  const [canLuongModalOpen, setCanLuongModalOpen] = useState(false);
+  const overallScoreReport = useMemo(() => scoreOverallChart(chart), [chart]);
   const palaceScoreReport = useMemo(() => scoreAllPalaces(chart), [chart]);
+  const foundationProfile = useMemo(
+    () => computeFoundationProfile(chart, overallScoreReport.overallScore),
+    [chart, overallScoreReport.overallScore],
+  );
+  const tuanTrietAnalysis = useMemo(() => computeTuanTrietAnalysis(chart), [chart]);
+
+  const renderCanLuongModal = () => {
+    if (!canLuongModalOpen) return null;
+    const cl = foundationProfile.canLuongProfile;
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Chi tiết Cân Lượng Viên Thiên Cang"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+        onClick={() => setCanLuongModalOpen(false)}
+      >
+        <div
+          className="oriental-card-gold relative max-h-[88vh] w-full max-w-lg overflow-y-auto p-5 text-xs shadow-xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
+            <div>
+              <p className="m-0 text-[10px] font-bold tracking-[0.18em] text-gold-soft uppercase">
+                Cân Xương Tính Số · Viên Thiên Cang
+              </p>
+              <h3 className="mt-0.5 mb-0 font-heading text-lg font-bold text-foreground">
+                {cl.label} — <span className="text-primary">{cl.tierLabel}</span>
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCanLuongModalOpen(false)}
+              aria-label="Đóng bảng Cân Lượng"
+              className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-lg border border-border bg-card p-2 text-center">
+              <div className="text-[10px] text-muted-foreground">Năm {cl.breakdown.yearLabel}</div>
+              <strong className="text-foreground">{(cl.breakdown.yearChi / 10).toFixed(1)} lượng</strong>
+            </div>
+            <div className="rounded-lg border border-border bg-card p-2 text-center">
+              <div className="text-[10px] text-muted-foreground">Tháng {cl.breakdown.lunarMonth} ÂL</div>
+              <strong className="text-foreground">{(cl.breakdown.monthChi / 10).toFixed(1)} lượng</strong>
+            </div>
+            <div className="rounded-lg border border-border bg-card p-2 text-center">
+              <div className="text-[10px] text-muted-foreground">Ngày {cl.breakdown.lunarDay} ÂL</div>
+              <strong className="text-foreground">{(cl.breakdown.dayChi / 10).toFixed(1)} lượng</strong>
+            </div>
+            <div className="rounded-lg border border-border bg-card p-2 text-center">
+              <div className="text-[10px] text-muted-foreground">Giờ {cl.breakdown.hourBranch}</div>
+              <strong className="text-foreground">{(cl.breakdown.hourChi / 10).toFixed(1)} lượng</strong>
+            </div>
+          </div>
+
+          <blockquote className="mt-3 rounded-xl border border-border-gold bg-accent/45 p-3 font-heading text-sm italic text-foreground">
+            “{cl.classicalPoemVi}”
+          </blockquote>
+
+          <div className="mt-3 space-y-2 leading-relaxed">
+            <p className="m-0 text-foreground">{cl.plainMeaningVi}</p>
+            <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-border bg-card p-2.5 text-[11px] text-muted-foreground">
+              <div>
+                <strong className="text-foreground">Tiền vận:</strong> {cl.lifePhases.earlyLife}
+              </div>
+              <div>
+                <strong className="text-foreground">Trung vận:</strong> {cl.lifePhases.midLife}
+              </div>
+              <div>
+                <strong className="text-foreground">Hậu vận:</strong> {cl.lifePhases.lateLife}
+              </div>
+            </div>
+            <p className="m-0 rounded-lg border border-border bg-card-soft/70 p-2.5 text-[11px] text-foreground">
+              <strong>Đối chiếu Tử Vi:</strong> {cl.comparisonWithZiWeiVi}
+            </p>
+            <p className="m-0 text-[10px] italic text-muted-foreground">{cl.disclaimerVi}</p>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   const renderPalaceCell = (branchIdx: number) => {
     const p = byBranch.get(branchIdx);
@@ -941,12 +1064,20 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     const isLuuThaiTue =
       (options.showAnnualLayer || showAnnualPalaceLayer) &&
       chart.annualLayer.luuThaiTueBranchIdx === branchIdx;
+    const isLaiNhan = foundationProfile.laiNhanPalace.palaceKey === p.palaceKey;
 
     return (
       <PalaceCell
         key={branchIdx}
         palace={p}
         scoreInfo={palaceScoreReport.byPalace[p.palaceKey]}
+        isLaiNhan={isLaiNhan}
+        laiNhanTooltip={
+          isLaiNhan
+            ? `${foundationProfile.laiNhanPalace.categoryLabelVi} — ${foundationProfile.laiNhanPalace.lifeOriginThemeVi}`
+            : undefined
+        }
+        tuanTrietInfo={tuanTrietAnalysis.byPalace[p.palaceKey]}
         isSelected={isSelected}
         isHovered={isHovered}
         isTrine={isTrine}
@@ -1159,17 +1290,50 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 {String(chart.input.minute).padStart(2, '0')} ({chart.pillars.hour.label})
               </strong>
             </div>
-            <div>
+            <div
+              title={`Mệnh Chủ ${foundationProfile.menhChuDetail.starName} đóng tại ${foundationProfile.menhChuDetail.hostPalaceName} (${foundationProfile.menhChuDetail.brightnessLabel}) · Thân Chủ ${foundationProfile.thanChuDetail.starName} đóng tại ${foundationProfile.thanChuDetail.hostPalaceName} (${foundationProfile.thanChuDetail.brightnessLabel})`}
+            >
               <span className="text-muted-foreground">Mệnh / Thân Chủ:</span>{' '}
               <strong>
-                {chart.menhChu} / {chart.thanChu}
+                {chart.menhChu} ({foundationProfile.menhChuDetail.hostPalaceName}) / {chart.thanChu} (
+                {foundationProfile.thanChuDetail.hostPalaceName})
               </strong>
+            </div>
+            <div title={foundationProfile.elementOnLandAnalysis.menhLandExplanationVi}>
+              <span className="text-muted-foreground">Mệnh trên Đất:</span>{' '}
+              <strong className="text-foreground">
+                {foundationProfile.elementOnLandAnalysis.menhStemBranch} ({foundationProfile.elementOnLandAnalysis.menhLandElement}) · Đất{' '}
+                {foundationProfile.elementOnLandAnalysis.menhChangShengStage}
+              </strong>
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-muted-foreground">Lai Nhân:</span>
+              <button
+                type="button"
+                onClick={() => handlePalaceClick(foundationProfile.laiNhanPalace.palaceKey)}
+                title={`${foundationProfile.laiNhanPalace.categoryLabelVi} — Bấm để mở cung ${foundationProfile.laiNhanPalace.palaceName}`}
+                className="rounded border border-gold bg-accent/70 px-1.5 py-0.5 text-[11px] font-bold text-foreground transition-colors hover:border-primary hover:bg-gold/25"
+              >
+                {foundationProfile.laiNhanPalace.palaceName} ({foundationProfile.laiNhanPalace.stemBranch})
+              </button>
             </div>
           </div>
 
-          <p className="mt-2.5 mb-0 rounded-lg border border-border bg-card-soft/60 px-2.5 py-1.5 text-[0.72rem] text-muted-foreground">
-            {chart.menhCucRelation}
-          </p>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card-soft/60 px-2.5 py-1.5 text-[0.72rem]">
+            <span className="text-muted-foreground">
+              <strong className="text-foreground">{foundationProfile.menhCucAnalysis.label}:</strong>{' '}
+              {chart.menhCucRelation}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCanLuongModalOpen(true)}
+              title="Bấm để xem bài thơ cổ và giải nghĩa Cân Lượng Viên Thiên Cang"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-gold bg-card px-2 py-0.5 text-[11px] font-semibold text-gold-soft transition-colors hover:border-gold hover:text-foreground"
+            >
+              <Scale className="size-3" />
+              Cân Lượng: {foundationProfile.canLuongProfile.label}
+            </button>
+          </div>
         </div>
 
         <div className="relative z-[1] mt-3 space-y-2 border-t border-border pt-2.5 text-xs">
@@ -1673,6 +1837,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
         )}
 
         {renderMobilePalaceSheet()}
+        {renderCanLuongModal()}
       </div>
     );
   }
@@ -1691,6 +1856,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       >
         {renderTraditional4x4Grid(false)}
       </div>
+      {renderCanLuongModal()}
     </div>
   );
 };

@@ -23,6 +23,9 @@ import {
   STAR_REGISTRY_BY_NAME,
   buildSinglePalaceReport,
   buildTargetedZiWeiQaContext,
+  computeFoundationProfile,
+  computePalaceConnections,
+  computeTuanTrietAnalysis,
   computeZiWeiDeepAnalytics,
   evaluatePalaceStarInteractions,
   extractCleanRawQuestion,
@@ -181,8 +184,14 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     () => chart.deepAnalytics ?? computeZiWeiDeepAnalytics(chart),
     [chart],
   );
+  const foundationProfile = useMemo(() => computeFoundationProfile(chart), [chart]);
+  const tuanTrietAnalysis = useMemo(() => computeTuanTrietAnalysis(chart), [chart]);
+  const palaceConnections = useMemo(() => computePalaceConnections(chart), [chart]);
   const palaceCtx = deepAnalytics.palaceContext[selectedPalaceKey];
   const elemDyn = deepAnalytics.palaceElementDynamics[selectedPalaceKey];
+  const palaceTT = tuanTrietAnalysis.byPalace[selectedPalaceKey];
+  const palaceConn = palaceConnections[selectedPalaceKey];
+  const isSelectedLaiNhan = foundationProfile.laiNhanPalace.palaceKey === selectedPalaceKey;
   const palaceDoubleStars = useMemo(
     () =>
       deepAnalytics.doubleStarResonances.filter(
@@ -362,10 +371,10 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     void runAiTask({
       mode: 'chart_overview',
       subKey: 'full_chart_overview',
-      scopeTitle: 'Tổng Hợp Toàn Lá Số',
+      scopeTitle: 'Tổng Quan & Nền Tảng Toàn Lá Số',
       contextMarkdown: buildChartOverviewContext(chart),
       userRequest:
-        'Hãy viết bài Tổng hợp toàn bộ lá số theo đúng 5 khối liên kết mạch lạc: (1) Chân dung Cốt lõi & Trục Mệnh – An Thân; (2) Điểm Sáng Lớn Nhất & Điểm Cần Lưu Tâm Nhất trên Toàn Bàn; (3) Liên kết 3 cụm trục đời sống & 6 trục đối cung; (4) Bản đồ Nhân quả Phi Tinh Toàn Lá Số (điểm tụ Lộc/Khoa vs điểm tụ Kỵ); (5) Tổng hợp Vận hạn năm xem và 3–5 chiến lược hành động cụ thể.',
+        'Hãy viết bài Tổng Quan & Nền Tảng Toàn Lá Số theo đúng 8 mục cố định: (1) Khung Nền Bản Mệnh (Âm Dương, Mệnh–Cục, Mệnh trên Đất); (2) Chủ Mệnh, Chủ Thân & Cung An Thân; (3) Lai Nhân Cung & Gốc Nghiệp Duyên Tứ Hóa; (4) Cân Lượng Viên Thiên Cang; (5) Bức Tranh Tuần – Triệt Toàn Bàn; (6) Tổng Hợp Kết Hợp 12 Cung, Tam Phương Tứ Chính & Bản Đồ Phi Tinh; (7) Luận Giải Quá Khứ – Hiện Tại – Vị Lai; (8) Định Hướng Tổng Thể & Chiến Lược Ứng Xử.',
       forceRefresh,
     });
 
@@ -377,7 +386,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
       scopeTitle: 'Luận Chuyên Sâu Cung Mệnh',
       contextMarkdown: buildMenhPalaceContext(chart),
       userRequest:
-        'Hãy luận giải chuyên sâu riêng Cung Mệnh theo đúng 5 khối chuẩn: (1) Khí chất Bản cung, Ngũ hành & Nội lực; (2) Tam phương tứ chính, Giáp cung & Nhị hợp; (3) Biểu hiện Đời thực (vỏ ngoài vs nội tâm/thể lực, điểm mạnh, điểm yếu); (4) Điểm sáng Cứu giải & Phương pháp Chế hóa ứng tượng; (5) Phân tích Phi Tinh Tứ Hóa từ Can bản cung.',
+        'Hãy luận giải chuyên sâu riêng Cung Mệnh theo đúng 6 bước chuẩn: (1) Tóm tắt nhanh & Định vị Đất của Cung Mệnh; (2) Giải mã chi tiết từng sao bản cung; (3) Phân tích Tuần – Triệt tại cung; (4) Kết hợp Tam Phương Tứ Chính, Giáp Cung, Nhị Hợp & Đại Cách Cục; (5) Mạch Phi Tinh Tứ Hóa & Chồng Cung Quá Khứ – Hiện Tại – Vị Lai; (6) Cách ứng xử, Chế hóa & Hành động Thực tế.',
       forceRefresh,
     });
 
@@ -387,7 +396,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     }
     const extraPhuThe =
       selectedPalaceKey === 'phu_the'
-        ? ' Riêng mục 3 bắt buộc tách rõ (a) Hình tượng, tính cách, nghề nghiệp & nền tảng người phối ngẫu và (b) Cơ duyên gặp gỡ & Diễn biến đời sống hôn nhân.'
+        ? ' Riêng mục 2 bắt buộc tách rõ (a) Hình tượng, tính cách, nghề nghiệp & nền tảng người phối ngẫu và (b) Cơ duyên gặp gỡ & Diễn biến đời sống hôn nhân.'
         : '';
     return void runAiTask({
       mode: 'palace_deep',
@@ -395,7 +404,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
       palaceKey: selectedPalaceKey,
       scopeTitle: `Luận Cung ${subgraph.target.palaceName}`,
       contextMarkdown: buildPalaceDeepContext(chart, selectedPalaceKey),
-      userRequest: `Hãy luận giải chuyên sâu cung ${subgraph.target.palaceName} theo đúng 5 khối chuẩn (Khí chất & Ngũ hành; Tam phương tứ chính, Giáp cung & Nhị hợp; Biểu hiện Đời thực; Điểm sáng Cứu giải & Chế hóa ứng tượng; Phân tích Phi Tinh Tứ Hóa từ Can bản cung).${extraPhuThe}`,
+      userRequest: `Hãy luận giải chuyên sâu cung ${subgraph.target.palaceName} theo đúng 6 bước chuẩn: (1) Tóm tắt nhanh & Định vị Đất cung (Bản Mệnh trên Đất & Đất Vòng Trường Sinh tại đúng cung này); (2) Giải mã chi tiết từng sao bản cung; (3) Phân tích Tuần – Triệt tại cung; (4) Kết hợp Tam Phương Tứ Chính, Giáp Cung, Nhị Hợp & Đại Cách Cục; (5) Mạch Phi Tinh Tứ Hóa & Chồng Cung Quá Khứ – Hiện Tại – Vị Lai; (6) Cách ứng xử, Chế hóa & Hành động Thực tế.${extraPhuThe}`,
       forceRefresh,
     });
   };
@@ -562,9 +571,19 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
           <>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-0.5">
-                <h3 className="m-0 font-heading text-lg font-bold text-foreground">
-                  Cung {target.palaceName} ({layered.palaceStemBranch})
-                </h3>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3 className="m-0 font-heading text-lg font-bold text-foreground">
+                    Cung {target.palaceName} ({layered.palaceStemBranch})
+                  </h3>
+                  {isSelectedLaiNhan && (
+                    <span
+                      title={`${foundationProfile.laiNhanPalace.categoryLabelVi} — ${foundationProfile.laiNhanPalace.lifeOriginThemeVi}`}
+                      className="rounded border border-gold bg-gold/25 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-foreground uppercase"
+                    >
+                      LAI NHÂN CUNG
+                    </span>
+                  )}
+                </div>
                 <p className="m-0 text-xs text-muted-foreground">
                   Hành {layered.palaceElement} · {layered.zodiacLabel} · Đại Vận {layered.majorPeriodRange} tuổi · Đất{' '}
                   <strong className="text-foreground">{layered.changShengStage.name}</strong>
@@ -601,6 +620,13 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                 </span>
               </div>
 
+              {isSelectedLaiNhan && (
+                <div className="rounded-lg border border-gold/80 bg-accent/55 px-2.5 py-2 text-[11px]">
+                  <strong className="text-foreground">Lai Nhân Cung ({foundationProfile.laiNhanPalace.categoryLabelVi}):</strong>{' '}
+                  <span className="text-muted-foreground">{foundationProfile.laiNhanPalace.karmaDynamicsVi}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {/* 1. Can Chi & Con Giáp */}
                 <div className="rounded-lg border border-border/80 bg-card p-2.5">
@@ -612,6 +638,12 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     Con giáp: <strong className="text-foreground">{layered.zodiacAnimal}</strong> ({layered.branchGroup} · {layered.branchGroupRole} · {layered.zodiacDirection})
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted-foreground">
+                    Bản Mệnh trên Đất:{' '}
+                    <strong className="text-foreground">
+                      {foundationProfile.elementOnLandAnalysis.byPalace[selectedPalaceKey].banMenhVsLandLabel}
+                    </strong>
                   </div>
                 </div>
 
@@ -626,11 +658,46 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     </span>
                   </div>
                   <div className="mt-1 font-semibold text-foreground">
-                    {layered.changShengStage.name}
+                    {layered.changShengStage.name} tại {target.palaceName}
                   </div>
                   <p className="mt-0.5 mb-0 text-[11px] leading-snug text-muted-foreground">
                     {layered.changShengStage.palaceInterpretation}
                   </p>
+                </div>
+
+                {/* 2B. Tuần – Triệt & Liên Kết Cung */}
+                <div className="rounded-lg border border-border/80 bg-card p-2.5 sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold tracking-wider text-cinnabar-text uppercase">
+                      Tuần – Triệt &amp; Liên Kết 5 Lớp
+                    </span>
+                    <span className="rounded bg-card-soft px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                      {palaceTT.statusLabelVi}
+                    </span>
+                  </div>
+                  <p className="mt-1 mb-0 text-[11px] leading-snug text-muted-foreground">
+                    {palaceTT.directTuan || palaceTT.directTriet
+                      ? palaceTT.palaceSpecificNarrativeVi
+                      : palaceTT.earlyVsLateLifeVi}
+                  </p>
+                  {palaceTT.starInteractions.length > 0 && (
+                    <p className="mt-1 mb-0 text-[11px] leading-snug text-foreground/90">
+                      {palaceTT.starInteractions[0]}
+                    </p>
+                  )}
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                    <span>
+                      Lục Hại: <strong className="text-foreground">{palaceConn.lucHai.palaceName} ({palaceConn.lucHai.stemBranch})</strong>
+                    </span>
+                    {palaceConn.flankingPatterns.length > 0 && (
+                      <span>
+                        Bộ Giáp:{' '}
+                        <strong className="text-gold-soft">
+                          {palaceConn.flankingPatterns.map((fp) => fp.name).join(', ')}
+                        </strong>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* 3. Đại Vận */}

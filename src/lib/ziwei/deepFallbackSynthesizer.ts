@@ -1254,7 +1254,7 @@ function buildRealLifeDomainFocusBlock(
       const menhCtx = analytics.palaceContext.menh;
       const menhToneDesc = menhCtx.isVoChinhDieu
         ? `nền Mệnh hành **${menhCtx.element}** linh hoạt, nhạy với bầu không khí xung quanh`
-        : `nền Mệnh hành **${menhCtx.element}** (${menhCtx.isBodyPalace ? 'Thân cư Mệnh, cá tính tự chủ rõ rệt' : `đất **${menhCtx.trangSinhStage.name}**, có chủ kiến riêng`})`;
+        : `nền Mệnh hành **${menhCtx.element}** (${menhCtx.isBodyPalace ? 'Thân cư Mệnh, cá tính tự chủ rõ rệt' : 'có chủ kiến và nhịp sống riêng rõ nét'})`;
       lines.push(
         `### (a) Hình tượng, tính cách, nghề nghiệp & phong thái người phối ngẫu`,
         `- **Khí chất & phong thái:** ${firstMajorKb ? firstMajorKb.coreInPalace : `Người phối ngẫu mang sắc thái chủ đạo từ ${activeMajorLabel}, chững chạc và có cá tính riêng rõ nét.`}`,
