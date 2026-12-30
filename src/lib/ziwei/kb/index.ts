@@ -15,11 +15,14 @@ export * from './auxiliaryStarsKb.js';
 export * from './formationsLibrary.js';
 export * from './flyingStarsKb.js';
 export * from './annualAndDoubleStarsKb.js';
+export * from './changShengPalaceMatrix.js';
+export * from './foundationDictionaries.js';
 
 import { MAJOR_STAR_IN_PALACE_KB, VCD_IN_PALACE_KB } from './majorStarsMatrix.js';
 import { STAR_IN_PALACE_KB } from './auxiliaryStarsKb.js';
 import { CLASSICAL_FORMATIONS_CATALOG } from './formationsLibrary.js';
 import { ANNUAL_STARS_KB, DOUBLE_STARS_KB } from './annualAndDoubleStarsKb.js';
+import { getChangShengMatrixCoverageCount } from './changShengPalaceMatrix.js';
 
 export interface ZiWeiKbCoverageStats {
   majorStarPalaceEntries: number;
@@ -30,6 +33,7 @@ export interface ZiWeiKbCoverageStats {
   annualStarEntries: number;
   doubleStarPairs: number;
   phiTinhMatrixPairs: number;
+  changShengPalaceCells: number;
 }
 
 export function getZiWeiKbCoverageStats(): ZiWeiKbCoverageStats {
@@ -48,5 +52,6 @@ export function getZiWeiKbCoverageStats(): ZiWeiKbCoverageStats {
     annualStarEntries: Object.keys(ANNUAL_STARS_KB).length,
     doubleStarPairs: Object.keys(DOUBLE_STARS_KB).length,
     phiTinhMatrixPairs: 12 * 12 * 4,
+    changShengPalaceCells: getChangShengMatrixCoverageCount(),
   };
 }

@@ -50,11 +50,16 @@ export function getAuxiliaryStarInPalaceMeaning(
   return { record, domainGroup, meaning };
 }
 
+import { getChangShengPalaceMatrixEntry } from './changShengPalaceMatrix.js';
+
 /**
- * Resolves the palace-specific meaning of a Vòng Tràng Sinh stage (e.g. `Suy` at `dien_trach`
- * speaks strictly about slow property accumulation & home maintenance, NEVER generic work strategy).
+ * Resolves the palace-specific meaning of a Vòng Tràng Sinh stage from the bespoke 144-cell matrix
+ * (e.g. `Suy` at `dien_trach` speaks strictly about house/property maintenance, `Mộc Dục` at `tat_ach`
+ * speaks strictly about skin/allergies/endocrine sensitivity).
  */
 export function getTrangSinhInPalaceMeaning(stageName: string, palaceKey: PalaceKey): string {
+  const cell = getChangShengPalaceMatrixEntry(stageName, palaceKey);
+  if (cell?.detailedMeaning) return cell.detailedMeaning;
   const res = getAuxiliaryStarInPalaceMeaning(stageName, palaceKey);
   return res.meaning;
 }

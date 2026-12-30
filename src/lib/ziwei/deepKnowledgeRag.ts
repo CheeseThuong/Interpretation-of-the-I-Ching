@@ -19,12 +19,16 @@ import type { PalaceKey } from './types.js';
 import { PALACE_DISPLAY_NAME } from './formattingAndAllowlist.js';
 import {
   ANNUAL_STARS_KB,
+  CHANG_SHENG_PALACE_MATRIX,
+  CHANG_SHENG_STAGES_12,
   CLASSICAL_FORMATIONS_CATALOG,
   DOUBLE_STARS_KB,
   getPalaceDomainGroup,
+  LAI_NHAN_PALACE_KB,
   MAJOR_STAR_IN_PALACE_KB,
   PHI_TINH_SOURCE_DRIVER,
   STAR_IN_PALACE_KB,
+  TUAN_TRIET_PALACE_KB,
   VCD_IN_PALACE_KB,
   type PalaceDomainGroup,
 } from './kb/index.js';
@@ -753,6 +757,124 @@ function compileExpandedZiWeiRagCorpus(): ZiWeiDeepRagEntry[] {
       mitigationActions: [rec.domainMitigation.quan_di, rec.domainMitigation.tai_dien_huynh, rec.domainMitigation.tat_ach],
     });
   }
+
+  // Layer 6: 144-Cell Vòng Trường Sinh × 12 Cung (strictly palace-scoped)
+  for (const stage of CHANG_SHENG_STAGES_12) {
+    const stageRow = CHANG_SHENG_PALACE_MATRIX[stage];
+    for (const [pKeyRaw, cell] of Object.entries(stageRow)) {
+      const pKey = pKeyRaw as PalaceKey;
+      const pName = PALACE_DISPLAY_NAME[pKey];
+      const domainGroup = getPalaceDomainGroup(pKey);
+      chunks.push({
+        id: `zw-kb-cs-${stripDiacritics(stage).toLowerCase().replace(/\s+/g, '_')}-${pKey}`,
+        topic: `Vòng Trường Sinh: đất ${stage} tại cung ${pName}`,
+        star: stage,
+        stars: [stage],
+        palace: pName,
+        palaceKey: pKey,
+        brightness: 'all',
+        category: 'element_trang_sinh',
+        domain_group: domainGroup,
+        domain: PALACE_TO_RAG_DOMAIN[pKey],
+        type: 'element_trang_sinh',
+        title: `Đất ${stage} đóng tại cung ${pName} — Luận giải thực tế`,
+        content: `${cell.shortTooltip} ${cell.detailedMeaning}`,
+        practicalScenarios: [cell.detailedMeaning],
+        mitigationActions: [cell.practicalAdvice],
+      });
+    }
+  }
+
+  // Layer 7A: 12 Lai Nhân Cung (palace-scoped) + 12 Tuần – Triệt theo cung (palace-scoped)
+  for (const [pKeyRaw, ln] of Object.entries(LAI_NHAN_PALACE_KB)) {
+    const pKey = pKeyRaw as PalaceKey;
+    const pName = PALACE_DISPLAY_NAME[pKey];
+    const domainGroup = getPalaceDomainGroup(pKey);
+    chunks.push({
+      id: `zw-kb-lainhan-${pKey}`,
+      topic: `Lai Nhân Cung đóng tại cung ${pName}`,
+      stars: ['Lai Nhân Cung'],
+      palace: pName,
+      palaceKey: pKey,
+      brightness: 'all',
+      category: 'flying_tu_hoa',
+      domain_group: domainGroup,
+      domain: PALACE_TO_RAG_DOMAIN[pKey],
+      type: 'flying_tu_hoa',
+      title: `Lai Nhân Cung tại ${pName} (${ln.categoryLabelVi})`,
+      content: `${ln.lifeOriginThemeVi} ${ln.karmaDynamicsVi}`,
+      practicalScenarios: [ln.karmaDynamicsVi],
+      mitigationActions: [ln.practicalGuidanceVi],
+    });
+  }
+
+  for (const [pKeyRaw, tt] of Object.entries(TUAN_TRIET_PALACE_KB)) {
+    const pKey = pKeyRaw as PalaceKey;
+    const pName = PALACE_DISPLAY_NAME[pKey];
+    const domainGroup = getPalaceDomainGroup(pKey);
+    chunks.push({
+      id: `zw-kb-tuantriet-${pKey}`,
+      topic: `Tuần Trung và Triệt Lộ tại cung ${pName}`,
+      stars: ['Tuần', 'Triệt'],
+      palace: pName,
+      palaceKey: pKey,
+      brightness: 'all',
+      category: 'element_trang_sinh',
+      domain_group: domainGroup,
+      domain: PALACE_TO_RAG_DOMAIN[pKey],
+      type: 'element_trang_sinh',
+      title: `Phân tích Tuần – Triệt đóng tại cung ${pName}`,
+      content: `Khi gặp Tuần: ${tt.tuanOnly} Khi gặp Triệt: ${tt.trietOnly} Khi Tuần–Triệt đồng cung: ${tt.dongCung}`,
+      practicalScenarios: [tt.tuanOnly, tt.trietOnly],
+      mitigationActions: [tt.dongCung],
+    });
+  }
+
+  // Layer 7B: Core Foundation Principles (Âm Dương, Mệnh–Cục, Lai Nhân Cung rule, Mệnh/Thân Chủ)
+  chunks.push(
+    {
+      id: 'zw-kb-foundation-am-duong-menh-cuc',
+      topic: 'Âm Dương Thuận Lý / Nghịch Lý và 5 trạng thái Mệnh – Cục',
+      stars: ['Âm Dương', 'Mệnh Cục'],
+      palace: 'all',
+      palaceKey: 'all',
+      brightness: 'all',
+      category: 'element_trang_sinh',
+      domain_group: 'all',
+      domain: 'general',
+      type: 'element_trang_sinh',
+      title: 'Nguyên lý Âm Dương Thuận/Nghịch Lý & Ngũ Hành Mệnh – Cục',
+      content:
+        'Âm Dương Thuận Lý (Can năm sinh đồng cực Dương/Âm với Địa Chi cung Mệnh) giúp bản thân dễ hòa nhịp môi trường; Âm Dương Nghịch Lý đòi hỏi tôi luyện sớm nhưng rèn bản lĩnh sâu sắc. Mệnh–Cục gồm 5 thế: Cục sinh Mệnh (thời thế nâng đỡ), Mệnh sinh Cục (tự bỏ công xây dựng trước khi thu quả), Mệnh khắc Cục (chủ động xoay chuyển hoàn cảnh), Cục khắc Mệnh (thời cuộc thử thách đòi hỏi kiên trì), và Tỷ Hòa (ổn định tự lực).',
+      practicalScenarios: [
+        'Cục khắc Mệnh đi kèm Âm Dương Nghịch Lý thường vất vả tuổi trẻ nhưng bền chí và vững vàng trung hậu vận.',
+      ],
+      mitigationActions: [
+        'Thuận thời thì tiến mạnh, gặp thế Cục khắc Mệnh thì tập trung rèn thực lực lõi và chọn đúng thời điểm.',
+      ],
+    },
+    {
+      id: 'zw-kb-foundation-lainhan-rule',
+      topic: 'Quy tắc xác định Lai Nhân Cung (loại trừ Tý và Sửu)',
+      stars: ['Lai Nhân Cung', 'Tứ Hóa'],
+      palace: 'all',
+      palaceKey: 'all',
+      brightness: 'all',
+      category: 'flying_tu_hoa',
+      domain_group: 'all',
+      domain: 'general',
+      type: 'flying_tu_hoa',
+      title: 'Lai Nhân Cung & Gốc Sinh Niên Tứ Hóa (Loại trừ Tý – Sửu)',
+      content:
+        'Lai Nhân Cung là cung có Thiên Can trùng Thiên Can năm sinh, áp dụng quy tắc loại trừ tuyệt đối 2 cung Tý và Sửu (nếu trùng ở Tý và Dần thì lấy Dần; trùng ở Sửu và Mão thì lấy Mão). Lai Nhân Cung ở Ngã cung (đặc biệt Mệnh–Tài–Quan) thuộc Tự Lực Cách; ở Tha cung (Phụ–Huynh–Phu–Tử–Nô–Di) thuộc Tha Lực / Nhân Duyên Cách và là điểm phát khởi 4 sao Sinh Niên Tứ Hóa.',
+      practicalScenarios: [
+        'Lai Nhân Cung ở Quan Lộc nhấn mạnh tự thân lập nghiệp bằng dấu ấn công việc.',
+      ],
+      mitigationActions: [
+        'Tập trung đầu tư đúng trục cung Lai Nhân để kích hoạt thuận lợi nguồn năng lượng gốc của lá số.',
+      ],
+    },
+  );
 
   return chunks;
 }

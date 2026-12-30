@@ -36,7 +36,7 @@ import {
   TRANSFORMATION_TYPES,
   type BranchZodiacMeta,
 } from './constants.js';
-import { getTrangSinhInPalaceMeaning } from './kb/auxiliaryStarsKb.js';
+import { getChangShengPalaceMatrixEntry } from './kb/changShengPalaceMatrix.js';
 import type {
   ChangShengStageDetail,
   IncomingFlyingStarMeta,
@@ -137,20 +137,21 @@ export function getBranchZodiacInfo(branch: BranchName): BranchZodiacMeta {
 }
 
 /**
- * Returns the canonical Vòng Trường Sinh stage detail contextualized to `palaceKey`.
+ * Returns the canonical Vòng Trường Sinh stage detail contextualized to `palaceKey`
+ * using the bespoke 144-cell `CHANG_SHENG_PALACE_MATRIX`.
  */
 export function getChangShengStageInfo(
   stageName: string,
   palaceKey: PalaceKey,
 ): ChangShengStageDetail {
-  const base = CHANG_SHENG_ENERGY_META[stageName] ?? CHANG_SHENG_ENERGY_META['Tràng Sinh'];
-  const palaceInterpretation =
-    getTrangSinhInPalaceMeaning(base.name, palaceKey) || base.shortTooltip;
+  const normalizedName = stageName === 'Trường Sinh' ? 'Tràng Sinh' : stageName;
+  const base = CHANG_SHENG_ENERGY_META[normalizedName] ?? CHANG_SHENG_ENERGY_META['Tràng Sinh'];
+  const cell = getChangShengPalaceMatrixEntry(base.name, palaceKey);
   return {
     name: base.name,
     energyGroup: base.energyGroup,
-    shortTooltip: base.shortTooltip,
-    palaceInterpretation,
+    shortTooltip: cell.shortTooltip,
+    palaceInterpretation: cell.detailedMeaning,
   };
 }
 
