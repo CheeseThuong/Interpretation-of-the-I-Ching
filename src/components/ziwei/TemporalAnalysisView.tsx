@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   Briefcase,
   Calendar,
@@ -14,11 +14,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   buildHistoricalReview,
   compareBirthTimeCandidates,
   computeTemporalSnapshot,
   computeZiWeiDeepAnalytics,
+  getLifespanYearBounds,
+  getVietnamCurrentYearMonth,
   loadHistoricalFeedback,
   saveHistoricalFeedback,
   type AnnualDomainKey,
@@ -29,10 +32,13 @@ import { cn } from '@/lib/utils';
 import { ModuleAiAdvisor } from '@/components/ai/ModuleAiAdvisor';
 import { buildAnnualPillarContext, buildTemporalContext } from '@/lib/ai/ziweiContextBuilder';
 
+const MultiYearTimeline = lazy(() => import('./MultiYearTimeline'));
+
 interface TemporalAnalysisViewProps {
   chart: ZiWeiChart;
   profileId?: string;
   onChangeTargetYear: (year: number) => void;
+  onChangeTargetLunarMonth?: (month: number) => void;
   onSwitchCandidateHour: (repHour: number) => void;
 }
 
@@ -59,6 +65,7 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
   chart,
   profileId,
   onChangeTargetYear,
+  onChangeTargetLunarMonth,
   onSwitchCandidateHour,
 }) => {
   const [subTab, setSubTab] = useState<'timeline' | 'historical' | 'explorer'>('timeline');
@@ -67,7 +74,12 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
   const [draftNotes, setDraftNotes] = useState<Record<number, string>>({});
 
   const snapshot = useMemo(
-    () => computeTemporalSnapshot(chart, chart.annualLayer.targetYear),
+    () =>
+      computeTemporalSnapshot(
+        chart,
+        chart.annualLayer.targetYear,
+        chart.annualLayer.targetLunarMonth,
+      ),
     [chart],
   );
   const deepAnalytics = useMemo(
@@ -83,16 +95,16 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
     [chart.input],
   );
 
-  const currentCalendarYear = new Date().getFullYear();
+  const currentVietnamYear = useMemo(() => getVietnamCurrentYearMonth().viewYear, []);
+  const { minYear, maxYear } = useMemo(() => getLifespanYearBounds(chart), [chart]);
   const quickYears = useMemo(() => {
-    const set = new Set<number>([
-      currentCalendarYear,
-      currentCalendarYear + 1,
-      currentCalendarYear + 2,
-      2027,
-    ]);
-    return Array.from(set).sort((a, b) => a - b);
-  }, [currentCalendarYear]);
+    const out: number[] = [];
+    for (let offset = -1; offset <= 3; offset++) {
+      const yr = currentVietnamYear + offset;
+      if (yr >= minYear && yr <= maxYear) out.push(yr);
+    }
+    return out;
+  }, [currentVietnamYear, minYear, maxYear]);
 
   const activePack = deepAnalytics.annualDomainPacks[activePillar];
 
@@ -143,7 +155,7 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
           <div className="inline-flex min-h-[34px] items-center gap-0.5 rounded-lg border border-border bg-card px-1">
             <button
               type="button"
-              onClick={() => onChangeTargetYear(snapshot.year - 1)}
+              onClick={() => onChangeTargetYear(Math.max(minYear, snapshot.year - 1))}
               aria-label="Lùi một năm vận hạn"
               className="min-h-[30px] min-w-[28px] rounded px-1.5 font-bold hover:bg-card-soft"
             >
@@ -152,7 +164,7 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
             <strong className="px-1.5 text-foreground">{snapshot.year}</strong>
             <button
               type="button"
-              onClick={() => onChangeTargetYear(snapshot.year + 1)}
+              onClick={() => onChangeTargetYear(Math.min(maxYear, snapshot.year + 1))}
               aria-label="Tăng một năm vận hạn"
               className="min-h-[30px] min-w-[28px] rounded px-1.5 font-bold hover:bg-card-soft"
             >
@@ -161,6 +173,17 @@ export const TemporalAnalysisView: React.FC<TemporalAnalysisViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Multi-Year Interactive Timeline (Lazy-loaded SVG chart) */}
+      <Suspense fallback={<Skeleton className="h-64 w-full rounded-2xl" />}>
+        <MultiYearTimeline
+          chart={chart}
+          selectedYear={snapshot.year}
+          selectedLunarMonth={snapshot.viewLunarMonth}
+          onSelectYear={onChangeTargetYear}
+          onSelectLunarMonth={onChangeTargetLunarMonth}
+        />
+      </Suspense>
 
       <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5">
         {(

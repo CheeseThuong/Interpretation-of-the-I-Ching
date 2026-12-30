@@ -33,6 +33,28 @@ import {
   resolveDefaultLunarViewDate,
   resolveLayeredPalaceSlot,
 } from './palaceLayers.js';
+import {
+  BoundedLruCache,
+  clearMultiYearCache,
+  computeDailyTemporalLayer,
+  computeDecadeLifecycleForecast,
+  computeFourLayerTransformations,
+  computeMultiYearForecast,
+  getLifespanYearBounds,
+  getMultiYearCacheStats,
+  getOrComputeYearChart,
+  getVietnamCurrentYearMonth,
+  getYearCanChiLabel,
+  type DailyTemporalInfo,
+  type DecadeLifecyclePoint,
+  type FourLayerTuHoaBundle,
+  type MultiYearAxisScores,
+  type MultiYearForecastPoint,
+  type MultiYearForecastReport,
+  type TripleStarConvergence,
+  type UnifiedFourLayerTuHoaEntry,
+  type YearMilestoneTag,
+} from './multiYearForecast.js';
 import type { PalaceLayeredMeta } from './schema.js';
 import type {
   MajorPeriodInfo,
@@ -45,15 +67,37 @@ import type {
 
 export {
   buildAllPalaceLayeredMeta,
+  clearMultiYearCache,
+  computeDailyTemporalLayer,
+  computeDecadeLifecycleForecast,
+  computeFourLayerTransformations,
   computeLunarMonthPillar,
+  computeMultiYearForecast,
   getBranchZodiacInfo,
   getBranchZodiacInfoByIndex,
   getChangShengStageInfo,
+  getLifespanYearBounds,
   getLunarMonthPillarForYear,
+  getMultiYearCacheStats,
+  getOrComputeYearChart,
+  getVietnamCurrentYearMonth,
+  getYearCanChiLabel,
   normalizeLunarMonth,
   resolveDefaultLunarViewDate,
   resolveLayeredPalaceSlot,
+  type DailyTemporalInfo,
+  type DecadeLifecyclePoint,
+  type FourLayerTuHoaBundle,
+  type MultiYearAxisScores,
+  type MultiYearForecastPoint,
+  type MultiYearForecastReport,
+  type TripleStarConvergence,
+  type UnifiedFourLayerTuHoaEntry,
+  type YearMilestoneTag,
 };
+
+const layeredMetaLru = new BoundedLruCache<Record<PalaceKey, PalaceLayeredMeta>>(128);
+const temporalSnapshotLru = new BoundedLruCache<AnnualTemporalSnapshot>(128);
 
 function mod12(n: number): number {
   return ((n % 12) + 12) % 12;
@@ -83,7 +127,7 @@ export function computeTieuHanBranch(
 
 /**
  * Computes full 12-layer spatiotemporal & flying-star metadata for all 12 palaces of `chart`
- * at any `(viewYear, viewLunarMonth)` without mutating natal data.
+ * at any `(viewYear, viewLunarMonth)` without mutating natal data (LRU-cached for 60fps scrubbing).
  */
 export function computePalaceLayeredMetadata(
   chart: ZiWeiChart,
@@ -91,6 +135,10 @@ export function computePalaceLayeredMetadata(
   viewLunarMonth: number = chart.annualLayer.targetLunarMonth,
 ): Record<PalaceKey, PalaceLayeredMeta> {
   const resolvedMonth = normalizeLunarMonth(viewLunarMonth);
+  const cacheKey = `${chart.chartId}|${viewYear}|${resolvedMonth}`;
+  const cached = layeredMetaLru.get(cacheKey);
+  if (cached) return cached;
+
   const tieuHanStart = getTieuHanStartBranch(chart.pillars.year.branchIdx);
   const effectiveBirthLunarMonth =
     chart.canonicalJson?.calendar.lunar.effectiveMonth ?? chart.lunarDate.month;
@@ -138,6 +186,7 @@ export function computePalaceLayeredMetadata(
   for (const p of chart.palaces) {
     out[p.palaceKey] = byBranchMap.get(p.branchIdx)!;
   }
+  layeredMetaLru.set(cacheKey, out);
   return out;
 }
 
@@ -177,6 +226,8 @@ export interface AnnualTemporalSnapshot {
   leapLunarMonth: number | null;
   months: MonthlyTemporalInfo[];
   palaceLayers: Record<PalaceKey, PalaceLayeredMeta>;
+  fourLayerTransformations?: FourLayerTuHoaBundle;
+  dailyLayer?: DailyTemporalInfo;
   focusSummary: string;
   ruleIds: string[];
 }
@@ -192,17 +243,26 @@ function summarizePalaceForces(p: PalaceData) {
 }
 
 /**
- * Computes full annual + 12-month Lưu Nguyệt + 12-layer palace snapshot for any `(year, viewLunarMonth)`
- * without mutating natal data.
+ * Computes full annual + 12-month Lưu Nguyệt + optional Lưu Nhật + 4-layer Tứ Hóa + 12-layer palace snapshot
+ * for any `(year, viewLunarMonth, viewLunarDay)` without mutating natal data (LRU-cached for 60fps scrubbing).
  */
 export function computeTemporalSnapshot(
   chart: ZiWeiChart,
   year: number,
   viewLunarMonth: number = chart.annualLayer.targetLunarMonth,
+  viewLunarDay?: number,
 ): AnnualTemporalSnapshot {
+  const resolvedMonth = normalizeLunarMonth(viewLunarMonth);
+  const resolvedDay =
+    typeof viewLunarDay === 'number' && Number.isFinite(viewLunarDay)
+      ? Math.max(1, Math.min(30, Math.round(viewLunarDay)))
+      : undefined;
+  const snapKey = `${chart.chartId}|${year}|${resolvedMonth}|${resolvedDay ?? 0}`;
+  const cached = temporalSnapshotLru.get(snapKey);
+  if (cached) return cached;
+
   const byBranch = new Map(chart.palaces.map((p) => [p.branchIdx, p]));
   const yearPillar = getYearPillar(year);
-  const resolvedMonth = normalizeLunarMonth(viewLunarMonth);
   const viewLunarMonthPillar = computeLunarMonthPillar(yearPillar.stemIdx, resolvedMonth);
   const lunarAge = Math.max(1, year - chart.lunarDate.year + 1);
   const solarAge = Math.max(0, year - chart.solarDate.year);
@@ -285,8 +345,13 @@ export function computeTemporalSnapshot(
   }
 
   const palaceLayers = computePalaceLayeredMetadata(chart, year, resolvedMonth);
+  const fourLayerTransformations = computeFourLayerTransformations(chart, year, resolvedMonth);
+  const dailyLayer =
+    resolvedDay !== undefined
+      ? computeDailyTemporalLayer(chart, year, resolvedMonth, resolvedDay)
+      : undefined;
 
-  return {
+  const snapshot: AnnualTemporalSnapshot = {
     year,
     viewLunarMonth: resolvedMonth,
     viewLunarMonthPillar,
@@ -306,9 +371,14 @@ export function computeTemporalSnapshot(
     leapLunarMonth,
     months,
     palaceLayers,
+    fourLayerTransformations,
+    ...(dailyLayer ? { dailyLayer } : {}),
     focusSummary: `Năm ${year} (${yearPillar.label}, ${lunarAge} tuổi âm · Tháng ${resolvedMonth} ÂL ${viewLunarMonthPillar.label}): Đại Hạn tại ${activeMajorPeriod?.palaceName ?? '—'}, Lưu Thái Tuế tại ${luuThaiTuePalace.palaceName}, Tiểu Hạn tại ${tieuHanPalace.palaceName}.`,
     ruleIds: ['ZW_DAI_HAN', 'ZW_TIEU_HAN_NAM_PHAI', 'ZW_LUU_THAI_TUE', 'ZW_LUU_TU_HOA', 'ZW_LUU_NGUYET_DAU_QUAN'],
   };
+
+  temporalSnapshotLru.set(snapKey, snapshot);
+  return snapshot;
 }
 
 /**
