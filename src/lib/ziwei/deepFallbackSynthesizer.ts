@@ -39,11 +39,22 @@ import {
   detectPalaceFormations,
   getAnnualStarInPalaceMeaning,
   getAuxiliaryStarInPalaceMeaning,
+  getChangShengPalaceMatrixEntry,
   getDoubleStarInPalaceMeaning,
   getMajorStarInPalaceInterpretation,
   getVcdInPalaceInterpretation,
   type DetectedPalaceFormation,
 } from './kb/index.js';
+import {
+  computeFoundationProfile,
+  computePalaceConnections,
+  computeTuanTrietAnalysis,
+} from './foundationEngine.js';
+import { scoreOverallChart } from './scoringEngine.js';
+import {
+  buildPalaceThreeEraSummary,
+  buildThreeEraTimeline,
+} from './threeEraTimeline.js';
 import { describeZodiacChangShengSynergy } from './palaceLayers.js';
 import type { PalaceData, PalaceKey, ZiWeiChart } from './types.js';
 
@@ -1271,7 +1282,7 @@ function buildRealLifeDomainFocusBlock(
 }
 
 /* ============================================================================
-   MODE 1: 5-PART "ĐỌC LÀ HIỂU NGAY" DEEP PALACE INTERPRETATION (ALL 12 PALACES)
+   MODE 1: 6-STEP DEEP PALACE INTERPRETATION (ALL 12 PALACES — STRICT SCOPE)
 ============================================================================ */
 
 export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: PalaceKey): string {
@@ -1281,13 +1292,40 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
   const elemDyn = analytics.palaceElementDynamics[palaceKey];
   const flight = analytics.flyingStarsByPalace[palaceKey];
   const formations = detectPalaceFormations(chart, palaceKey);
+  const foundation = computeFoundationProfile(chart);
+  const tuanTriet = computeTuanTrietAnalysis(chart);
+  const connections = computePalaceConnections(chart);
+  const palaceThreeEras = buildPalaceThreeEraSummary(chart, palaceKey, analytics.targetYear);
+
+  const palaceLand = foundation.elementOnLandAnalysis.byPalace[palaceKey];
+  const palaceTT = tuanTriet.byPalace[palaceKey];
+  const palaceConn = connections[palaceKey];
+  const changShengCell = getChangShengPalaceMatrixEntry(
+    palace.layeredMeta.changShengStage.name,
+    palaceKey,
+  );
+  const isLaiNhan = foundation.laiNhanPalace.palaceKey === palaceKey;
 
   // Strictly scope Song Tinh resonances to those touching this palace or its direct core axis
   const palaceDoubleStars = analytics.doubleStarResonances.filter(
     (r) => r.activatedPalaceKey === palaceKey || r.natalPalaceKey === palaceKey,
   );
 
-  const part1Lines = buildPalaceQuickSummary(palaceKey, ctx, formations, flight);
+  // Step 1: Tóm tắt trực diện & Định vị Đất của Cung (Ngũ hành Bản Mệnh trên Đất + Con Giáp + 144-cell ChangSheng)
+  const part1Base = buildPalaceQuickSummary(palaceKey, ctx, formations, flight);
+  const part1Lines: string[] = [
+    ...(isLaiNhan
+      ? [
+          `> **Lai Nhân Cung của toàn lá số (${foundation.laiNhanPalace.categoryLabelVi}):** ${foundation.laiNhanPalace.karmaDynamicsVi}`,
+          '',
+        ]
+      : []),
+    ...part1Base,
+    `- **Định vị Can Chi, Con Giáp & Bản Mệnh trên Đất cung:** Cung **${ctx.palaceName}** đóng tại **${palaceLand.stemBranch}** (hành **${palaceLand.landElement}** · Con giáp **${palaceLand.zodiacAnimal}** · **${palaceLand.branchGroupLabel}** · hướng ${palaceLand.branchDirection}). So với Bản Mệnh Nạp Âm hành **${chart.banMenh.element}**: **${palaceLand.banMenhVsLandLabel}** — ${palaceLand.banMenhVsLandDetailVi}`,
+    `- **Đất Vòng Trường Sinh — ${changShengCell.stage} (${palaceLand.changShengEnergyGroup}) tại cung ${ctx.palaceName}:** ${changShengCell.detailedMeaning}`,
+  ];
+
+  // Step 2: Giải mã chi tiết từng sao trong bản cung
   const part2StarLines = buildPerStarResidentBreakdown(palaceKey, palace, ctx, analytics, elemDyn);
   const part2DomainLines = buildRealLifeDomainFocusBlock(
     analytics,
@@ -1295,8 +1333,47 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
     ctx,
     palaceDoubleStars,
   );
-  const part3Lines = buildProjectionAndFormationsBlock(palaceKey, ctx, formations);
-  const part4Lines = buildPalaceAnnualAndPhiTinhBlock(
+
+  // Step 3: Phân tích Tuần – Triệt tại cung (4 states + strictly resident star interactions)
+  const part3TuanTrietLines: string[] = [
+    `- **Trạng thái Tuần – Triệt:** **${palaceTT.statusLabelVi}** (*${palaceTT.netEffectLabelVi}*).`,
+    `- **Nhịp tiền vận – hậu vận:** ${palaceTT.earlyVsLateLifeVi}`,
+  ];
+  if (palaceTT.directTuan || palaceTT.directTriet) {
+    part3TuanTrietLines.push(
+      `- **Tác động đặc thù tại cung ${ctx.palaceName}:** ${palaceTT.palaceSpecificNarrativeVi}`,
+    );
+    for (const inter of palaceTT.starInteractions) {
+      part3TuanTrietLines.push(`- **Tương tác với sao bản cung:** ${inter}`);
+    }
+  }
+  if (palaceTT.projectedFromPalaces.length > 0) {
+    part3TuanTrietLines.push(
+      `- **Ảnh hưởng chiếu từ cung liên đới:** Nhận lực điều tiết gián tiếp từ ${palaceTT.projectedFromPalaces
+        .map(
+          (src) =>
+            `**${src.palaceName}** (${src.stemBranch} · ${src.relationLabel}, có **${src.hasTuan && src.hasTriet ? 'Tuần – Triệt' : src.hasTuan ? 'Tuần' : 'Triệt'}**)`,
+        )
+        .join(', ')}.`,
+    );
+  }
+
+  // Step 4: Kết hợp Tam Phương Tứ Chính, Giáp Cung, Nhị Hợp, Lục Hại & Đại Cách Cục
+  const part4ConnectionsBase = buildProjectionAndFormationsBlock(palaceKey, ctx, formations);
+  const part4Lines: string[] = [...part4ConnectionsBase];
+  if (palaceConn.flankingPatterns.length > 0) {
+    part4Lines.push(
+      `- **Bộ Giáp Cung đặc thù:** ${palaceConn.flankingPatterns
+        .map((fp) => `**${fp.name}** (${fp.nature === 'cat' ? 'cát trợ' : 'áp lực'} — ${fp.detailVi})`)
+        .join(' ')}`,
+    );
+  }
+  part4Lines.push(
+    `- **Liên kết Lục Hại ngầm:** Cung **${palaceConn.lucHai.palaceName}** (${palaceConn.lucHai.stemBranch}) tạo mối tương tác Lục Hại nhẹ với **${ctx.palaceName}** — lưu ý không để biến động hoặc cảm xúc từ mảng **${palaceConn.lucHai.palaceName}** kéo chậm nhịp của cung này.`,
+  );
+
+  // Step 5: Mạch Phi Hóa 2 chiều & Chồng Cung Quá Khứ – Hiện Tại – Vị Lai tại Cung này
+  const part5AnnualPhiLines = buildPalaceAnnualAndPhiTinhBlock(
     analytics,
     palaceKey,
     palace,
@@ -1304,8 +1381,16 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
     flight,
     palaceDoubleStars,
   );
+  const part5Lines: string[] = [
+    ...part5AnnualPhiLines,
+    '',
+    `### Trục Quá Khứ – Hiện Tại – Vị Lai tại cung ${ctx.palaceName}`,
+    `- **Quá Khứ (Nghiệm lý):** ${palaceThreeEras.pastHighlightVi}`,
+    `- **Hiện Tại (${analytics.targetYear}):** ${palaceThreeEras.presentHighlightVi}`,
+    `- **Vị Lai (Mốc sắp tới):** ${palaceThreeEras.futureHighlightVi}`,
+  ];
 
-  // Part 5: Rescue Stars strictly from `coreScopeStars` + Domain-Locked Mitigations
+  // Step 6: Cách Chế Hóa & Hành Động Thực Tế
   const rescueDetailed = ctx.scope.rescueStarsDetailed;
   const mitigationActions = buildDomainSpecificMitigations(
     palaceKey,
@@ -1314,21 +1399,22 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
     palaceDoubleStars,
   );
 
-  const part5Lines: string[] = [
+  const part6Lines: string[] = [
     rescueDetailed.length > 0
       ? `- **Các sao cứu giải thực có trong phạm vi cung:** ${formatScopedOriginList(rescueDetailed, 6)}. Nhóm sao này đóng vai trò điểm tựa giúp làm dịu áp lực sát tinh và mở ra hướng xử lý sáng suốt đúng lúc cần thiết.`
-      : `- **Điểm tựa tự cân bằng:** Tuy phạm vi cung không tập trung nhiều Phúc thiện tinh lớn, nhưng sự điều tiết từ ${ctx.hasTuan || ctx.hasTriet ? `**${ctx.hasTuan && ctx.hasTriet ? 'Tuần – Triệt' : ctx.hasTuan ? 'Tuần' : 'Triệt'}**` : `đất **${ctx.trangSinhStage.name}**`} giúp bạn chủ động giữ nhịp ổn định bằng kỷ luật tự thân.`,
+      : `- **Điểm tựa tự cân bằng:** Tuy phạm vi cung không tập trung nhiều Phúc thiện tinh lớn, nhưng sự điều tiết từ ${ctx.hasTuan || ctx.hasTriet ? `**${ctx.hasTuan && ctx.hasTriet ? 'Tuần – Triệt' : ctx.hasTuan ? 'Tuần' : 'Triệt'}**` : `đất **${changShengCell.stage}**`} giúp bạn chủ động giữ nhịp ổn định bằng kỷ luật tự thân.`,
     ...(elemDyn.hasConflictMediation
       ? [
           `- **Lực thông quan Ngũ hành bản cung:** ${elemDyn.conflictMediations[0].mechanismLabel}, giúp chuyển hóa cọ xát nội tại thành bản lĩnh thực tế.`,
         ]
       : []),
     '',
-    ...mitigationActions.map((act, idx) => `${idx + 1}. ${act}`),
+    ...mitigationActions.slice(0, 3).map((act, idx) => `${idx + 1}. ${act}`),
+    `${Math.min(3, mitigationActions.length) + 1}. **Thuận theo đất Vòng Trường Sinh (${changShengCell.stage} tại ${ctx.palaceName}):** ${changShengCell.practicalAdvice}`,
   ];
 
   const output = [
-    `## 1. Tóm tắt nhanh — Cung ${ctx.palaceName} đang nói điều gì về bạn?`,
+    `## 1. Tóm tắt nhanh & Định vị Đất của Cung ${ctx.palaceName}`,
     '',
     ...part1Lines,
     '',
@@ -1337,36 +1423,43 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
     ...part2StarLines,
     ...part2DomainLines,
     '',
-    `## 3. Sức ảnh hưởng từ các cung chiếu về & Đại Cách Cục`,
+    `## 3. Phân tích Tuần – Triệt tại cung ${ctx.palaceName}`,
     '',
-    ...part3Lines,
+    ...part3TuanTrietLines,
     '',
-    `## 4. Diễn biến năm ${analytics.targetYear} & Mạch Phi Tinh Tứ Hóa`,
+    `## 4. Kết hợp Tam Phương Tứ Chính, Giáp Cung, Nhị Hợp & Đại Cách Cục`,
     '',
     ...part4Lines,
     '',
-    `## 5. Cách ứng xử & Chế hóa thực tế`,
+    `## 5. Mạch Phi Tinh Tứ Hóa & Chồng Cung Quá Khứ – Hiện Tại – Vị Lai`,
     '',
     ...part5Lines,
+    '',
+    `## 6. Cách ứng xử, Chế hóa & Hành động Thực tế`,
+    '',
+    ...part6Lines,
   ].join('\n');
 
   return cleanZiWeiDisplayText(output);
 }
 
 /* ============================================================================
-   MODE 2: 5-BLOCK FULL-CHART SYNTHESIS (TỔNG HỢP TOÀN LÁ SỐ MẠCH LẠC)
+   MODE 2: 8-PART FIXED-ORDER FULL-CHART OVERVIEW (TỔNG QUAN & NỀN TẢNG TOÀN LÁ SỐ)
 ============================================================================ */
 
 export function buildFullChartSynthesisFallbackMarkdown(chart: ZiWeiChart): string {
   const analytics = ensureAnalytics(chart);
   const syn = analytics.chartSynthesisGraph;
   const f = syn.foundation;
+  const overall = scoreOverallChart(chart);
+  const foundation = computeFoundationProfile(chart, overall.overallScore);
+  const tuanTriet = computeTuanTrietAnalysis(chart);
+  const threeEras = buildThreeEraTimeline(chart, analytics.targetYear);
+
   const menhPalace = chart.palaces.find((p) => p.isMenh) ?? chart.palaces[0];
   const menhLm = menhPalace.layeredMeta;
   const menhCtx = analytics.palaceContext.menh;
   const bodyCtx = analytics.palaceContext[f.bodyPalace.palaceKey];
-  const minorLimitPalace = chart.palaces.find((p) => p.layeredMeta.isCurrentMinorLimit);
-  const selectedMonthPalace = chart.palaces.find((p) => p.layeredMeta.isSelectedLunarMonth);
 
   const axisById = new Map(syn.sixAxes.map((ax) => [ax.axisId, ax]));
   const axMenhDi = axisById.get('menh_di')!;
@@ -1376,10 +1469,10 @@ export function buildFullChartSynthesisFallbackMarkdown(chart: ZiWeiChart): stri
   const axPhuTat = axisById.get('phu_tat')!;
   const axHuynhNo = axisById.get('huynh_no')!;
 
-  const topBest = syn.strongestPalaces[0];
-  const secondBest = syn.strongestPalaces[1];
-  const topWeak = syn.weakestPalaces[0];
-  const secondWeak = syn.weakestPalaces[1];
+  const bestScorePalace = overall.palaces.bestPalaces[0];
+  const secondBestScorePalace = overall.palaces.bestPalaces[1];
+  const worstScorePalace = overall.palaces.worstPalaces[0];
+  const secondWorstScorePalace = overall.palaces.worstPalaces[1];
 
   const topVitality = syn.phiTinhConvergence.vitalityHubs[0];
   const topBottleneck = syn.phiTinhConvergence.bottleneckHubs[0];
@@ -1398,112 +1491,121 @@ export function buildFullChartSynthesisFallbackMarkdown(chart: ZiWeiChart): stri
     return `- **${pk.domainTitle}** (*${pk.headlineTag}*): Cơ hội nổi bật ở ${opp}; điểm cần giữ kỷ luật là ${risk}.`;
   });
 
-  const priorities: string[] = [];
-  if (topBest) {
-    const cleanEvidence = topBest.evidenceSummary.replace(/\.\s*$/, '');
-    priorities.push(
-      `**Tận dụng đòn bẩy tại Cung ${topBest.palaceName} (${topBest.branch}):** Đây là cung vững sáng hàng đầu trên lá số (${cleanEvidence}) — hãy đặt trọng tâm phát triển dài hạn xoay quanh lĩnh vực này.`,
-    );
-  }
-  priorities.push(
-    `**Thuận theo bước chuyển Hậu vận tại Cung ${f.bodyPalace.palaceName} (An Thân):** ${f.bodyPalace.strategicMeaning}`,
-  );
-  if (topVitality) {
-    priorities.push(
-      `**Khai thác điểm tụ sinh lực Phi Tinh tại Cung ${topVitality.palaceName}:** Có tới **${topVitality.count} luồng Lộc/Khoa** hội về từ ${topVitality.incomingDetails.slice(0, 3).map((d) => d.sourcePalaceName).join(', ')} — nơi đầu tư công sức dễ gặt hái quả ngọt và gặp quý nhân nhất.`,
-    );
-  }
+  const ln = foundation.laiNhanPalace;
+  const cl = foundation.canLuongProfile;
+  const elLand = foundation.elementOnLandAnalysis;
+
+  const priorities: string[] = [
+    `**Kích hoạt đúng trục Lai Nhân Cung (${ln.palaceName} · ${ln.stemBranch}):** ${ln.practicalGuidanceVi}`,
+    `**Tận dụng đòn bẩy tại Cung Đẹp Nhất — ${bestScorePalace.palaceName} (${bestScorePalace.score}/100 · ${bestScorePalace.tier}):** ${bestScorePalace.positiveFactors.slice(0, 2).join('; ') || bestScorePalace.shortAdvice}.`,
+    `**Gia cố mắt xích cần lưu tâm nhất — ${worstScorePalace.palaceName} (${worstScorePalace.score}/100 · ${worstScorePalace.tier}):** ${worstScorePalace.shortAdvice}`,
+    `**Thuận theo bước chuyển Hậu vận tại Cung An Thân (${f.bodyPalace.palaceName}):** ${f.bodyPalace.strategicMeaning}`,
+  ];
   if (topBottleneck) {
     priorities.push(
-      `**Chủ động tháo gỡ điểm nghẽn tại Cung ${topBottleneck.palaceName} (và Cung ${topWeak?.palaceName ?? topBottleneck.palaceName}):** Vì **${topBottleneck.count} mũi tên Hóa Kỵ** từ ${topBottleneck.incomingDetails.slice(0, 3).map((d) => d.sourcePalaceName).join(', ')} đổ về đây, hãy đặt nguyên tắc phòng ngừa rõ ràng đúng với phương diện **${analytics.palaceContext[topBottleneck.palaceKey].domainLens.domainTitle.toLowerCase()}**.`,
-    );
-  }
-  const topDouble = analytics.doubleStarResonances[0];
-  if (topDouble) {
-    const dsKb = getDoubleStarInPalaceMeaning(topDouble.pairName, topDouble.activatedPalaceKey);
-    priorities.push(
-      `**Ứng tượng trọng điểm năm ${analytics.targetYear} (${topDouble.pairName} tại Cung ${topDouble.activatedPalaceName}):** ${dsKb.mitigation || topDouble.mitigationAdvice}`,
+      `**Tháo gỡ điểm tụ Hóa Kỵ toàn bàn tại Cung ${topBottleneck.palaceName}:** Có **${topBottleneck.count} mũi tên Hóa Kỵ** từ ${topBottleneck.incomingDetails.slice(0, 3).map((d) => d.sourcePalaceName).join(', ')} hội về — hãy thiết lập nguyên tắc quản trị rủi ro rõ ràng tại đây.`,
     );
   }
 
   const output = [
-    `## 1. Chân dung Cốt lõi & Quỹ đạo Mệnh – Thân`,
+    `## 1. Khung Nền Bản Mệnh (Âm Dương · Mệnh – Cục · Mệnh trên Đất)`,
     '',
-    `Lá số của **${chart.input.fullName || 'Mệnh chủ'}** (${chart.yinYangGender}, **${f.amDuongLy}**) dựng trên nền tảng **${f.cucMenhSummary.replace(/\.\)$/, ')')}**. ${f.menhChuSummary}; ${f.thanChuSummary}.`,
+    `Lá số của **${chart.input.fullName || 'Mệnh chủ'}** (${chart.yinYangGender}, năm sinh **${chart.pillars.year.label}**, Bản Mệnh **${chart.banMenh.name}** hành **${chart.banMenh.element}**, Cục **${chart.cuc.name}** hành **${chart.cuc.element}**) được định hình trên 3 lớp nền tảng:`,
+    `- **Âm Dương (${foundation.amDuongAnalysis.label}):** ${foundation.amDuongAnalysis.explanationVi}`,
+    `- **Quan hệ Mệnh – Cục (${foundation.menhCucAnalysis.label}):** ${foundation.menhCucAnalysis.explanationVi}`,
+    `- **Mệnh trên Đất Địa Chi & Vòng Trường Sinh:** Cung Mệnh đóng tại **${elLand.menhStemBranch}** (hành **${elLand.menhLandElement}** · **${elLand.menhZodiacAnimal}** · **${elLand.menhBranchGroupLabel}**), tạo thế **${elLand.menhLandRelationLabel}** — ${elLand.menhLandExplanationVi} Đồng thời theo Vòng Trường Sinh của Cục, Mệnh đứng trên đất **${elLand.menhChangShengStage}** (*${elLand.menhChangShengEnergyGroup}*): ${elLand.menhChangShengMeaningVi}`,
+    `- **Cốt cách bản cung Mệnh:** ${formatPalaceActiveMajors(menhCtx)}. ${patternLine}`,
     '',
-    `- **Cốt cách bản cung Mệnh (${menhCtx.stem} ${menhCtx.branch}, hành ${menhCtx.element} · ${menhLm.zodiacLabel} · ${menhLm.branchGroupLabel}):** ${formatPalaceActiveMajors(menhCtx)} kết hợp đất **${menhCtx.trangSinhStage.name}** (${menhLm.changShengStage.energyGroup} · ${menhCtx.trangSinhStage.meaningVi.replace(/\.\s*$/, '')}). ${patternLine}`,
-    `- **Quỹ đạo Hậu vận tại Cung An Thân — ${f.bodyPalace.headline}:** Cung **${bodyCtx.palaceName} (${bodyCtx.branch})** mang ${formatPalaceActiveMajors(bodyCtx)}. ${f.bodyPalace.midLifeShift} ${f.bodyPalace.strategicMeaning}`,
-    `- **Vị trí điều tiết Tuần – Triệt toàn bàn:** **Tuần Trung** án ngữ trục ${boldList(f.tuanPalaces, 2)} (điều hòa bền bỉ suốt đời); **Triệt Lộ** án ngữ trục ${boldList(f.trietPalaces, 2)} (tạo bước ngoặt rèn bản lĩnh tự lập rõ ở tiền vận trước tuổi 30).`,
+    `## 2. Chủ Mệnh, Chủ Thân & Cung An Thân`,
     '',
-    `## 2. Điểm Sáng Lớn Nhất (Cung Đẹp Nhất) & Mắt Xích Cần Lưu Tâm (Cung Yếu Nhất)`,
+    `- **Mệnh Chủ (${foundation.menhChuDetail.starName} · ${foundation.menhChuDetail.derivedRuleVi}):** ${foundation.menhChuDetail.evaluationVi}`,
+    `- **Thân Chủ (${foundation.thanChuDetail.starName} · ${foundation.thanChuDetail.derivedRuleVi}):** ${foundation.thanChuDetail.evaluationVi}`,
+    `- **Cung An Thân (Quỹ đạo nửa đời sau — ${f.bodyPalace.headline}):** An Thân tại **${bodyCtx.palaceName} (${bodyCtx.stem} ${bodyCtx.branch})** mang ${formatPalaceActiveMajors(bodyCtx)}. ${f.bodyPalace.midLifeShift} ${overall.menhThanBalance.explanationVi}`,
     '',
-    `### Điểm sáng lớn nhất (Đòn bẩy cuộc đời)`,
-    `- **Cung ${topBest.palaceName} (${topBest.branch}) — ${topBest.headline}:** ${topBest.evidenceSummary}`,
-    ...(secondBest
-      ? [`- **Cung ${secondBest.palaceName} (${secondBest.branch}) — ${secondBest.headline}:** ${secondBest.evidenceSummary}`]
+    `## 3. Lai Nhân Cung & Gốc Nghiệp Duyên Tứ Hóa`,
+    '',
+    `- **Định vị Lai Nhân Cung:** **Cung ${ln.palaceName} (${ln.stemBranch})** — xác định theo Thiên Can năm sinh **${chart.pillars.year.stem}** (áp dụng nghiêm ngặt quy tắc loại trừ 2 cung Tý và Sửu).`,
+    `- **Phân loại cách cục:** **${ln.categoryLabelVi}** — ${ln.lifeOriginThemeVi} ${ln.karmaDynamicsVi}`,
+    `- **Liên kết 4 sao Sinh Niên Tứ Hóa:** ${ln.transformationLinkSummaryVi}`,
+    `- **Gợi ý ứng dụng trục Lai Nhân:** ${ln.practicalGuidanceVi}`,
+    '',
+    `## 4. Cân Lượng (Cân Xương Tính Số Viên Thiên Cang)`,
+    '',
+    `- **Tổng trọng lượng:** **${cl.label}** (*${cl.tierLabel}*) = Năm ${cl.breakdown.yearLabel} (${(cl.breakdown.yearChi / 10).toFixed(1)}L) + Tháng ${cl.breakdown.lunarMonth} ÂL (${(cl.breakdown.monthChi / 10).toFixed(1)}L) + Ngày ${cl.breakdown.lunarDay} ÂL (${(cl.breakdown.dayChi / 10).toFixed(1)}L) + Giờ ${cl.breakdown.hourBranch} (${(cl.breakdown.hourChi / 10).toFixed(1)}L).`,
+    `- **Bài thơ cổ:** *"${cl.classicalPoemVi}"*`,
+    `- **Diễn giải đời thường:** ${cl.plainMeaningVi} *(Tiền vận: ${cl.lifePhases.earlyLife} Trung vận: ${cl.lifePhases.midLife} Hậu vận: ${cl.lifePhases.lateLife})*`,
+    `- **Đối chiếu với Lá Số Tử Vi:** ${cl.comparisonWithZiWeiVi} *(${cl.disclaimerVi})*`,
+    '',
+    `## 5. Bức Tranh Tuần – Triệt Toàn Bàn`,
+    '',
+    `- **Vị trí án ngữ:** ${tuanTriet.summaryVi}`,
+    `- **Cung được Tuần – Triệt cứu giải / chế sát:** ${
+      tuanTriet.salvagedPalaces.length > 0
+        ? tuanTriet.salvagedPalaces.map((x) => `**${x.palaceName}** (${x.reasonVi})`).join('; ')
+        : 'Các cung dính Tuần–Triệt chủ yếu mang sắc thái điều tiết nhịp độ thay vì cứu sát trực diện.'
+    }`,
+    `- **Cung bị Tuần – Triệt kìm nhịp phát sớm (tiền vận vs hậu vận):** ${
+      tuanTriet.constrainedPalaces.length > 0
+        ? tuanTriet.constrainedPalaces.map((x) => `**${x.palaceName}** (${x.reasonVi})`).join('; ')
+        : 'Không có cung chính tinh cực sáng bị cắt ngang quá gắt; nhịp tiến triển thiên về bền bỉ.'
+    }`,
+    '',
+    `## 6. Tổng Hợp Kết Hợp Các Cung, Tam Phương Tứ Chính & Bản Đồ Phi Tinh`,
+    '',
+    `- **Điểm Tổng Thể Lá Số:** **${overall.overallScore}/100 (${overall.tier})** — ${overall.pillars.map((pl) => `${pl.shortLabel}: **${pl.score}đ**`).join(' · ')}.`,
+    `- **Cung Đẹp Nhất (Đòn bẩy cuộc đời):** **${bestScorePalace.palaceName} (${bestScorePalace.score}/100 · ${bestScorePalace.tier})**${secondBestScorePalace ? ` và **${secondBestScorePalace.palaceName} (${secondBestScorePalace.score}/100)**` : ''} — ${bestScorePalace.positiveFactors.slice(0, 2).join('; ') || 'nội lực vững sáng'}.`,
+    `- **Cung Cần Lưu Tâm Nhất:** **${worstScorePalace.palaceName} (${worstScorePalace.score}/100 · ${worstScorePalace.tier})**${secondWorstScorePalace ? ` và **${secondWorstScorePalace.palaceName} (${secondWorstScorePalace.score}/100)**` : ''} — ${worstScorePalace.negativeFactors.slice(0, 2).join('; ') || worstScorePalace.shortAdvice}.`,
+    '',
+    `### Liên kết 6 Trục Đối Cung & 4 Cụm Tam Hợp Lớn`,
+    `- **Cụm Mệnh – Tài – Quan (Bản lĩnh · Tiền bạc · Sự nghiệp):** ${axQuanPhu.title} (*${axQuanPhu.dynamicLabel}*) — ${axQuanPhu.axisNarrativeVi}`,
+    `- **Cụm Phúc – Di – Phu (Tinh thần · Xã hội · Hôn nhân):** ${axTaiPhuc.title} (*${axTaiPhuc.dynamicLabel}*) — ${axTaiPhuc.axisNarrativeVi} | ${axMenhDi.title}: ${axMenhDi.axisNarrativeVi}`,
+    `- **Cụm Điền – Tật – Huynh (Nhà cửa · Sức khỏe · Kho tiền mặt):** ${axDienTu.title} (*${axDienTu.dynamicLabel}*) — ${axDienTu.axisNarrativeVi}`,
+    `- **Cụm Phụ – Tử – Nô (Trưởng bối · Con cái · Quan hệ hợp tác):** ${axPhuTat.title} (*${axPhuTat.dynamicLabel}*) — ${axPhuTat.axisNarrativeVi} | ${axHuynhNo.title}: ${axHuynhNo.axisNarrativeVi}`,
+    '',
+    `### Bản đồ Điểm tụ Phi Tinh Toàn Bàn`,
+    ...(topVitality
+      ? [
+          `- **Điểm tụ Lộc / Khoa mạnh nhất:** Cung **${topVitality.palaceName} (${topVitality.branch})** hội tụ **${topVitality.count} luồng Lộc/Khoa** từ ${topVitality.incomingDetails.map((d) => `${d.sourcePalaceName} (${d.transformation} ${d.starName})`).join(', ')}.`,
+        ]
+      : []),
+    ...(topBottleneck
+      ? [
+          `- **Điểm nghẽn Hóa Kỵ cần gỡ:** Cung **${topBottleneck.palaceName} (${topBottleneck.branch})** nhận **${topBottleneck.count} mũi tên Hóa Kỵ** từ ${topBottleneck.incomingDetails.map((d) => `${d.sourcePalaceName} (${d.starName})`).join(', ')}.`,
+        ]
       : []),
     '',
-    `### Mắt xích cần lưu tâm nhất (Cung dễ hụt hơi)`,
-    `- **Cung ${topWeak.palaceName} (${topWeak.branch}) — ${topWeak.headline}:** ${topWeak.evidenceSummary}`,
-    ...(secondWeak
-      ? [`- **Cung ${secondWeak.palaceName} (${secondWeak.branch}) — ${secondWeak.headline}:** ${secondWeak.evidenceSummary}`]
-      : []),
+    `## 7. Luận Giải Quá Khứ – Hiện Tại – Vị Lai`,
     '',
-    `## 3. Liên kết 6 Trục Đối Cung & 3 Cụm Đời Sống`,
+    `### Quá Khứ (Nghiệm lý dòng đời)`,
+    `- ${threeEras.pastEras.summaryVi}`,
+    ...threeEras.pastEras.pastMajorPeriods.slice(-3).map((d) => `- ${d.decadeClimateVi}`),
+    ...threeEras.pastEras.standoutVerificationYears.map(
+      (v) => `- **Mốc nghiệm lý ${v.year} (${v.yearPillarLabel}, ${v.lunarAge} tuổi):** ${v.verificationCueVi} *(Dấu hiệu: ${v.signals.slice(0, 3).join('; ')})*`,
+    ),
     '',
-    `Cả 12 cung liên thông chặt chẽ thành 3 cụm đời sống và 6 trục đối cung bổ trợ – kéo đẩy nhau:`,
-    '',
-    `### Cụm 1 — Sự nghiệp, Tiền bạc & Tích sản (Mệnh ↔ Quan Lộc ↔ Tài Bạch ↔ Huynh Đệ ↔ Điền Trạch)`,
-    `- **${axQuanPhu.title} (${axQuanPhu.dynamicLabel}):** ${axQuanPhu.axisNarrativeVi}`,
-    `- **${axTaiPhuc.title} (${axTaiPhuc.dynamicLabel}):** ${axTaiPhuc.axisNarrativeVi}`,
-    `- **${axHuynhNo.title} (${axHuynhNo.dynamicLabel}):** ${axHuynhNo.axisNarrativeVi}`,
-    '',
-    `### Cụm 2 — Tình cảm, Gia đạo & Tinh thần (Phu Thê ↔ Phúc Đức ↔ Phụ Mẫu ↔ Tử Tức)`,
-    `- **${axDienTu.title} (${axDienTu.dynamicLabel}):** ${axDienTu.axisNarrativeVi}`,
-    `- **${axPhuTat.title} (${axPhuTat.dynamicLabel}):** ${axPhuTat.axisNarrativeVi}`,
-    '',
-    `### Cụm 3 — Xã hội, Quan hệ & Sức khỏe (Thiên Di ↔ Nô Bộc ↔ Tật Ách)`,
-    `- **${axMenhDi.title} (${axMenhDi.dynamicLabel}):** ${axMenhDi.axisNarrativeVi}`,
-    '',
-    `## 4. Bản đồ Phi Tinh Toàn Bàn`,
-    '',
-    `Tổng hợp toàn bộ 48 mũi tên Phi Tinh từ Thiên Can 12 cung chỉ rõ đâu là điểm tụ sinh lực và đâu là nút thắt lặp lại cần gỡ:`,
-    '',
-    `### Điểm tụ Lộc / Khoa (Đòn bẩy sinh lực nên ưu tiên)`,
-    ...syn.phiTinhConvergence.vitalityHubs.map((h, idx) => {
-      const sources = h.incomingDetails
-        .map((d) => `${d.sourcePalaceName} (${d.transformation} ${d.starName})`)
-        .join(', ');
-      const tails = [
-        'đóng vai trò đòn bẩy sinh cơ hội, quý nhân và giá trị tích lũy rõ rệt nhất trên toàn bàn.',
-        'tạo dòng năng lượng nuôi dưỡng ổn định, rất thuận để đầu tư thời gian và nguồn lực bền bỉ.',
-        'mang lại điểm tựa tinh thần lẫn sự hanh thông đáng kể khi bạn chủ động kích hoạt đúng nhịp.',
-      ];
-      return `- Cung **${h.palaceName} (${h.branch})** hội tụ **${h.count} luồng Lộc/Khoa** từ ${sources} — ${tails[idx % tails.length]}`;
-    }),
-    '',
-    `### Điểm tụ Kỵ / Xung Kỵ (Điểm nghẽn lặp lại cần chủ động gỡ)`,
-    ...syn.phiTinhConvergence.bottleneckHubs.map((h, idx) => {
-      const sources = h.incomingDetails
-        .map((d) => `${d.sourcePalaceName} (${d.transformation} ${d.starName})`)
-        .join(', ');
-      const tails = [
-        'là nơi áp lực từ nhiều phương diện dễ dồn tụ thành nút thắt lặp lại, cần ưu tiên lập ranh giới phòng ngừa sớm.',
-        'thường đòi hỏi sự kiên nhẫn và trao đổi minh bạch hơn bình thường để hóa giải hiểu lầm hoặc chậm trễ.',
-        'nhắc bạn giữ nhịp điều tiết chừng mực để áp lực ngoại cảnh không ảnh hưởng dây chuyền sang các cung liên đới.',
-      ];
-      return `- Cung **${h.palaceName} (${h.branch})** nhận **${h.count} mũi tên Hóa Kỵ** từ ${sources} — ${tails[idx % tails.length]}`;
-    }),
-    '',
-    `## 5. Tổng hợp Vận Hạn Năm ${analytics.targetYear} (4 Trụ Cột) & Ưu Tiên Hành Động`,
-    '',
-    `Trong năm **${analytics.targetYear} (${chart.annualLayer.yearPillar.label}, ${chart.annualLayer.lunarAge} tuổi âm)** · **Tháng ${chart.annualLayer.targetLunarMonth} Âm lịch (${chart.annualLayer.viewLunarMonthPillar.label})** — **${menhLm.activeMajorPeriodName}**, **Lưu Thái Tuế** tại cung **${chart.annualLayer.luuThaiTuePalaceName}**, **Tiểu Vận** tại cung **${minorLimitPalace ? `${minorLimitPalace.palaceName} (${minorLimitPalace.branch})` : '—'}** và **Lưu Nguyệt tháng đang xem** đóng tại cung **${selectedMonthPalace ? `${selectedMonthPalace.palaceName} (${selectedMonthPalace.branch})` : '—'}** — bức tranh 4 trụ cột vận trình như sau:`,
+    `### Hiện Tại (Năm ${threeEras.presentEra.year} · ${threeEras.presentEra.yearPillarLabel} · Tháng ${threeEras.presentEra.lunarMonth} ÂL)`,
+    `- ${threeEras.presentEra.focusSummaryVi}`,
     ...annualFourPillarsLines,
     '',
-    `### 3–5 Đầu việc ưu tiên cụ thể`,
+    `### Vị Lai (5–10 Năm Tới, Đại Vận Kế Tiếp & Hậu Vận)`,
+    `- ${threeEras.futureEras.summaryVi}`,
+    ...threeEras.futureEras.topOpportunityYears.slice(0, 2).map(
+      (op) => `- **Năm cơ hội ${op.year} (${op.yearPillarLabel} · ${op.overallScore}/100):** ${op.guidanceVi}`,
+    ),
+    ...threeEras.futureEras.topCautionYears.slice(0, 2).map(
+      (ca) => `- **Năm cần phòng thủ ${ca.year} (${ca.yearPillarLabel} · ${ca.overallScore}/100):** ${ca.guidanceVi}`,
+    ),
+    ...(threeEras.futureEras.nextMajorPeriod
+      ? [`- **Bước ngoặt Đại Vận kế tiếp:** ${threeEras.futureEras.nextMajorPeriod.outlookVi}`]
+      : []),
+    `- **Bức tranh Hậu Vận dài hạn:** ${threeEras.futureEras.lateLifeOutlook.summaryVi}`,
+    '',
+    `## 8. Định Hướng Tổng Thể & Chiến Lược Ứng Xử`,
+    '',
     ...priorities.slice(0, 5).map((p, idx) => `${idx + 1}. ${p}`),
   ].join('\n');
 
+  void menhLm;
   return cleanZiWeiDisplayText(output);
 }
 

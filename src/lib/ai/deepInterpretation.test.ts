@@ -196,8 +196,9 @@ describe('Stage 3 — Deep Palace (5-block) & Annual Pillar (4-component) Interp
       chart: sampleChart2027,
       palaceKey: 'menh',
     });
-    expect(fallbackPalace.content).toContain('## 1. Tóm tắt nhanh — Cung Mệnh đang nói điều gì về bạn?');
-    expect(fallbackPalace.content).toContain('## 5. Cách ứng xử & Chế hóa thực tế');
+    expect(fallbackPalace.content).toContain('## 1. Tóm tắt nhanh & Định vị Đất của Cung Mệnh');
+    expect(fallbackPalace.content).toContain('## 3. Phân tích Tuần – Triệt tại cung Mệnh');
+    expect(fallbackPalace.content).toContain('## 6. Cách ứng xử, Chế hóa & Hành động Thực tế');
 
     const fallbackLove = await runOfflineSmartRagSynthesis({
       mode: 'annual_pillar',
@@ -214,7 +215,7 @@ describe('Stage 3 — Deep Palace (5-block) & Annual Pillar (4-component) Interp
   it('enforces server-side templates in api/_lib/ziweiPromptTemplates.ts while keeping exactly 1 serverless entrypoint in api/', () => {
     const palacePrompt = resolveServerSystemPrompt('', 'palace_deep');
     expect(palacePrompt).toContain('CHẾ ĐỘ 1 — LUẬN GIẢI CHUYÊN SÂU TỪNG CUNG');
-    expect(palacePrompt).toContain('## 5. Cách ứng xử & Chế hóa thực tế');
+    expect(palacePrompt).toContain('## 6. Cách ứng xử, Chế hóa & Hành động Thực tế');
 
     const lovePrompt = resolveServerSystemPrompt('', 'annual_pillar', 'love');
     expect(lovePrompt).toContain('CHẾ ĐỘ 2 — LUẬN GIẢI VẬN HẠN LƯU NIÊN');

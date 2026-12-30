@@ -768,7 +768,6 @@ function compileExpandedZiWeiRagCorpus(): ZiWeiDeepRagEntry[] {
       chunks.push({
         id: `zw-kb-cs-${stripDiacritics(stage).toLowerCase().replace(/\s+/g, '_')}-${pKey}`,
         topic: `Vòng Trường Sinh: đất ${stage} tại cung ${pName}`,
-        star: stage,
         stars: [stage],
         palace: pName,
         palaceKey: pKey,

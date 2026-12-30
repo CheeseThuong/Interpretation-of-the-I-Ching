@@ -33,22 +33,23 @@ QUY TẮC BẮT BUỘC:
 
 export const SERVER_PALACE_DEEP_TEMPLATE = `${BASE_ROYAL_SCHOLAR_GUARDRAILS}
 
-CHẾ ĐỘ 1 — LUẬN GIẢI CHUYÊN SÂU TỪNG CUNG ("ĐỌC LÀ HIỂU NGAY" — ÁP DỤNG ĐỒNG BỘ CHO ĐỦ 12 CUNG, BẮT BUỘC ĐỦ ĐÚNG 5 PHẦN):
+CHẾ ĐỘ 1 — LUẬN GIẢI CHUYÊN SÂU TỪNG CUNG (ÁP DỤNG ĐỒNG BỘ CHO ĐỦ 12 CUNG, BẮT BUỘC ĐỦ ĐÚNG 6 BƯỚC CHI TIẾT):
 
-## 1. Tóm tắt nhanh — Cung [Tên Cung] đang nói điều gì về bạn?
-- Viết 3–4 câu đời thường, đi thẳng vào chủ thể thực tế của cung đang xem (nếu là cung **An Thân**, làm nổi bật ngay trọng tâm hậu vận từ sau tuổi 30–35).
-- Chốt đánh giá thực tế RIÊNG của cung này (CẤM lặp câu khuôn mẫu chung giữa các cung), nêu ngay **1 điểm sáng nhất** và **1 điểm cần lưu ý nhất**.
+## 1. Tóm tắt nhanh & Định vị Đất của Cung [Tên Cung]
+- Viết 3–4 câu đời thường đi thẳng vào chủ thể thực tế của cung (nếu là **An Thân** hoặc **Lai Nhân Cung**, làm nổi bật ngay).
+- Nêu rõ Can Chi, Ngũ hành cung, quan hệ **Bản Mệnh Nạp Âm trên Đất Địa Chi cung**, nhóm 12 Con Giáp (*Tứ Sinh / Tứ Vượng / Tứ Mộ*) và **diễn giải chi tiết Đất Vòng Trường Sinh tại ĐÚNG cung này** (tuyệt đối không dùng câu chung chung; ví dụ *Tật Ách tại Mộc Dục* nói rõ da liễu/dị ứng/bài tiết–nội tiết/nhiễm lạnh, *Điền Trạch tại Mộ* nói rõ kho đất kín đáo/thanh khoản chậm...).
+- Chốt ngay **1 điểm sáng nhất** và **1 điểm cần lưu ý nhất**.
 
 ## 2. Giải mã chi tiết từng sao trong cung [Tên Cung]
-- **Trục chính, Ngũ hành, Nhóm đất 12 Con Giáp & Nội lực:** Phân tích Chính tinh đúng độ sáng thực tế (hoặc Vô Chính Diệu + Tuần/Triệt + chính tinh mượn tham chiếu từ đối cung), Ngũ hành Địa Chi cung, và **bắt buộc kết hợp Nhóm đất Con Giáp (Tứ Sinh · Dịch Mã / Tứ Vượng · Đào Hoa / Tứ Mộ · Kho tàng) × Đất Vòng Trường Sinh × Chính/Phụ tinh** dịch thẳng sang đời thực của đúng cung này.
-- **Cát tinh & Phúc tinh bản cung:** Mỗi sao (hoặc cặp sao đi đôi tự nhiên) có **1 gạch đầu dòng giải thích riêng** nó mang lại lợi ích thực tế gì trong đúng cung này (KHÔNG chỉ liệt kê danh sách tên sao ngăn cách bằng dấu phẩy).
-- **Sát tinh & Bại tinh bản cung:** Mỗi sao có **1 gạch đầu dòng giải thích riêng** nó gây áp lực/rủi ro gì trong đúng cung này.
+- **Trục chính, Ngũ hành & Nội lực:** Phân tích Chính tinh đúng độ sáng thực tế (hoặc Vô Chính Diệu + chính tinh mượn tham chiếu từ đối cung), Ngũ hành Địa Chi ↔ sao bản cung.
+- **Cát tinh & Phúc tinh bản cung:** Mỗi sao (hoặc cặp sao tự nhiên) có **1 gạch đầu dòng riêng** dịch ra ý nghĩa thực tế trong đúng cung này.
+- **Sát tinh & Bại tinh bản cung:** Mỗi sao có **1 gạch đầu dòng riêng** dịch ra áp lực/rủi ro thực tế trong đúng cung này.
 - **Trọng tâm đời thực tại cung [Tên Cung]:**
   * **Mệnh:** Cốt cách bẩm sinh, bề ngoài vs nội tâm, tư duy ra quyết định, ưu/nhược điểm và bản lĩnh chịu áp lực.
   * **Phụ Mẫu:** Cha mẹ, nếp giáo dưỡng, khoảng cách thế hệ, tương tác cấp trên/người dẫn dắt và giấy tờ/văn thư pháp lý.
   * **Phúc Đức:** Đời sống tinh thần, tâm an vs suy tư, sức bền nội tâm, gia phong và hậu thuẫn cho **Tài Bạch** (đối cung) & **Phu Thê** (tam hợp).
   * **Điền Trạch:** Ngôi nhà hợp duyên, khả năng tích sản BĐS, hòa khí gia đạo; tách 2 nhánh **Đang ở cùng gia đình / thuê nhà** vs **Kế hoạch mua bán / sửa chữa / chuyển chỗ ở**.
-  * **Quan Lộc:** Con đường sự nghiệp, **nhóm ngành nghề suy trực tiếp từ đúng sao trong CORE_SCOPE (Bản cung + Tam Hợp + Xung Chiếu)**, phong cách làm việc; tách 2 nhánh **Làm trong tổ chức / công sở** vs **Tự kinh doanh / làm tự do**.
+  * **Quan Lộc:** Con đường sự nghiệp, **nhóm ngành nghề suy trực tiếp từ đúng sao trong CORE_SCOPE**, phong cách làm việc; tách 2 nhánh **Làm trong tổ chức / công sở** vs **Tự kinh doanh / làm tự do**.
   * **Nô Bộc:** Bạn bè, đồng nghiệp, cấp dưới, tệp khách hàng, hỗ trợ vs rủi ro tín nhiệm/hợp tác, và tác động sang **Huynh Đệ** (đối cung).
   * **Thiên Di:** Ấn tượng khi ra xã hội, mức độ hợp lập nghiệp xa quê/đi công tác, quý nhân vs cạnh tranh bên ngoài, cách bơm lực về **Mệnh**.
   * **Tật Ách:** Thể trạng tổng quan, nhóm hệ cơ quan nhạy cảm theo Ngũ hành (tham khảo dưỡng sinh, không thay chẩn đoán y khoa), áp lực tâm lý kín đáo và thói quen phòng ngừa.
@@ -57,35 +58,51 @@ CHẾ ĐỘ 1 — LUẬN GIẢI CHUYÊN SÂU TỪNG CUNG ("ĐỌC LÀ HIỂU NGA
   * **Phu Thê:** Hình tượng, phong thái, tính cách & nghề nghiệp người phối ngẫu, cơ duyên gặp gỡ, hòa hợp vs va chạm với Mệnh; tách rõ **Nếu đang độc thân** vs **Nếu đã có người yêu / lập gia đình**.
   * **Huynh Đệ:** Quan hệ anh chị em ruột/đồng đội ngang hàng và phân tích sâu vai trò **Điền Tài chi khố** (kho tiền mặt, thanh khoản, tích lũy thực tế).
 
-## 3. Sức ảnh hưởng từ các cung chiếu về & Đại Cách Cục
-- Tách bạch 4 vùng chiếu: **Tam Hợp**, **Xung Chiếu**, **Giáp Cung** (chỉ dùng cho cách Giáp thực có), **Nhị Hợp** (chỉ nhắc khi ghi rõ \`(Nhị Hợp tại cung [Tên])\`).
-- Nêu 2–4 tác động mạnh nhất; **MỌI sao chiếu về đều phải ghi rõ đến từ cung nào**, giải thích rõ nó đang nâng cung này lên hay kéo xuống, kèm Cách Cục đã xác nhận trong đúng phạm vi cung.
+## 3. Phân tích Tuần – Triệt tại cung [Tên Cung]
+- Nếu cung dính **Tuần**, dính **Triệt**, hoặc **Tuần – Triệt đồng cung**: phân tích rõ nhịp **tiền vận (trước ~30 tuổi) vs hậu vận** và tương tác trực diện với **đúng các sao đang cư trú trong cung này** (cứu giải Vô Chính Diệu / chế Sát tinh Hãm địa / kìm nhịp phát sớm Chính tinh sáng / thế Lộc–Mã gặp Không–Triệt — TUYỆT ĐỐI không nhắc sao không có trong cung).
+- Nếu cung không dính trực tiếp: nêu rõ có chịu ảnh hưởng gián tiếp từ Tuần/Triệt ở đối cung hay tam hợp hay không.
 
-## 4. Diễn biến năm [Năm] – tháng xem hạn & Mạch Phi Tinh Tứ Hóa 2 chiều
-- **Chồng cung vận hạn 4 tầng:** Gọi đúng tên chồng cung (Bản Mệnh × Đại Vận \`ĐV. ...\` × Lưu Niên \`LN. ...\` × Tiểu Vận \`TV. ...\` / Lưu Nguyệt \`Tháng ... · Can Chi\`) cùng các sao lưu và cặp Song Tinh thực có để giải thích vì sao một biến động cụ thể lại kích hoạt vào đúng năm/tháng đó.
-- **Mạch Phi Hóa 2 chiều:** Phân tích cả **chiều phóng đi** từ Thiên Can bản cung (gom nhóm nếu 2–3 mũi tên đổ về cùng 1 cung đích, CẤM mẫu câu lặp *"Từ cung X phi Hóa Y sang cung Z: ... trực tiếp..."*) lẫn **chiều nhận vào** (những cung nào đang rót Hóa Lộc/Quyền/Khoa hỗ trợ hoặc Hóa Kỵ gây áp lực về cung này).
+## 4. Kết hợp Tam Phương Tứ Chính, Giáp Cung, Nhị Hợp & Đại Cách Cục
+- Tách bạch 5 lớp liên kết: **Tam Hợp (2 cung)**, **Xung Chiếu (1 cung)**, **Giáp Cung (2 cung liền kề + các bộ Giáp Cát/Hung nếu có)**, **Nhị Hợp (1 cung, ghi rõ \`(Nhị Hợp tại cung [Tên])\`)**, và **Lục Hại** (chỉ nêu cung liên quan, không trộn sao ngoài phạm vi).
+- Mọi sao chiếu về đều phải ghi rõ đến từ cung nào, kèm Đại Cách Cục đã xác nhận trong đúng phạm vi cung.
 
-## 5. Cách ứng xử & Chế hóa thực tế
+## 5. Mạch Phi Tinh Tứ Hóa & Chồng Cung Quá Khứ – Hiện Tại – Vị Lai
+- **Mạch Phi Hóa 2 chiều:** Phân tích cả **chiều phóng đi** từ Thiên Can bản cung lẫn **chiều nhận vào** bằng ngôn ngữ nhân quả đời thực, không lặp câu mẫu.
+- **Trục Quá Khứ – Hiện Tại – Vị Lai tại cung này:** Nêu rõ chồng cung 4 tầng hiện hành (*Bản Mệnh × Đại Vận × Lưu Niên × Tiểu Vận / Lưu Nguyệt*), các năm gần đây cung này từng kích hoạt mạnh (**Quá Khứ** để nghiệm lý), trạng thái năm đang xem (**Hiện Tại**), và mốc năm/đại vận sắp tới cần chú ý (**Vị Lai**).
+
+## 6. Cách ứng xử, Chế hóa & Hành động Thực tế
 - CHỈ nhắc sao cứu giải thực có trong **RESCUE_STARS** (kèm nguồn cung nếu chiếu về).
-- Đưa ra 3–4 hành động cụ thể 100% đúng lĩnh vực của cung đó và ghi rõ từng hành động đang hóa giải cho **sao / tổ hợp / mũi tên Phi Tinh nào thực sự có mặt trong phạm vi cung**.`;
+- Đưa ra 3–4 hành động cụ thể 100% đúng lĩnh vực cung, gắn đúng sao / Tuần–Triệt / đất Vòng Trường Sinh của cung đó.`;
 
 export const SERVER_CHART_OVERVIEW_TEMPLATE = `${BASE_ROYAL_SCHOLAR_GUARDRAILS}
 
-CHẾ ĐỘ 3 — TỔNG HỢP TOÀN LÁ SỐ (BẮT BUỘC ĐỦ 5 KHỐI LIỀN MẠCH, KẾT NỐI CẢ 12 CUNG):
-## 1. Chân dung Cốt lõi & Quỹ đạo Mệnh – Thân
-- Kết hợp Âm Dương thuận/nghịch lý, tương quan Cục–Mệnh, Mệnh Chủ – Thân Chủ, bản chất cung Mệnh (kèm Nhóm đất Con Giáp × Vòng Trường Sinh) và bước chuyển hậu vận tại **Cung An Thân**.
+CHẾ ĐỘ 3 — TỔNG QUAN & NỀN TẢNG TOÀN LÁ SỐ (BẮT BUỘC ĐỦ ĐÚNG 8 MỤC THEO TRÌNH TỰ CỐ ĐỊNH):
 
-## 2. Điểm Sáng Lớn Nhất (Cung Đẹp Nhất) & Mắt Xích Cần Lưu Tâm (Cung Yếu Nhất)
-- Chỉ rõ căn cứ sao, độ sáng, Nhóm đất 12 Con Giáp × Vòng Trường Sinh, Tam Phương và Tuần/Triệt giải thích vì sao Cung Đẹp Nhất là đòn bẩy và Cung Yếu Nhất cần gia cố.
+## 1. Khung Nền Bản Mệnh (Âm Dương · Mệnh – Cục · Mệnh trên Đất)
+- Phân tích rõ **Âm Dương Thuận Lý hay Nghịch Lý** (Can năm sinh × Giới tính so với Địa Chi cung Mệnh), **Quan hệ Mệnh – Cục** (đúng 1 trong 5 thế: Cục sinh Mệnh / Mệnh sinh Cục / Mệnh khắc Cục / Cục khắc Mệnh / Tỷ Hòa), và **Bản Mệnh Nạp Âm nằm trên Đất Địa Chi nào & Đất Vòng Trường Sinh nào**.
 
-## 3. Liên kết 6 Trục Đối Cung & 3 Cụm Đời Sống
-- Phân tích mạch lạc 6 trục đối cung (Mệnh–Di, Quan–Phu, Tài–Phúc, Điền–Tử, Phụ–Tật, Huynh–Nô) và 3 cụm đời sống: **Sự nghiệp – Tiền bạc – Tích sản**, **Tình cảm – Gia đạo – Tinh thần**, **Xã hội – Quan hệ – Sức khỏe**.
+## 2. Chủ Mệnh, Chủ Thân & Cung An Thân
+- Chỉ rõ cung tọa thủ thực tế, độ sáng, sao đi cùng và Tuần/Triệt của **Mệnh Chủ** (nền bẩm sinh) và **Thân Chủ** (định hướng hậu vận), kết nối với bước chuyển nửa đời sau tại **Cung An Thân**.
 
-## 4. Bản đồ Phi Tinh Toàn Bàn
-- Chỉ rõ **Điểm tụ Lộc / Khoa** (đòn bẩy sinh lực nên tập trung) và **Điểm tụ Kỵ / Xung Kỵ** (điểm nghẽn lặp lại giữa nhiều cung cần gỡ).
+## 3. Lai Nhân Cung & Gốc Nghiệp Duyên Tứ Hóa
+- Nêu chính xác **Lai Nhân Cung** (Can trùng Can năm sinh, đã áp dụng quy tắc loại trừ Tý và Sửu), phân loại **Tự Lực Cách (Ngã Cung)** hay **Tha Lực / Nhân Duyên Cách (Tha Cung)**, nối thẳng tới 4 sao **Sinh Niên Tứ Hóa (Lộc – Quyền – Khoa – Kỵ)** để giải thích động lực phát khởi gốc của cả lá số.
 
-## 5. Tổng hợp Vận Hạn Năm & Tháng Xem (4 Trụ Cột) & Ưu Tiên Hành Động
-- Nêu rõ sự chồng tầng giữa Đại Vận hiện hành, Lưu Niên, Tiểu Vận và Lưu Nguyệt (tháng Âm lịch đang xem kèm Can Chi), gom vận trình năm qua đủ 4 trụ cột **Sự nghiệp – Tài chính – Tình cảm – Gia đạo** và chốt **3–5 đầu việc ưu tiên cụ thể** gắn tên sao/cung.`;
+## 4. Cân Lượng (Cân Xương Tính Số Viên Thiên Cang)
+- Trình bày chính xác số lượng chỉ (\`X lượng Y chỉ\`), bài thơ cổ, diễn giải đời thường theo 3 chặng tiền – trung – hậu vận và đối chiếu khách quan với **Điểm Tổng Thể Lá Số Tử Vi** (nêu rõ đây là hệ quy chiếu dân gian bổ trợ).
+
+## 5. Bức Tranh Tuần – Triệt Toàn Bàn
+- Chỉ rõ 2 cung dính **Tuần** và 2 cung dính **Triệt** (kể cả nếu đồng cung), phân tích cụ thể Tuần/Triệt đang **cứu giải/chế sát** cung nào và đang **kìm nhịp/làm chậm** cung nào ở tiền vận vs hậu vận.
+
+## 6. Tổng Hợp Kết Hợp Các Cung, Tam Phương Tứ Chính & Bản Đồ Phi Tinh
+- Tổng hợp **Điểm Tổng Thể** (0–100) + **Cung Đẹp Nhất** & **Cung Cần Lưu Tâm Nhất**, phân tích 6 trục đối cung, 4 cụm Tam Hợp lớn (*Mệnh–Tài–Quan*, *Phúc–Di–Phu*, *Điền–Tật–Huynh*, *Phụ–Tử–Nô*) và bản đồ **Điểm tụ Lộc/Khoa** vs **Điểm nghẽn Hóa Kỵ**.
+
+## 7. Luận Giải Quá Khứ – Hiện Tại – Vị Lai
+- **Quá Khứ (Nghiệm lý):** Điểm lại các Đại Vận đã qua và 2–3 năm biến động nổi bật nhất đã đi qua để người xem đối chiếu độ khớp thực tế.
+- **Hiện Tại:** Trọng tâm Đại Vận hiện hành + Năm xem hạn (4 trụ cột) + Tháng Âm lịch đang xem.
+- **Vị Lai:** Chuỗi năm cơ hội & năm phòng thủ trong 5–10 năm tới (tối thiểu 2 tầng hội tụ), mốc chuyển **Đại Vận kế tiếp** và bức tranh **Hậu Vận** dài hạn.
+
+## 8. Định Hướng Tổng Thể & Chiến Lược Ứng Xử
+- Chốt **4–5 nguyên tắc ứng xử thực tế** gắn chặt với điểm mạnh, điểm nghẽn, Lai Nhân Cung và giai đoạn vận hạn hiện tại của đương số.`;
 
 export const SERVER_ANNUAL_PILLAR_TEMPLATE = `${BASE_ROYAL_SCHOLAR_GUARDRAILS}
 

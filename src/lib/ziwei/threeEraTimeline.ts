@@ -340,7 +340,7 @@ export function buildThreeEraTimeline(
     currentChart.palaces.find((p) => p.layeredMeta.isSelectedLunarMonth) ??
     currentChart.palaces[0];
 
-  const presentFocusSummaryVi = `Năm ${safeCurrentYear} (${presentYearPoint.yearPillarLabel}, ${currentAge} tuổi mụ) nằm trong ${activeDecade ? `Đại Vận ${activeDecade.stemBranch} tại cung ${activeDecade.palaceName} (${activeDecade.startAge}–${activeDecade.endAge} tuổi)` : 'giai đoạn hiện hành'}. Lưu Thái Tuế đóng tại ${presentYearPoint.luuThaiTuePalaceName}, Tiểu Vận tại ${presentYearPoint.tieuHanPalaceName}, và Tháng ${activeMonthNum} ÂL (${currentChart.annualLayer.viewLunarMonthPillar.label}) kích hoạt cung ${activeMonthPalace.palaceName}. Điểm tổng vận năm đạt ${presentYearPoint.overallScore}/100 (${presentYearPoint.milestoneTag}).`;
+  const presentFocusSummaryVi = `Năm ${safeCurrentYear} (${presentYearPoint.yearPillarLabel}, ${currentAge} tuổi mụ) nằm trong ${activeDecade ? `Đại Vận ${activeDecade.stemBranch} tại cung ${activeDecade.palaceName} (${activeDecade.startAge}–${activeDecade.endAge} tuổi)` : 'giai đoạn hiện hành'}. Lưu Thái Tuế đóng tại ${presentYearPoint.luuThaiTuePalaceName}, Tiểu Vận tại ${presentYearPoint.tieuHanPalaceName}, và Tháng ${activeMonthNum} Âm lịch (${currentChart.annualLayer.viewLunarMonthPillar.label}) kích hoạt cung ${activeMonthPalace.palaceName}. Điểm tổng vận năm đạt ${presentYearPoint.overallScore}/100 (${presentYearPoint.milestoneTag}).`;
 
   // 3. VỊ LAI (Next 10 Years > currentYear + Next Major Period + Hậu Vận)
   const futureStart = Math.min(2100, safeCurrentYear + 1);
@@ -466,7 +466,7 @@ export function buildPalaceThreeEraSummary(
     const yp = yc.palaces.find((p) => p.palaceKey === palaceKey);
     if (!yp) continue;
     const reasons: string[] = [];
-    if (yp.layeredMeta.isAnnualNatalPalace) reasons.push('Lưu Thái Tuế trực nhập');
+    if (yp.layeredMeta.isAnnualNatalPalace) reasons.push('trực nhập hạn Lưu Niên (LN. Mệnh)');
     if (yp.layeredMeta.isCurrentMinorLimit) reasons.push('Tiểu Vận đóng tại cung');
     if (yp.layeredMeta.annualTransformations.length > 0) {
       reasons.push(
@@ -486,7 +486,7 @@ export function buildPalaceThreeEraSummary(
     const yp = yc.palaces.find((p) => p.palaceKey === palaceKey);
     if (!yp) continue;
     const reasons: string[] = [];
-    if (yp.layeredMeta.isAnnualNatalPalace) reasons.push('Lưu Thái Tuế trực nhập');
+    if (yp.layeredMeta.isAnnualNatalPalace) reasons.push('trực nhập hạn Lưu Niên (LN. Mệnh)');
     if (yp.layeredMeta.isCurrentMinorLimit) reasons.push('Tiểu Vận đi qua');
     if (yp.layeredMeta.isCurrentMajorPeriod && yc.annualLayer.lunarAge === yp.majorPeriodStartAge) {
       reasons.push('bắt đầu Đại Vận 10 năm');

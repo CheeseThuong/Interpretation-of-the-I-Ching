@@ -288,14 +288,14 @@ describe('Comprehensive 12-Palace, 6-Layer KB, Hybrid RAG & Scope Isolation Veri
       }
 
       const p1 = md.match(/## 1\. Tóm tắt nhanh[\s\S]*?(?=## 2\.)/)?.[0]?.trim() ?? '';
-      const p5 = md.match(/## 5\. Cách ứng xử[\s\S]*$/)?.[0]?.trim() ?? '';
+      const p6 = md.match(/## 6\. Cách ứng xử[\s\S]*$/)?.[0]?.trim() ?? '';
       expect(p1.length).toBeGreaterThan(100);
-      expect(p5.length).toBeGreaterThan(120);
+      expect(p6.length).toBeGreaterThan(120);
       part1Summaries.set(pk, p1);
-      part5Remedies.set(pk, p5);
+      part5Remedies.set(pk, p6);
     }
 
-    // All 12 Part 1 summaries and all 12 Part 5 remedy blocks must be 100% unique
+    // All 12 Part 1 summaries and all 12 Step 6 remedy blocks must be 100% unique
     expect(new Set(part1Summaries.values()).size).toBe(12);
     expect(new Set(part5Remedies.values()).size).toBe(12);
 
@@ -303,21 +303,26 @@ describe('Comprehensive 12-Palace, 6-Layer KB, Hybrid RAG & Scope Isolation Veri
     const dienTrachMd = buildDeepPalaceFallbackMarkdown(chart, 'dien_trach');
     expect(dienTrachMd).not.toMatch(/chiến lược thông minh thay vì dốc sức/i);
 
-    // Verify all 12 palace display names appear in their own headings
+    // Verify all 12 palace display names appear in their own headings across all 6 steps
     for (const pk of ALL_TWELVE_PALACES) {
       const md = buildDeepPalaceFallbackMarkdown(chart, pk);
-      expect(md).toContain(`## 1. Tóm tắt nhanh — Cung ${PALACE_DISPLAY_NAME[pk]}`);
+      expect(md).toContain(`## 1. Tóm tắt nhanh & Định vị Đất của Cung ${PALACE_DISPLAY_NAME[pk]}`);
       expect(md).toContain(`## 2. Giải mã chi tiết từng sao trong cung ${PALACE_DISPLAY_NAME[pk]}`);
+      expect(md).toContain(`## 3. Phân tích Tuần – Triệt tại cung ${PALACE_DISPLAY_NAME[pk]}`);
+      expect(md).toContain('## 6. Cách ứng xử, Chế hóa & Hành động Thực tế');
     }
   });
 
-  it('6. Verifies Full-Chart Synthesis 5 cohesive blocks (including 4 Annual Pillars) + Server Prompt Newline Preservation + Single Vercel Entrypoint', () => {
+  it('6. Verifies Full-Chart Synthesis 8 cohesive sections (including Lai Nhan, Can Luong, Tuan-Triet, 3 Eras & 4 Annual Pillars) + Single Vercel Entrypoint', () => {
     const synthesisMd = buildFullChartSynthesisFallbackMarkdown(chart);
-    expect(synthesisMd).toContain('## 1. Chân dung Cốt lõi & Quỹ đạo Mệnh – Thân');
-    expect(synthesisMd).toContain('## 2. Điểm Sáng Lớn Nhất (Cung Đẹp Nhất) & Mắt Xích Cần Lưu Tâm (Cung Yếu Nhất)');
-    expect(synthesisMd).toContain('## 3. Liên kết 6 Trục Đối Cung & 3 Cụm Đời Sống');
-    expect(synthesisMd).toContain('## 4. Bản đồ Phi Tinh Toàn Bàn');
-    expect(synthesisMd).toContain('## 5. Tổng hợp Vận Hạn Năm 2026 (4 Trụ Cột) & Ưu Tiên Hành Động');
+    expect(synthesisMd).toContain('## 1. Khung Nền Bản Mệnh (Âm Dương · Mệnh – Cục · Mệnh trên Đất)');
+    expect(synthesisMd).toContain('## 2. Chủ Mệnh, Chủ Thân & Cung An Thân');
+    expect(synthesisMd).toContain('## 3. Lai Nhân Cung & Gốc Nghiệp Duyên Tứ Hóa');
+    expect(synthesisMd).toContain('## 4. Cân Lượng (Cân Xương Tính Số Viên Thiên Cang)');
+    expect(synthesisMd).toContain('## 5. Bức Tranh Tuần – Triệt Toàn Bàn');
+    expect(synthesisMd).toContain('## 6. Tổng Hợp Kết Hợp Các Cung, Tam Phương Tứ Chính & Bản Đồ Phi Tinh');
+    expect(synthesisMd).toContain('## 7. Luận Giải Quá Khứ – Hiện Tại – Vị Lai');
+    expect(synthesisMd).toContain('## 8. Định Hướng Tổng Thể & Chiến Lược Ứng Xử');
     expect(synthesisMd).toContain('Thân cư Thiên Di');
     expect(synthesisMd).toContain('Sự nghiệp');
     expect(synthesisMd).toContain('Tài chính');
