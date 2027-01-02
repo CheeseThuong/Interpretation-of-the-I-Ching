@@ -1,4 +1,14 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import {
   Award,
   BookMarked,
@@ -6,13 +16,11 @@ import {
   Calendar,
   CalendarCheck,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Clock,
-  Command,
   Compass,
   Download,
   FileText,
+  FolderOpen,
   History,
   Image as ImageIcon,
   Keyboard,
@@ -27,11 +35,13 @@ import {
   Save,
   Scale,
   ShieldCheck,
+  SlidersHorizontal,
   Star,
   Sun,
   Trash2,
   UserCheck,
   Users,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -182,8 +192,9 @@ const BRANCH_RING_GRID: Record<number, { row: number; col: number }> = {
 
 const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPage }) => {
   const vnNow = useMemo(() => getVietnamCurrentYearMonth(), []);
+  const [, startTransition] = useTransition();
   const [profiles, setProfiles] = useState<StoredProfileRecord[]>(() => listProfilesSync());
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(() => {
     try {
       return localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
@@ -221,6 +232,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
   const [fullscreenChart, setFullscreenChart] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('studio');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [displayPopoverOpen, setDisplayPopoverOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
@@ -228,6 +240,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
   const [chatFocusSignal, setChatFocusSignal] = useState(0);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const displayPopoverRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -242,28 +255,46 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
     return () => mq.removeEventListener?.('change', sync);
   }, []);
 
+  // Listen to Header ⌘K quick command button event
   useEffect(() => {
-    if (!exportMenuOpen) return;
+    const onOpenCmd = () => {
+      setShortcutsHelpOpen(false);
+      setCommandPaletteOpen(true);
+    };
+    window.addEventListener('chudich:open-command-palette', onOpenCmd);
+    return () => window.removeEventListener('chudich:open-command-palette', onOpenCmd);
+  }, []);
+
+  useEffect(() => {
+    if (!exportMenuOpen && !displayPopoverOpen) return;
     const handleOutside = (ev: MouseEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(ev.target as Node)) {
+      if (exportMenuOpen && exportMenuRef.current && !exportMenuRef.current.contains(ev.target as Node)) {
         setExportMenuOpen(false);
+      }
+      if (
+        displayPopoverOpen &&
+        displayPopoverRef.current &&
+        !displayPopoverRef.current.contains(ev.target as Node)
+      ) {
+        setDisplayPopoverOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [exportMenuOpen]);
+  }, [exportMenuOpen, displayPopoverOpen]);
 
+  // Clean visual default: core stars + Tứ Hóa + Tuần/Triệt + Đại Vận; overlays & SVG links opt-in to keep stars unobstructed
   const [displayOptions, setDisplayOptions] = useState<ChartDisplayOptions>({
-    showLinks: true,
+    showLinks: false,
     showMinorStars: true,
     showSixHarmony: false,
     showFlanking: false,
     showAnnualLayer: true,
     showTuHoaBadges: true,
     showMajorPeriodLayer: true,
-    showAnnualPalaceLayer: true,
-    showMinorLimitLayer: true,
-    showLunarMonthLayer: true,
+    showAnnualPalaceLayer: false,
+    showMinorLimitLayer: false,
+    showLunarMonthLayer: false,
     showFlyingStarsLayer: false,
     zoomScale: 1,
   });
@@ -302,6 +333,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
       return null;
     }
   }, [activeInput]);
+
+  // Deferred chart reference for heavy analytical tabs to maintain crisp INP while stepping years/months
+  const deferredChart = useDeferredValue(activeChart);
 
   const persistActiveId = (id: string | null) => {
     setActiveProfileId(id);
@@ -380,7 +414,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
       const currentYear = activeInput.targetYear ?? vnNow.viewYear;
       const nextYear = Math.max(1900, Math.min(2100, currentYear + delta));
       const updated = { ...activeInput, targetYear: nextYear };
-      setActiveInput(updated);
+      startTransition(() => {
+        setActiveInput(updated);
+      });
       if (activeProfileId) {
         const compiled = calculateZiWeiChart(updated);
         void upsertProfile({
@@ -398,7 +434,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
       if (!activeInput) return;
       const clamped = Math.max(1900, Math.min(2100, Math.round(year)));
       const updated = { ...activeInput, targetYear: clamped };
-      setActiveInput(updated);
+      startTransition(() => {
+        setActiveInput(updated);
+      });
       if (activeProfileId) {
         const compiled = calculateZiWeiChart(updated);
         void upsertProfile({
@@ -416,7 +454,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
       if (!activeInput) return;
       const clamped = Math.max(1, Math.min(12, Math.round(month)));
       const updated = { ...activeInput, targetMonth: clamped };
-      setActiveInput(updated);
+      startTransition(() => {
+        setActiveInput(updated);
+      });
       if (activeProfileId) {
         const compiled = calculateZiWeiChart(updated);
         void upsertProfile({
@@ -444,7 +484,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
         nextYear = Math.min(2100, curYear + 1);
       }
       const updated = { ...activeInput, targetYear: nextYear, targetMonth: nextMonth };
-      setActiveInput(updated);
+      startTransition(() => {
+        setActiveInput(updated);
+      });
       if (activeProfileId) {
         const compiled = calculateZiWeiChart(updated);
         void upsertProfile({
@@ -461,7 +503,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
     if (!activeInput) return;
     const now = getVietnamCurrentYearMonth();
     const updated = { ...activeInput, targetYear: now.viewYear, targetMonth: now.viewLunarMonth };
-    setActiveInput(updated);
+    startTransition(() => {
+      setActiveInput(updated);
+    });
     if (activeProfileId) {
       const compiled = calculateZiWeiChart(updated);
       void upsertProfile({
@@ -480,7 +524,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
         setHourCompareBase(base);
       }
       if (offsetCanhGio === 0) {
-        setActiveInput({ ...activeInput, hour: base.hour, minute: base.minute });
+        startTransition(() => {
+          setActiveInput({ ...activeInput, hour: base.hour, minute: base.minute });
+        });
         setHourCompareBase(null);
         return;
       }
@@ -488,7 +534,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
       const targetBranch = (baseBranch + offsetCanhGio + 12) % 12;
       const canhInfo = CANH_GIO_LIST.find((c) => c.branchIdx === targetBranch);
       const nextHour = canhInfo ? canhInfo.representativeHour : (base.hour + offsetCanhGio * 2 + 24) % 24;
-      setActiveInput({ ...activeInput, hour: nextHour, minute: 0 });
+      startTransition(() => {
+        setActiveInput({ ...activeInput, hour: nextHour, minute: 0 });
+      });
     },
     [activeInput, hourCompareBase],
   );
@@ -505,8 +553,10 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
           ...preset,
         },
       };
-      setActiveInput(updated);
-      setSelectedStar(null);
+      startTransition(() => {
+        setActiveInput(updated);
+        setSelectedStar(null);
+      });
       if (activeProfileId) {
         const compiled = calculateZiWeiChart(updated);
         void upsertProfile({
@@ -527,9 +577,12 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
   const handleSelectProfileQuick = useCallback((prof: StoredProfileRecord) => {
     persistActiveId(prof.id);
     setEditingProfileId(null);
-    setActiveInput(prof.input);
+    startTransition(() => {
+      setActiveInput(prof.input);
+    });
     setHourCompareBase(null);
     setIsFormOpen(false);
+    setProfileDrawerOpen(false);
     setCandidateHours(null);
     setSelectedPalaceKey('menh');
     setSelectedStar(null);
@@ -615,12 +668,14 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
   );
 
   const toggleChartLayerShortcut = useCallback((layer: ChartLayerShortcutKey) => {
-    setDisplayOptions((prev) => {
-      if (layer === 'major') return { ...prev, showMajorPeriodLayer: !prev.showMajorPeriodLayer };
-      if (layer === 'annual') return { ...prev, showAnnualPalaceLayer: !prev.showAnnualPalaceLayer };
-      if (layer === 'minor') return { ...prev, showMinorLimitLayer: !prev.showMinorLimitLayer };
-      if (layer === 'monthly') return { ...prev, showLunarMonthLayer: !prev.showLunarMonthLayer };
-      return { ...prev, showFlyingStarsLayer: !prev.showFlyingStarsLayer };
+    startTransition(() => {
+      setDisplayOptions((prev) => {
+        if (layer === 'major') return { ...prev, showMajorPeriodLayer: !prev.showMajorPeriodLayer };
+        if (layer === 'annual') return { ...prev, showAnnualPalaceLayer: !prev.showAnnualPalaceLayer };
+        if (layer === 'minor') return { ...prev, showMinorLimitLayer: !prev.showMinorLimitLayer };
+        if (layer === 'monthly') return { ...prev, showLunarMonthLayer: !prev.showLunarMonthLayer };
+        return { ...prev, showFlyingStarsLayer: !prev.showFlyingStarsLayer };
+      });
     });
   }, []);
 
@@ -639,6 +694,8 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
         setCommandPaletteOpen(false);
         setShortcutsHelpOpen(false);
         setExportMenuOpen(false);
+        setDisplayPopoverOpen(false);
+        setProfileDrawerOpen(false);
       },
       onPrevYear: activeChart ? () => updateTargetYear(-1) : undefined,
       onNextYear: activeChart ? () => updateTargetYear(1) : undefined,
@@ -672,788 +729,779 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
     [activeChart],
   );
 
-  const quickYearChips = useMemo(
-    () => [
-      vnNow.viewYear - 1,
-      vnNow.viewYear,
-      vnNow.viewYear + 1,
-      vnNow.viewYear + 2,
-      vnNow.viewYear + 3,
-    ],
-    [vnNow.viewYear],
-  );
-
   const editingProfile = editingProfileId
     ? profiles.find((p) => p.id === editingProfileId) ?? null
     : null;
+  const activeProfileRecord = activeProfileId
+    ? profiles.find((p) => p.id === activeProfileId) ?? null
+    : null;
+  const panelChart = deferredChart ?? activeChart;
+
+  const activeExtraLayerCount =
+    Number(Boolean(displayOptions.showLinks)) +
+    Number(Boolean(displayOptions.showAnnualPalaceLayer)) +
+    Number(Boolean(displayOptions.showMinorLimitLayer)) +
+    Number(Boolean(displayOptions.showLunarMonthLayer)) +
+    Number(Boolean(displayOptions.showFlyingStarsLayer)) +
+    Number(Boolean(displayOptions.showSixHarmony)) +
+    Number(Boolean(hourCompareBase));
 
   return (
-    <div className="fade-in mx-auto w-[min(1440px,calc(100%-24px))] py-6 md:py-8">
-      <div className="flex flex-col gap-5 lg:flex-row">
-        {/* Collapsible Left Sidebar: Full CRUD Profiles synced via IndexedDB */}
-        <aside
-          className={cn(
-            'oriental-card shrink-0 transition-all',
-            sidebarOpen ? 'w-full lg:w-[270px]' : 'w-full lg:w-[52px]',
-          )}
-        >
-          <div className="flex items-center justify-between border-b border-border p-3">
-            {sidebarOpen && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-gold-soft uppercase">
-                <History className="size-3.5" />
-                Hồ Sơ Đã Lưu ({profiles.length})
+    <div className="fade-in min-w-0">
+      {isFormOpen || !activeChart ? (
+        <div className="mx-auto w-[min(1100px,calc(100%-20px))] py-5 sm:w-[min(1100px,calc(100%-32px))] md:py-7">
+          {profiles.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-gold/70 bg-card-soft/70 px-3.5 py-2.5 text-xs">
+              <span className="text-muted-foreground">
+                Bạn đang có <strong className="text-foreground">{profiles.length} hồ sơ</strong> đã lưu đồng bộ trên thiết bị này.
               </span>
-            )}
-            <button
-              type="button"
-              onClick={() => setSidebarOpen((v) => !v)}
-              aria-label={sidebarOpen ? 'Thu gọn thanh bên' : 'Mở rộng thanh bên'}
-              className="rounded-lg p-1.5 text-muted-foreground hover:bg-card-soft hover:text-foreground"
-            >
-              {sidebarOpen ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}
-            </button>
-          </div>
-
-          {sidebarOpen && (
-            <div className="space-y-3 p-3">
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingProfileId(null);
-                  setActiveInput(null);
-                  persistActiveId(null);
-                  setCandidateHours(null);
-                  setIsFormOpen(true);
-                  setSavedNotice(null);
-                }}
-                className="w-full justify-start bg-primary text-xs text-primary-foreground"
+              <button
+                type="button"
+                onClick={() => setProfileDrawerOpen(true)}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border-gold bg-card px-3 font-semibold text-foreground transition-colors hover:border-gold hover:bg-accent"
               >
-                <Plus className="mr-1.5 size-3.5" />
-                Lập lá số mới
-              </Button>
+                <FolderOpen className="size-3.5 text-gold-soft" />
+                Mở danh sách Hồ sơ ({profiles.length})
+              </button>
+            </div>
+          )}
 
-              {profiles.length === 0 ? (
-                <p className="m-0 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-                  Chưa có hồ sơ nào. Lập lá số để hệ thống tự động lưu đầy đủ thông tin và đồng bộ lịch sử trên thiết bị này.
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {profiles.map((prof) => {
-                    const isActive = activeProfileId === prof.id && !isFormOpen;
+          <NatalChartForm
+            key={editingProfileId ?? 'new-chart'}
+            initialInput={activeInput ?? undefined}
+            editingLabel={editingProfile?.label}
+            onCancelEdit={
+              activeInput
+                ? () => {
+                    setEditingProfileId(null);
+                    setIsFormOpen(false);
+                  }
+                : undefined
+            }
+            onSubmit={(inp, cands) => void handleCreateOrUpdateSubmit(inp, cands)}
+          />
+        </div>
+      ) : (
+        <>
+          {/* TIER 2: Single Unified Sticky Control Bar (<= 52px, sticky top-0, NEVER overlaps Thiên Bàn) */}
+          <div
+            data-testid="ziwei-unified-control-bar"
+            className="sticky top-0 z-30 border-b border-border-gold/75 bg-background/95 backdrop-blur-md"
+          >
+            <div className="mx-auto flex min-h-[52px] w-[min(1600px,calc(100%-16px))] flex-wrap items-center justify-between gap-2 py-1.5 sm:w-[min(1600px,calc(100%-32px))] sm:flex-nowrap">
+              {/* Left: Profile Drawer Trigger */}
+              <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setProfileDrawerOpen(true)}
+                  aria-label="Mở danh sách hồ sơ lá số đã lưu"
+                  className="inline-flex min-h-[40px] max-w-[200px] items-center gap-1.5 rounded-lg border border-border-gold/80 bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-gold hover:bg-accent/60 sm:min-h-[36px] sm:max-w-[220px]"
+                >
+                  <FolderOpen className="size-3.5 shrink-0 text-gold-soft" />
+                  <span className="truncate">
+                    {activeProfileRecord?.label || activeChart.input.fullName || 'Hồ sơ'}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-accent px-1.5 py-[1px] text-[10px] font-bold text-gold-soft">
+                    {profiles.length}
+                  </span>
+                  <ChevronDown className="size-3 shrink-0 opacity-65" />
+                </button>
+              </div>
+
+              {/* Center: Single Unified Temporal Control (Year + Lunar Month + Today) */}
+              <div className="toolbar-scroll-x order-3 w-full items-center gap-1.5 sm:order-2 sm:w-auto sm:justify-center">
+                <div className="inline-flex shrink-0 items-center rounded-lg border border-border bg-card">
+                  <button
+                    type="button"
+                    onClick={() => updateTargetYear(-1)}
+                    aria-label="Lùi 1 năm xem hạn"
+                    title="Lùi 1 năm ([)"
+                    className="inline-flex min-h-[38px] min-w-[36px] items-center justify-center rounded-l-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
+                  >
+                    ←
+                  </button>
+                  <select
+                    aria-label="Chọn bất kỳ năm xem hạn"
+                    value={activeChart.annualLayer.targetYear}
+                    onChange={(e) => setExactTargetYear(Number(e.target.value))}
+                    className="min-h-[38px] w-auto cursor-pointer border-0 bg-transparent px-1.5 py-0 text-base font-bold text-primary outline-none sm:min-h-[34px] sm:text-xs"
+                  >
+                    {Array.from(
+                      { length: lifespanBounds.maxYear - lifespanBounds.minYear + 1 },
+                      (_, i) => lifespanBounds.minYear + i,
+                    ).map((yr) => {
+                      const age = yr - activeChart.lunarDate.year + 1;
+                      return (
+                        <option key={yr} value={yr} className="bg-card text-foreground">
+                          {yr} · {getYearPillar(yr).label} ({age}t)
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => updateTargetYear(1)}
+                    aria-label="Tiến 1 năm xem hạn"
+                    title="Tiến 1 năm (])"
+                    className="inline-flex min-h-[38px] min-w-[36px] items-center justify-center rounded-r-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
+                  >
+                    →
+                  </button>
+                </div>
+
+                <select
+                  aria-label="Chọn Tháng Âm lịch xem hạn"
+                  value={activeChart.annualLayer.targetLunarMonth}
+                  onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
+                  className="min-h-[38px] w-auto shrink-0 cursor-pointer rounded-lg border border-border bg-card px-2 py-0 text-base font-semibold text-foreground sm:min-h-[34px] sm:text-xs"
+                >
+                  {Array.from({ length: 12 }, (_, idx) => {
+                    const m = idx + 1;
+                    const branchIdx = (m + 1) % 12;
+                    const pillar = getMonthPillarFromBranch(
+                      activeChart.annualLayer.yearPillar.stemIdx,
+                      branchIdx,
+                    );
                     return (
-                      <div
-                        key={prof.id}
-                        className={cn(
-                          'flex items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs transition-colors',
-                          isActive
-                            ? 'border-gold bg-accent/65 font-semibold'
-                            : 'border-border bg-card-soft/50 hover:border-gold',
-                        )}
-                      >
+                      <option key={m} value={m} className="bg-card text-foreground">
+                        Th{m} ÂL · {pillar.label}
+                      </option>
+                    );
+                  })}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={jumpToToday}
+                  title="Quay về Năm & Tháng hiện tại (T)"
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent/65 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground sm:min-h-[34px]"
+                >
+                  <RotateCcw className="size-3" />
+                  <span>Hôm nay</span>
+                </button>
+              </div>
+
+              {/* Right: Consolidated [Hiển thị & Tùy chọn] Popover + [Xuất & In] Dropdown + Desktop Expand */}
+              <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3">
+                {/* Display & Options Popover */}
+                <div ref={displayPopoverRef} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={displayPopoverOpen}
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      setDisplayPopoverOpen((v) => !v);
+                    }}
+                    className={cn(
+                      'inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:min-h-[36px]',
+                      displayPopoverOpen
+                        ? 'border-gold bg-accent text-foreground'
+                        : 'border-border bg-card text-foreground hover:border-gold',
+                    )}
+                  >
+                    <SlidersHorizontal className="size-3.5 text-gold-soft" />
+                    <span className="hidden md:inline">Hiển thị &amp; Tùy chọn</span>
+                    <span className="md:hidden">Hiển thị</span>
+                    {activeExtraLayerCount > 0 && (
+                      <span className="rounded-full bg-primary px-1.5 py-[1px] text-[10px] font-bold text-primary-foreground">
+                        {activeExtraLayerCount}
+                      </span>
+                    )}
+                    <ChevronDown className="size-3 opacity-65" />
+                  </button>
+
+                  {displayPopoverOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Hiển thị và tùy chọn lá số"
+                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(344px,calc(100vw-20px))] space-y-3 rounded-xl border border-border-gold bg-card p-3.5 text-xs shadow-2xl"
+                    >
+                      {/* School Preset + Integrity Badge */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold tracking-wider text-gold-soft uppercase">
+                            Trường phái &amp; Độ sáng
+                          </span>
+                          {activeChart.validationReport && (
+                            <span
+                              title={`Kiểm định: ${activeChart.validationReport.totalChecksRun} tiêu chí`}
+                              className="inline-flex items-center gap-1 rounded-md border border-border-gold bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-gold-soft"
+                            >
+                              <ShieldCheck className="size-3" />
+                              {activeChart.validationReport.overallStatus === 'PASS'
+                                ? 'Đạt chuẩn'
+                                : 'Lưu ý'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-card-soft p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchSchoolPreset('nam_phai')}
+                            aria-pressed={activeChart.ruleConfig.brightnessTable === 'nam_phai'}
+                            className={cn(
+                              'min-h-[36px] rounded-md px-2 text-xs font-semibold transition-colors',
+                              activeChart.ruleConfig.brightnessTable === 'nam_phai'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            Nam Phái
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchSchoolPreset('toan_thu')}
+                            aria-pressed={activeChart.ruleConfig.brightnessTable === 'toan_thu'}
+                            className={cn(
+                              'min-h-[36px] rounded-md px-2 text-xs font-semibold transition-colors',
+                              activeChart.ruleConfig.brightnessTable === 'toan_thu'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            Toàn Thư
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Birth-Hour Quick Compare (-2h / Gốc / +2h) */}
+                      {activeInput && (
+                        <div className="space-y-1.5 border-t border-border/70 pt-2.5">
+                          <div className="flex items-center gap-1 text-[11px] font-bold tracking-wider text-gold-soft uppercase">
+                            <Clock className="size-3" />
+                            Khảo giờ sinh (±2h)
+                          </div>
+                          <div className="grid grid-cols-3 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => shiftBirthHourQuick(-1)}
+                              className="min-h-[36px] rounded-lg border border-border bg-card-soft px-2 text-[11px] font-medium text-foreground hover:border-gold"
+                            >
+                              ← Giờ trước
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => shiftBirthHourQuick(0)}
+                              className={cn(
+                                'min-h-[36px] rounded-lg border px-2 text-[11px] font-semibold',
+                                hourCompareBase
+                                  ? 'border-cinnabar/55 bg-cinnabar-soft/50 text-cinnabar-text'
+                                  : 'border-border-gold bg-accent/65 text-foreground',
+                              )}
+                            >
+                              Giờ {activeChart.pillars.hour.branch}
+                              {hourCompareBase ? ' (Gốc)' : ''}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => shiftBirthHourQuick(1)}
+                              className="min-h-[36px] rounded-lg border border-border bg-card-soft px-2 text-[11px] font-medium text-foreground hover:border-gold"
+                            >
+                              Giờ sau →
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Display Layers Grid */}
+                      <div className="space-y-1.5 border-t border-border/70 pt-2.5">
+                        <div className="flex items-center gap-1 text-[11px] font-bold tracking-wider text-gold-soft uppercase">
+                          <Layers className="size-3" />
+                          Lớp hiển thị trên Lá Số
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {(
+                            [
+                              { key: 'showMajorPeriodLayer', label: 'Đại Vận' },
+                              { key: 'showAnnualPalaceLayer', label: 'Lưu Niên' },
+                              { key: 'showMinorLimitLayer', label: 'Tiểu Vận' },
+                              { key: 'showLunarMonthLayer', label: 'Lưu Nguyệt' },
+                              { key: 'showFlyingStarsLayer', label: 'Mũi tên Phi Hóa' },
+                              { key: 'showLinks', label: 'Đường liên kết' },
+                              { key: 'showMinorStars', label: 'Phụ tinh' },
+                              { key: 'showTuHoaBadges', label: 'Nhãn Tứ Hóa' },
+                              { key: 'showSixHarmony', label: 'Nhị hợp' },
+                              { key: 'showAnnualLayer', label: 'Sao lưu' },
+                            ] as const
+                          ).map(({ key, label }) => {
+                            const active = Boolean(displayOptions[key]);
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() =>
+                                  startTransition(() => {
+                                    setDisplayOptions((prev) => ({ ...prev, [key]: !prev[key] }));
+                                  })
+                                }
+                                className={cn(
+                                  'min-h-[36px] rounded-lg border px-2.5 text-left text-[11px] font-medium transition-colors',
+                                  active
+                                    ? 'border-gold bg-accent font-semibold text-foreground'
+                                    : 'border-border bg-card-soft/50 text-muted-foreground hover:border-gold/60 hover:text-foreground',
+                                )}
+                              >
+                                {active ? '✓ ' : ''}
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Zoom Scale + Shortcuts Help */}
+                      <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+                        <div className="inline-flex items-center rounded-lg border border-border bg-card-soft">
+                          <button
+                            type="button"
+                            aria-label="Thu nhỏ lá số"
+                            onClick={() =>
+                              setDisplayOptions((prev) => ({
+                                ...prev,
+                                zoomScale: Math.max(
+                                  0.85,
+                                  Number(((prev.zoomScale ?? 1) - 0.05).toFixed(2)),
+                                ),
+                              }))
+                            }
+                            className="inline-flex size-9 items-center justify-center text-muted-foreground hover:text-foreground"
+                          >
+                            <ZoomOut className="size-3.5" />
+                          </button>
+                          <span className="px-1.5 font-mono text-[11px] font-semibold text-foreground">
+                            {Math.round((displayOptions.zoomScale ?? 1) * 100)}%
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Phóng to lá số"
+                            onClick={() =>
+                              setDisplayOptions((prev) => ({
+                                ...prev,
+                                zoomScale: Math.min(
+                                  1.15,
+                                  Number(((prev.zoomScale ?? 1) + 0.05).toFixed(2)),
+                                ),
+                              }))
+                            }
+                            className="inline-flex size-9 items-center justify-center text-muted-foreground hover:text-foreground"
+                          >
+                            <ZoomIn className="size-3.5" />
+                          </button>
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => {
-                            persistActiveId(prof.id);
-                            setEditingProfileId(null);
-                            setActiveInput(prof.input);
-                            setIsFormOpen(false);
-                            setCandidateHours(null);
-                            setSelectedPalaceKey('menh');
-                            setSelectedStar(null);
-                            setSavedNotice(null);
+                            setDisplayPopoverOpen(false);
+                            setShortcutsHelpOpen(true);
                           }}
-                          className="min-w-0 flex-1 text-left"
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-muted-foreground hover:border-gold hover:text-foreground"
                         >
-                          <div className="truncate font-medium text-foreground">{prof.label}</div>
-                          {prof.summary && (
-                            <div className="truncate text-[10px] text-muted-foreground">
-                              {prof.summary.canChiYear} · {prof.summary.cucName}
-                            </div>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Chỉnh sửa hồ sơ ${prof.label}`}
-                          title="Chỉnh sửa đầy đủ thông tin hồ sơ"
-                          onClick={() => handleStartEditProfile(prof)}
-                          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-card hover:text-gold-soft"
-                        >
-                          <Pencil className="size-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Xóa hồ sơ ${prof.label}`}
-                          title="Xóa hồ sơ"
-                          onClick={() => void handleDeleteProfile(prof.id)}
-                          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-card hover:text-destructive"
-                        >
-                          <Trash2 className="size-3.5" />
+                          <Keyboard className="size-3.5" />
+                          Phím tắt (?)
                         </button>
                       </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Export, Save & Edit Dropdown */}
+                <div ref={exportMenuRef} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={exportMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => {
+                      setDisplayPopoverOpen(false);
+                      setExportMenuOpen((v) => !v);
+                    }}
+                    className={cn(
+                      'inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:min-h-[36px]',
+                      exportMenuOpen
+                        ? 'border-gold bg-primary text-primary-foreground'
+                        : 'border-border-gold bg-primary text-primary-foreground hover:opacity-95',
+                    )}
+                  >
+                    <Download className="size-3.5" />
+                    <span>Xuất &amp; In</span>
+                    <ChevronDown className="size-3 opacity-80" />
+                  </button>
+
+                  {exportMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-60 rounded-xl border border-border-gold bg-card p-1.5 shadow-2xl"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          void handleSaveCurrent();
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-foreground hover:bg-accent"
+                      >
+                        <Save className="size-3.5 text-primary" />
+                        Lưu đồng bộ hồ sơ hiện tại
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          setEditingProfileId(activeProfileId);
+                          setIsFormOpen(true);
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        <Pencil className="size-3.5 text-gold-soft" />
+                        Sửa thông tin sinh
+                      </button>
+                      <div className="my-1 border-t border-border/70" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          void exportZiWeiChartPng(activeChart);
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        <ImageIcon className="size-3.5 text-primary" />
+                        Xuất PNG Lá Số 12 Cung
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          setFullReportPrintOpen(true);
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg bg-accent/60 px-3 py-2 text-left text-xs font-bold text-primary hover:bg-accent"
+                      >
+                        <Printer className="size-3.5 text-primary" />
+                        Xuất Báo Cáo PDF Đầy Đủ (A4)
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          const menhP = activeChart.palaces.find((p) => p.isMenh);
+                          const menhMajors =
+                            menhP?.stars
+                              .filter((s) => s.category === 'chinh_tinh')
+                              .map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}`)
+                              .join(', ') || 'Vô Chính Diệu';
+                          exportSummaryCardPng({
+                            fileName: `chudich-tomtat-laso-${activeChart.chartId}.png`,
+                            categoryLabel: 'Tóm Tắt Lá Số Tử Vi Nam Phái',
+                            title: activeChart.input.fullName || 'Lá Số Tử Vi',
+                            subtitle: `${activeChart.yinYangGender} · ${activeChart.pillars.year.label} (${activeChart.solarDate.day}/${activeChart.solarDate.month}/${activeChart.solarDate.year} DL)`,
+                            highlights: [
+                              { label: 'Bản Mệnh Nạp Âm', value: activeChart.banMenh.name },
+                              { label: 'Ngũ Hành Cục', value: activeChart.cuc.name },
+                              {
+                                label: 'Cung Mệnh',
+                                value: `${menhP?.stem || ''} ${menhP?.branch || ''} · ${menhMajors}`,
+                              },
+                              { label: 'Thân Cư', value: activeChart.thanCuPalaceName },
+                              {
+                                label: 'Mệnh / Thân Chủ',
+                                value: `${activeChart.menhChu} / ${activeChart.thanChu}`,
+                              },
+                              {
+                                label: 'Năm Luận Giải',
+                                value: `${activeChart.annualLayer.targetYear} (${activeChart.annualLayer.lunarAge} tuổi âm)`,
+                              },
+                            ],
+                            bullets: [
+                              activeChart.menhCucRelation,
+                              activeChart.patterns.length > 0
+                                ? `Cách cục nổi bật: ${activeChart.patterns.slice(0, 3).map((p) => p.name).join(', ')}`
+                                : 'Cấu trúc lá số vận hành cân bằng theo Tam Phương Tứ Chính.',
+                              activeChart.annualLayer.activeMajorPeriod
+                                ? `Đại Hạn hiện tại tại Cung ${activeChart.annualLayer.activeMajorPeriod.palaceName} (${activeChart.annualLayer.activeMajorPeriod.startAge}–${activeChart.annualLayer.activeMajorPeriod.endAge} tuổi).`
+                                : 'Theo dõi vận hạn theo Đại Hạn và Lưu Niên hằng năm.',
+                            ],
+                          });
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        <ImageIcon className="size-3.5 text-gold-soft" />
+                        Xuất Thẻ Tóm Tắt (PNG)
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          handleExportReportMarkdown();
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        <FileText className="size-3.5 text-muted-foreground" />
+                        Tải Báo Cáo Markdown (.md)
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          handleExportReportJson();
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        <Download className="size-3.5 text-muted-foreground" />
+                        Tải Dữ Liệu JSON Chuẩn
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          window.print();
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
+                      >
+                        <Printer className="size-3.5 text-muted-foreground" />
+                        In nhanh màn hình hiện tại
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Desktop 100% Full-Width Chart Toggle (hides/shows PalaceInspector column in 1 click) */}
+                {workspaceMode === 'studio' && (
+                  <button
+                    type="button"
+                    aria-pressed={fullscreenChart}
+                    aria-label={
+                      fullscreenChart
+                        ? 'Hiện lại khung luận giải bên phải'
+                        : 'Mở rộng Lá Số 100% chiều ngang'
+                    }
+                    title={
+                      fullscreenChart ? 'Hiện khung Luận giải' : 'Mở rộng Lá Số 100%'
+                    }
+                    onClick={() => setFullscreenChart((v) => !v)}
+                    className={cn(
+                      'hidden min-h-[36px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors xl:inline-flex',
+                      fullscreenChart
+                        ? 'border-gold bg-accent text-foreground'
+                        : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+                    )}
+                  >
+                    {fullscreenChart ? (
+                      <>
+                        <Minimize2 className="size-3.5" />
+                        <span>Chia 2 cột</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="size-3.5" />
+                        <span>100%</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Main Workspace Container */}
+          <div className="mx-auto w-[min(1600px,calc(100%-16px))] space-y-3 py-3 sm:w-[min(1600px,calc(100%-32px))]">
+            {/* Dismissible Feedback Toast / Notice */}
+            {savedNotice && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border-gold bg-accent/55 px-3.5 py-2 text-xs font-medium text-foreground">
+                <span>{savedNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setSavedNotice(null)}
+                  aria-label="Đóng thông báo"
+                  className="rounded p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Birth Time Candidates Switcher (shown only when user selected multi-hour comparison) */}
+            {candidateHours && candidateHours.length > 1 && activeInput && (
+              <div className="oriental-card-gold space-y-2 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground">
+                    Khảo Giờ Sinh — Đang so sánh {candidateHours.length} canh giờ ứng viên:
+                  </span>
+                  <Badge variant="outline">
+                    Mệnh hiện tại: {activeChart.palaces.find((p) => p.isMenh)?.branch} · {activeChart.cuc.name}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {candidateHours.map((repHour) => {
+                    const info = CANH_GIO_LIST.find((c) => c.representativeHour === repHour);
+                    const isCurrent = activeInput.hour === repHour;
+                    return (
+                      <button
+                        key={repHour}
+                        type="button"
+                        onClick={() =>
+                          startTransition(() => {
+                            setActiveInput({ ...activeInput, hour: repHour, minute: 0 });
+                          })
+                        }
+                        className={cn(
+                          'min-h-[36px] rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
+                          isCurrent
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-card text-foreground hover:border-gold',
+                        )}
+                      >
+                        Giờ {info?.branch} ({info?.rangeLabel})
+                      </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
-          )}
-        </aside>
-
-        {/* Main Workspace Area */}
-        <div className="min-w-0 flex-1 space-y-5">
-          {isFormOpen || !activeChart ? (
-            <NatalChartForm
-              key={editingProfileId ?? 'new-chart'}
-              initialInput={activeInput ?? undefined}
-              editingLabel={editingProfile?.label}
-              onCancelEdit={
-                activeInput
-                  ? () => {
-                      setEditingProfileId(null);
-                      setIsFormOpen(false);
-                    }
-                  : undefined
-              }
-              onSubmit={(inp, cands) => void handleCreateOrUpdateSubmit(inp, cands)}
-            />
-          ) : (
-            <>
-              {/* Chart Studio Toolbar — Clear Hierarchy: 1 Primary CTA + Secondary Edit + Compact Export Menu */}
-              <div className="oriental-card flex flex-wrap items-center justify-between gap-3 p-3.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => void handleSaveCurrent()}
-                    className="min-h-[44px] bg-primary text-xs text-primary-foreground"
-                  >
-                    <Save className="mr-1.5 size-3.5" />
-                    {savedNotice ? 'Đã lưu đồng bộ' : 'Lưu hồ sơ'}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setEditingProfileId(activeProfileId);
-                      setIsFormOpen(true);
-                    }}
-                    className="min-h-[44px] text-xs"
-                  >
-                    <Pencil className="mr-1.5 size-3.5 text-gold-soft" />
-                    Sửa thông tin sinh
-                  </Button>
-
-                  {/* Grouped Secondary Export & Print Menu */}
-                  <div ref={exportMenuRef} className="relative">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      aria-expanded={exportMenuOpen}
-                      aria-haspopup="menu"
-                      onClick={() => setExportMenuOpen((v) => !v)}
-                      className="min-h-[44px] text-xs"
-                    >
-                      <Download className="mr-1.5 size-3.5" />
-                      Xuất &amp; In
-                      <ChevronDown className="ml-1 size-3.5 opacity-70" />
-                    </Button>
-
-                    {exportMenuOpen && (
-                      <div
-                        role="menu"
-                        className="absolute left-0 top-[calc(100%+6px)] z-40 w-56 rounded-xl border border-border-gold bg-card p-1.5 shadow-xl"
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            void exportZiWeiChartPng(activeChart);
-                          }}
-                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
-                        >
-                          <ImageIcon className="size-3.5 text-primary" />
-                          Xuất PNG Lá Số 12 Cung
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            const menhP = activeChart.palaces.find((p) => p.isMenh);
-                            const menhMajors =
-                              menhP?.stars
-                                .filter((s) => s.category === 'chinh_tinh')
-                                .map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}`)
-                                .join(', ') || 'Vô Chính Diệu';
-                            exportSummaryCardPng({
-                              fileName: `chudich-tomtat-laso-${activeChart.chartId}.png`,
-                              categoryLabel: 'Tóm Tắt Lá Số Tử Vi Nam Phái',
-                              title: activeChart.input.fullName || 'Lá Số Tử Vi',
-                              subtitle: `${activeChart.yinYangGender} · ${activeChart.pillars.year.label} (${activeChart.solarDate.day}/${activeChart.solarDate.month}/${activeChart.solarDate.year} DL)`,
-                              highlights: [
-                                { label: 'Bản Mệnh Nạp Âm', value: activeChart.banMenh.name },
-                                { label: 'Ngũ Hành Cục', value: activeChart.cuc.name },
-                                { label: 'Cung Mệnh', value: `${menhP?.stem || ''} ${menhP?.branch || ''} · ${menhMajors}` },
-                                { label: 'Thân Cư', value: activeChart.thanCuPalaceName },
-                                { label: 'Mệnh / Thân Chủ', value: `${activeChart.menhChu} / ${activeChart.thanChu}` },
-                                { label: 'Năm Luận Giải', value: `${activeChart.annualLayer.targetYear} (${activeChart.annualLayer.lunarAge} tuổi âm)` },
-                              ],
-                              bullets: [
-                                activeChart.menhCucRelation,
-                                activeChart.patterns.length > 0
-                                  ? `Cách cục nổi bật: ${activeChart.patterns.slice(0, 3).map((p) => p.name).join(', ')}`
-                                  : 'Cấu trúc lá số vận hành cân bằng theo Tam Phương Tứ Chính.',
-                                activeChart.annualLayer.activeMajorPeriod
-                                  ? `Đại Hạn hiện tại tại Cung ${activeChart.annualLayer.activeMajorPeriod.palaceName} (${activeChart.annualLayer.activeMajorPeriod.startAge}–${activeChart.annualLayer.activeMajorPeriod.endAge} tuổi).`
-                                  : 'Theo dõi vận hạn theo Đại Hạn và Lưu Niên hằng năm.',
-                              ],
-                            });
-                          }}
-                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
-                        >
-                          <ImageIcon className="size-3.5 text-gold-soft" />
-                          Xuất Thẻ Tóm Tắt (PNG)
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            handleExportReportMarkdown();
-                          }}
-                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
-                        >
-                          <FileText className="size-3.5 text-muted-foreground" />
-                          Tải Báo Cáo Markdown (.md)
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            handleExportReportJson();
-                          }}
-                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
-                        >
-                          <Download className="size-3.5 text-muted-foreground" />
-                          Tải Dữ Liệu JSON Chuẩn
-                        </button>
-                        <div className="my-1 border-t border-border/70" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            setFullReportPrintOpen(true);
-                          }}
-                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg bg-accent/60 px-3 py-2 text-left text-xs font-bold text-primary hover:bg-accent"
-                        >
-                          <Printer className="size-3.5 text-primary" />
-                          Xuất Báo Cáo PDF Đầy Đủ (A4)
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            window.print();
-                          }}
-                          className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
-                        >
-                          <Printer className="size-3.5 text-muted-foreground" />
-                          In nhanh màn hình hiện tại
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Quick Profile Switcher Dropdown (1-tap on mobile & collapsed sidebar) */}
-                  {profiles.length > 0 && (
-                    <select
-                      aria-label="Chuyển nhanh hồ sơ đã lưu"
-                      value={activeProfileId ?? ''}
-                      onChange={(e) => {
-                        const found = profiles.find((p) => p.id === e.target.value);
-                        if (found) handleSelectProfileQuick(found);
-                      }}
-                      className="min-h-[44px] max-w-[190px] truncate rounded-lg border border-border-gold bg-card px-2.5 text-xs font-semibold text-foreground"
-                    >
-                      {profiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setCommandPaletteOpen(true)}
-                    className="min-h-[44px] text-xs"
-                    title="Mở Bảng Lệnh Nhanh (Ctrl+K / ⌘K)"
-                  >
-                    <Command className="mr-1.5 size-3.5 text-primary" />
-                    Lệnh nhanh
-                    <kbd className="ml-1.5 hidden rounded border border-border bg-card-soft px-1 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
-                      ⌘K
-                    </kbd>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setShortcutsHelpOpen(true)}
-                    aria-label="Xem danh sách phím tắt"
-                    title="Danh sách phím tắt (?)"
-                    className="min-h-[44px] min-w-[44px] px-2.5 text-xs"
-                  >
-                    <Keyboard className="size-3.5" />
-                  </Button>
-                </div>
-
-                {/* Display toggles + Zoom + Fullscreen + Validator Status */}
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  {activeChart.validationReport && (
-                    <span
-                      title={`Kiểm định tự động: ${
-                        activeChart.validationReport.overallStatus === 'PASS'
-                          ? 'Đạt chuẩn'
-                          : activeChart.validationReport.overallStatus === 'WARNING'
-                            ? 'Lưu ý quy ước'
-                            : 'Cần kiểm tra'
-                      } (${activeChart.validationReport.totalChecksRun} tiêu chí)`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border-gold bg-accent px-2 py-1.5 text-[11px] font-semibold text-gold-soft"
-                    >
-                      <ShieldCheck className="size-3.5" />
-                      {activeChart.validationReport.overallStatus === 'PASS'
-                        ? 'Đạt chuẩn'
-                        : activeChart.validationReport.overallStatus === 'WARNING'
-                          ? 'Lưu ý quy ước'
-                          : 'Cần kiểm tra'}
-                    </span>
-                  )}
-                  <div
-                    role="group"
-                    aria-label="Chọn trường phái độ sáng & Tứ Hóa"
-                    className="inline-flex items-center rounded-lg border border-border-gold bg-card p-0.5 text-[11px]"
-                    title="Chuyển đổi trường phái (tự động đồng bộ bảng Miếu/Vượng/Đắc/Bình/Hãm, Tứ Hóa và Hỏa/Linh)"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleSwitchSchoolPreset('nam_phai')}
-                      aria-pressed={activeChart.ruleConfig.brightnessTable === 'nam_phai'}
-                      className={cn(
-                        'rounded-md px-2 py-1 font-semibold transition-colors',
-                        activeChart.ruleConfig.brightnessTable === 'nam_phai'
-                          ? 'bg-primary text-primary-foreground shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      Nam Phái
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSwitchSchoolPreset('toan_thu')}
-                      aria-pressed={activeChart.ruleConfig.brightnessTable === 'toan_thu'}
-                      className={cn(
-                        'rounded-md px-2 py-1 font-semibold transition-colors',
-                        activeChart.ruleConfig.brightnessTable === 'toan_thu'
-                          ? 'bg-primary text-primary-foreground shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      Toàn Thư
-                    </button>
-                  </div>
-                  {(
-                    [
-                      { key: 'showLinks', label: 'Đường liên kết' },
-                      { key: 'showMinorStars', label: 'Phụ tinh' },
-                      { key: 'showTuHoaBadges', label: 'Tứ Hóa' },
-                      { key: 'showSixHarmony', label: 'Nhị hợp' },
-                      { key: 'showAnnualLayer', label: 'Sao lưu' },
-                    ] as const
-                  ).map(({ key, label }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() =>
-                        setDisplayOptions((prev) => ({ ...prev, [key]: !prev[key] }))
-                      }
-                      className={cn(
-                        'rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors',
-                        displayOptions[key]
-                          ? 'border-gold bg-accent text-foreground font-semibold'
-                          : 'border-border bg-card text-muted-foreground',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <div className="inline-flex items-center rounded-lg border border-border bg-card">
-                    <button
-                      type="button"
-                      aria-label="Thu nhỏ lá số"
-                      onClick={() =>
-                        setDisplayOptions((prev) => ({
-                          ...prev,
-                          zoomScale: Math.max(0.85, Number(((prev.zoomScale ?? 1) - 0.05).toFixed(2))),
-                        }))
-                      }
-                      className="p-1.5 text-muted-foreground hover:text-foreground"
-                    >
-                      <ZoomOut className="size-3.5" />
-                    </button>
-                    <span className="px-1 font-mono text-[11px] text-muted-foreground">
-                      {Math.round((displayOptions.zoomScale ?? 1) * 100)}%
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Phóng to lá số"
-                      onClick={() =>
-                        setDisplayOptions((prev) => ({
-                          ...prev,
-                          zoomScale: Math.min(1.15, Number(((prev.zoomScale ?? 1) + 0.05).toFixed(2))),
-                        }))
-                      }
-                      className="p-1.5 text-muted-foreground hover:text-foreground"
-                    >
-                      <ZoomIn className="size-3.5" />
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={fullscreenChart ? 'Thu gọn khung lá số' : 'Mở rộng lá số toàn chiều ngang'}
-                    onClick={() => setFullscreenChart((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium text-muted-foreground hover:border-gold hover:text-foreground"
-                  >
-                    {fullscreenChart ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-                  </button>
-                </div>
               </div>
+            )}
 
-              {/* Sticky 1-Tap Multi-Year Temporal Bar + Quick Birth-Hour Verifier */}
-              <div className="sticky top-14 z-20 rounded-xl border border-border-gold/80 bg-card/95 px-3 py-2.5 shadow-sm backdrop-blur-sm">
-                <div className="flex flex-col gap-2 text-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-                  {/* Year steppers + 5 dynamic chips + full lifespan dropdown (smooth horizontal scroll on Tablet/Mobile) */}
-                  <div className="toolbar-scroll-x items-center gap-1.5 lg:flex-wrap">
-                    <div className="inline-flex shrink-0 items-center rounded-lg border border-border bg-card-soft">
-                      <button
-                        type="button"
-                        onClick={() => updateTargetYear(-1)}
-                        aria-label="Lùi 1 năm xem hạn"
-                        title="Lùi 1 năm ([)"
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-l-lg px-2 font-bold text-foreground hover:bg-accent"
-                      >
-                        ←
-                      </button>
-                      <select
-                        aria-label="Chọn bất kỳ năm xem hạn"
-                        value={activeChart.annualLayer.targetYear}
-                        onChange={(e) => setExactTargetYear(Number(e.target.value))}
-                        className="min-h-[40px] w-auto border-0 bg-transparent px-2 py-0 text-xs font-bold text-primary outline-none"
-                      >
-                        {Array.from(
-                          { length: lifespanBounds.maxYear - lifespanBounds.minYear + 1 },
-                          (_, i) => lifespanBounds.minYear + i,
-                        ).map((yr) => {
-                          const age = yr - activeChart.lunarDate.year + 1;
-                          return (
-                            <option key={yr} value={yr}>
-                              {yr} · {getYearPillar(yr).label} ({age}t)
-                            </option>
-                          );
-                        })}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => updateTargetYear(1)}
-                        aria-label="Tiến 1 năm xem hạn"
-                        title="Tiến 1 năm (])"
-                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-r-lg px-2 font-bold text-foreground hover:bg-accent"
-                      >
-                        →
-                      </button>
-                    </div>
-
-                    {/* 5 Dynamic Year Chips around current Vietnam year */}
-                    <div className="hidden shrink-0 items-center gap-1 md:flex">
-                      {quickYearChips.map((yr) => (
-                        <button
-                          key={yr}
-                          type="button"
-                          onClick={() => setExactTargetYear(yr)}
-                          className={cn(
-                            'min-h-[38px] shrink-0 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
-                            activeChart.annualLayer.targetYear === yr
-                              ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                              : 'border-border bg-card-soft/60 text-muted-foreground hover:border-gold hover:text-foreground',
-                          )}
-                        >
-                          {yr}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Lunar Month selector with Ngũ Hổ Độn Can Chi */}
-                    <select
-                      aria-label="Chọn Tháng Âm lịch xem hạn"
-                      value={activeChart.annualLayer.targetLunarMonth}
-                      onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
-                      className="min-h-[40px] w-auto shrink-0 rounded-lg border border-border bg-card-soft px-2 py-0 text-xs font-semibold text-foreground"
-                    >
-                      {Array.from({ length: 12 }, (_, idx) => {
-                        const m = idx + 1;
-                        const branchIdx = (m + 1) % 12;
-                        const pillar = getMonthPillarFromBranch(
-                          activeChart.annualLayer.yearPillar.stemIdx,
-                          branchIdx,
-                        );
-                        return (
-                          <option key={m} value={m}>
-                            Tháng {m} ÂL · {pillar.label}
-                          </option>
-                        );
-                      })}
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={jumpToToday}
-                      title="Quay về Năm & Tháng hiện tại (T)"
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-border-gold bg-accent/60 px-2.5 text-[11px] font-semibold text-foreground hover:bg-primary hover:text-primary-foreground"
-                    >
-                      <RotateCcw className="size-3" />
-                      Hôm nay
-                    </button>
-                  </div>
-
-                  {/* Quick Birth-Hour Comparison (Giờ trước / Giờ chọn / Giờ sau) */}
-                  {activeInput && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                        <Clock className="size-3 text-gold-soft" />
-                        Khảo giờ:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => shiftBirthHourQuick(-1)}
-                        className="min-h-[34px] rounded-lg border border-border bg-card-soft px-2 text-[11px] font-medium text-foreground hover:border-gold"
-                        title="So sánh nhanh canh giờ sinh liền trước"
-                      >
-                        ← Giờ trước
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => shiftBirthHourQuick(0)}
-                        className={cn(
-                          'min-h-[34px] rounded-lg border px-2 text-[11px] font-semibold',
-                          hourCompareBase
-                            ? 'border-cinnabar/50 bg-cinnabar-soft/40 text-cinnabar-text'
-                            : 'border-border-gold bg-accent/60 text-foreground',
-                        )}
-                        title="Quay lại giờ sinh gốc đã nhập"
-                      >
-                        Giờ {activeChart.pillars.hour.branch}
-                        {hourCompareBase ? ' (Về gốc)' : ''}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => shiftBirthHourQuick(1)}
-                        className="min-h-[34px] rounded-lg border border-border bg-card-soft px-2 text-[11px] font-medium text-foreground hover:border-gold"
-                        title="So sánh nhanh canh giờ sinh liền sau"
-                      >
-                        Giờ sau →
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {savedNotice && (
-                <div className="rounded-xl border border-border-gold bg-accent/55 px-3.5 py-2 text-xs font-medium text-foreground">
-                  {savedNotice}
-                </div>
-              )}
-
-              {/* Birth Time Candidates Switcher */}
-              {candidateHours && candidateHours.length > 1 && activeInput && (
-                <div className="oriental-card-gold space-y-2 p-3.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-foreground">
-                      Khảo Giờ Sinh — Đang so sánh {candidateHours.length} canh giờ ứng viên:
-                    </span>
-                    <Badge variant="outline">
-                      Mệnh hiện tại: {activeChart.palaces.find((p) => p.isMenh)?.branch} · {activeChart.cuc.name}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {candidateHours.map((repHour) => {
-                      const info = CANH_GIO_LIST.find((c) => c.representativeHour === repHour);
-                      const isCurrent = activeInput.hour === repHour;
-                      return (
-                        <button
-                          key={repHour}
-                          type="button"
-                          onClick={() => setActiveInput({ ...activeInput, hour: repHour, minute: 0 })}
-                          className={cn(
-                            'rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
-                            isCurrent
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-border bg-card text-foreground hover:border-gold',
-                          )}
-                        >
-                          Giờ {info?.branch} ({info?.rangeLabel})
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Separated Studio Navigation Bar (smooth horizontal scroll on Tablet/Mobile, wrapped cleanly on Desktop) */}
-              <div className="toolbar-scroll-x gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5 xl:flex-wrap">
-                {(
-                  [
-                    { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
-                    { id: 'scores', label: 'Chấm Điểm Lá Số', icon: Award },
-                    { id: 'three_eras', label: 'Quá Khứ · Hiện Tại · Vị Lai', icon: History },
-                    { id: 'journal', label: 'Sổ Nghiệm Lý · Giờ Sinh', icon: BookMarked },
-                    { id: 'almanac', label: 'Vận Khí Hôm Nay', icon: Sun },
-                    { id: 'eight_step', label: 'Luận Giải 8 Bước · Nghiệm Lý', icon: Layers },
-                    { id: 'overview', label: 'Tổng Quan Lá Số', icon: Compass },
-                    { id: 'menh', label: 'Luận Cung Mệnh', icon: UserCheck },
-                    { id: 'report', label: 'Báo Cáo 12 Cung · 12 Chương', icon: BookOpen },
-                    { id: 'temporal', label: 'Vận Hạn · Đa Niên', icon: Calendar },
-                    { id: 'bazi', label: 'Bát Tự & Hội Luận', icon: Scale },
-                    { id: 'hopban', label: 'Trung Tâm Tương Hợp', icon: Users },
-                    { id: 'trachnhat', label: 'Trạch Nhật', icon: CalendarCheck },
-                    { id: 'encyclopedia', label: 'Bách Khoa Sao & Cách Cục', icon: Star },
-                  ] as const
-                ).map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setWorkspaceMode(mode.id)}
-                    className={cn(
-                      'inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
-                      workspaceMode === mode.id
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:bg-card hover:text-foreground',
-                    )}
-                  >
-                    <mode.icon className="size-3.5" />
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Active Workspace View */}
-              {workspaceMode === 'studio' && (
-                <div
+            {/* 1-Row Concise Module Navigation Strip (Zero text clipping, smooth horizontal scroll with edge fade) */}
+            <nav
+              aria-label="Phân hệ Tử Vi"
+              className="toolbar-scroll-x scroll-fade-x items-center gap-1 rounded-xl border border-border bg-card-soft/65 p-1"
+            >
+              {(
+                [
+                  { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
+                  { id: 'scores', label: 'Chấm Điểm', icon: Award },
+                  { id: 'three_eras', label: '3 Thì', icon: History },
+                  { id: 'journal', label: 'Nghiệm Lý', icon: BookMarked },
+                  { id: 'almanac', label: 'Vận Khí', icon: Sun },
+                  { id: 'eight_step', label: 'Luận Giải', icon: Layers },
+                  { id: 'overview', label: 'Tổng Quan', icon: Compass },
+                  { id: 'menh', label: 'Cung Mệnh', icon: UserCheck },
+                  { id: 'report', label: 'Báo Cáo 12 Cung', icon: BookOpen },
+                  { id: 'temporal', label: 'Vận Hạn', icon: Calendar },
+                  { id: 'bazi', label: 'Bát Tự', icon: Scale },
+                  { id: 'hopban', label: 'Tương Hợp', icon: Users },
+                  { id: 'trachnhat', label: 'Trạch Nhật', icon: CalendarCheck },
+                  { id: 'encyclopedia', label: 'Bách Khoa Sao', icon: Star },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() =>
+                    startTransition(() => {
+                      setWorkspaceMode(mode.id);
+                    })
+                  }
                   className={cn(
-                    'grid grid-cols-1 gap-5',
-                    !fullscreenChart && 'xl:grid-cols-[1.42fr_0.98fr] xl:items-start',
+                    'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px]',
+                    workspaceMode === mode.id
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:bg-card hover:text-foreground',
                   )}
                 >
-                  <div className={cn(!fullscreenChart && 'xl:sticky xl:top-[116px] xl:self-start')}>
-                    <NatalChartGrid
+                  <mode.icon className="size-3.5 shrink-0" />
+                  <span>{mode.label}</span>
+                </button>
+              ))}
+            </nav>
+
+            {/* ACTIVE WORKSPACE VIEW */}
+            {workspaceMode === 'studio' && (
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-4',
+                  !fullscreenChart &&
+                    'xl:h-[calc(100dvh-116px)] xl:grid-cols-[minmax(0,63fr)_minmax(0,37fr)] xl:items-stretch',
+                )}
+              >
+                {/* Left 63% Column: Spacious 12-Palace Chart (independently scrollable on PC Split-View) */}
+                <div
+                  className={cn(
+                    'min-w-0',
+                    !fullscreenChart && 'xl:h-full xl:overflow-y-auto xl:pr-1',
+                  )}
+                >
+                  <NatalChartGrid
+                    chart={activeChart}
+                    selectedPalaceKey={selectedPalaceKey}
+                    selectedStarId={selectedStar?.id ?? null}
+                    onSelectPalace={handleSelectPalace}
+                    onSelectStar={(star, pk) => {
+                      handleSelectStar(star, pk);
+                      if (isMobileViewport) setMobileInspectorOpen(true);
+                    }}
+                    onOpenMobileInspector={(pk) => {
+                      handleSelectPalace(pk);
+                      if (isMobileViewport) setMobileInspectorOpen(true);
+                    }}
+                    options={displayOptions}
+                    onChangeTargetYear={setExactTargetYear}
+                    onChangeTargetLunarMonth={setExactTargetLunarMonth}
+                    onUpdateDisplayOptions={setDisplayOptions}
+                    hideEmbeddedTemporalBar
+                  />
+                </div>
+
+                {/* Right 37% Column: Independently Scrollable PalaceInspector on Desktop/Tablet (hidden when 100% chart mode) */}
+                {!fullscreenChart && !isMobileViewport && (
+                  <div className="min-w-0 xl:h-full xl:overflow-hidden">
+                    <PalaceInspector
                       chart={activeChart}
+                      profileId={activeProfileId ?? undefined}
                       selectedPalaceKey={selectedPalaceKey}
-                      selectedStarId={selectedStar?.id ?? null}
+                      selectedStar={selectedStar}
                       onSelectPalace={handleSelectPalace}
-                      onSelectStar={(star, pk) => {
-                        handleSelectStar(star, pk);
-                        if (isMobileViewport) setMobileInspectorOpen(true);
-                      }}
-                      onOpenMobileInspector={(pk) => {
-                        handleSelectPalace(pk);
-                        if (isMobileViewport) setMobileInspectorOpen(true);
-                      }}
-                      options={displayOptions}
-                      onChangeTargetYear={setExactTargetYear}
-                      onChangeTargetLunarMonth={setExactTargetLunarMonth}
-                      onUpdateDisplayOptions={setDisplayOptions}
+                      onSelectStar={setSelectedStar}
+                      focusChatSignal={chatFocusSignal}
                     />
                   </div>
+                )}
 
-                  {/* Desktop & Tablet (>= 768px): Independent-scroll Split-View PalaceInspector */}
-                  {!isMobileViewport ? (
+                {/* Mobile (< 768px): Bottom Sheet Full-Height Drawer */}
+                {isMobileViewport && mobileInspectorOpen && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Khung luận giải và hỏi đáp chi tiết cung"
+                    className="fixed inset-0 z-[72] flex items-end bg-black/55 backdrop-blur-[2px]"
+                    onClick={() => setMobileInspectorOpen(false)}
+                  >
                     <div
-                      className={cn(
-                        !fullscreenChart && 'xl:max-h-[calc(100dvh-132px)] xl:overflow-y-auto xl:pr-1',
-                      )}
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border-gold bg-background shadow-2xl transition-transform duration-200 ease-out safe-pb"
                     >
-                      <PalaceInspector
-                        chart={activeChart}
-                        profileId={activeProfileId ?? undefined}
-                        selectedPalaceKey={selectedPalaceKey}
-                        selectedStar={selectedStar}
-                        onSelectPalace={handleSelectPalace}
-                        onSelectStar={setSelectedStar}
-                        focusChatSignal={chatFocusSignal}
+                      <div
+                        className="mx-auto mt-2 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-border-gold/70"
+                        aria-hidden="true"
                       />
-                    </div>
-                  ) : (
-                    /* Mobile (< 768px): Quick 1-Tap Trigger Card + Smooth Bottom Sheet Full-Height Drawer */
-                    <div className="space-y-3">
-                      <div className="oriental-card-gold flex items-center justify-between gap-3 p-3.5">
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-semibold text-gold-soft uppercase">
-                            Cung đang chọn
-                          </div>
-                          <div className="truncate font-heading text-base font-bold text-foreground">
-                            Cung {activeChart.palaces.find((p) => p.palaceKey === selectedPalaceKey)?.palaceName ?? 'Mệnh'}
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          onClick={() => setMobileInspectorOpen(true)}
-                          className="min-h-[44px] shrink-0 bg-primary px-4 text-xs font-semibold text-primary-foreground"
-                        >
-                          Mở Luận Giải &amp; Hỏi Đáp
-                        </Button>
+                      <div className="min-h-0 flex-1 overflow-hidden">
+                        <PalaceInspector
+                          chart={activeChart}
+                          profileId={activeProfileId ?? undefined}
+                          selectedPalaceKey={selectedPalaceKey}
+                          selectedStar={selectedStar}
+                          onSelectPalace={handleSelectPalace}
+                          onSelectStar={setSelectedStar}
+                          focusChatSignal={chatFocusSignal}
+                          onCloseDrawer={() => setMobileInspectorOpen(false)}
+                        />
                       </div>
-
-                      {mobileInspectorOpen && (
-                        <div
-                          role="dialog"
-                          aria-modal="true"
-                          aria-label="Khung luận giải và hỏi đáp chi tiết cung"
-                          className="fixed inset-0 z-[72] flex items-end bg-black/55 backdrop-blur-[2px]"
-                          onClick={() => setMobileInspectorOpen(false)}
-                        >
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border-gold bg-background shadow-2xl transition-transform duration-200 ease-out safe-pb"
-                          >
-                            <div className="mx-auto mt-2 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-border-gold/70" aria-hidden="true" />
-                            <div className="min-h-0 flex-1 overflow-hidden">
-                              <PalaceInspector
-                                chart={activeChart}
-                                profileId={activeProfileId ?? undefined}
-                                selectedPalaceKey={selectedPalaceKey}
-                                selectedStar={selectedStar}
-                                onSelectPalace={handleSelectPalace}
-                                onSelectStar={setSelectedStar}
-                                focusChatSignal={chatFocusSignal}
-                                onCloseDrawer={() => setMobileInspectorOpen(false)}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      )}
                     </div>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
+            )}
 
-              <Suspense fallback={<WorkspacePanelFallback />}>
-              {/* OVERALL SCORE RADAR & 12-PALACE RANKING */}
-              {workspaceMode === 'scores' && (
+            <Suspense fallback={<WorkspacePanelFallback />}>
+              {workspaceMode === 'scores' && panelChart && (
                 <ChartScoreOverview
-                  chart={activeChart}
+                  chart={panelChart}
                   selectedPalaceKey={selectedPalaceKey}
                   onSelectPalace={(key) => {
                     setSelectedPalaceKey(key);
@@ -1462,10 +1510,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {/* THREE-ERA TIMELINE: QUÁ KHỨ · HIỆN TẠI · VỊ LAI */}
-              {workspaceMode === 'three_eras' && (
+              {workspaceMode === 'three_eras' && panelChart && (
                 <ThreeEraTimelineView
-                  chart={activeChart}
+                  chart={panelChart}
                   onSelectYear={(year) => {
                     setExactTargetYear(year);
                   }}
@@ -1476,10 +1523,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {/* GUIDED 8-STEP INTERPRETATION & PAST-EVENT VERIFICATION */}
-              {workspaceMode === 'eight_step' && (
+              {workspaceMode === 'eight_step' && panelChart && (
                 <EightStepInterpretationView
-                  chart={activeChart}
+                  chart={panelChart}
                   profileId={activeProfileId ?? undefined}
                   onJumpToPalace={(key) => {
                     setSelectedPalaceKey(key);
@@ -1494,50 +1540,48 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {/* DEDICATED FUNCTION 1: TỔNG QUAN TOÀN LÁ SỐ (8 MỤC CHUẨN) */}
-              {workspaceMode === 'overview' && (
+              {workspaceMode === 'overview' && panelChart && (
                 <ModuleAiAdvisor
                   mode="chart_overview"
-                  scopeId={activeChart.chartId}
+                  scopeId={panelChart.chartId}
                   subKey="full_chart_overview"
-                  title={`Tổng Quan & Nền Tảng Toàn Lá Số — ${activeChart.input.fullName || 'Mệnh chủ'}`}
+                  title={`Tổng Quan & Nền Tảng Toàn Lá Số — ${panelChart.input.fullName || 'Mệnh chủ'}`}
                   subtitle="Luận giải trọn vẹn 8 mục cố định: Khung nền Âm Dương – Mệnh Cục – Đất Mệnh, Chủ Mệnh/Thân & An Thân, Lai Nhân Cung, Cân Lượng, Tuần–Triệt toàn bàn, Kết hợp 12 cung & Điểm số, Quá Khứ – Hiện Tại – Vị Lai và Định hướng tổng thể."
                   buttonLabel="Luận Tổng Quan Toàn Lá Số"
                   profileId={activeProfileId ?? undefined}
-                  chartId={activeChart.chartId}
-                  chart={activeChart}
-                  targetYear={activeChart.annualLayer.targetYear}
-                  buildContext={() => buildChartOverviewContext(activeChart)}
-                  postProcessText={(raw) => validateEightStepOutput(activeChart, raw).sanitizedText}
+                  chartId={panelChart.chartId}
+                  chart={panelChart}
+                  targetYear={panelChart.annualLayer.targetYear}
+                  buildContext={() => buildChartOverviewContext(panelChart)}
+                  postProcessText={(raw) => validateEightStepOutput(panelChart, raw).sanitizedText}
                   userRequest="Hãy viết bài Tổng Quan & Nền Tảng Toàn Lá Số theo đúng trình tự 8 mục cố định: (1) Khung Nền Bản Mệnh (Âm Dương Thuận/Nghịch lý, Mệnh–Cục, Mệnh trên Đất); (2) Chủ Mệnh, Chủ Thân & Cung An Thân; (3) Lai Nhân Cung & Gốc Nghiệp Duyên Tứ Hóa; (4) Cân Lượng Viên Thiên Cang; (5) Bức Tranh Tuần – Triệt Toàn Bàn; (6) Tổng Hợp Kết Hợp 12 Cung, Tam Phương Tứ Chính & Bản Đồ Phi Tinh; (7) Luận Giải Quá Khứ – Hiện Tại – Vị Lai; (8) Định Hướng Tổng Thể & Chiến Lược Ứng Xử."
                 />
               )}
 
-              {/* DEDICATED FUNCTION 2: LUẬN CHUYÊN SÂU CUNG MỆNH (6 BƯỚC CHUẨN) */}
-              {workspaceMode === 'menh' && (
+              {workspaceMode === 'menh' && panelChart && (
                 <ModuleAiAdvisor
                   mode="menh_palace"
-                  scopeId={activeChart.chartId}
+                  scopeId={panelChart.chartId}
                   subKey="menh"
-                  title={`Luận Chuyên Sâu Cung Mệnh — ${activeChart.input.fullName || 'Mệnh chủ'}`}
+                  title={`Luận Chuyên Sâu Cung Mệnh — ${panelChart.input.fullName || 'Mệnh chủ'}`}
                   subtitle="Đào sâu riêng Cung Mệnh theo đúng 6 bước chuẩn: Tóm tắt & Định vị Đất Trường Sinh, Giải mã từng sao bản cung, Phân tích Tuần–Triệt, Tam phương tứ chính – Giáp – Nhị hợp – Lục hại, Mạch Phi Hóa & Quá Khứ – Hiện Tại – Vị Lai, và Cách chế hóa."
                   buttonLabel="Luận Chuyên Sâu Cung Mệnh"
                   profileId={activeProfileId ?? undefined}
-                  chartId={activeChart.chartId}
-                  chart={activeChart}
+                  chartId={panelChart.chartId}
+                  chart={panelChart}
                   palaceKey="menh"
-                  targetYear={activeChart.annualLayer.targetYear}
-                  buildContext={() => buildMenhPalaceContext(activeChart)}
+                  targetYear={panelChart.annualLayer.targetYear}
+                  buildContext={() => buildMenhPalaceContext(panelChart)}
                   postProcessText={(raw) =>
-                    validateEightStepOutput(activeChart, raw, 'menh').sanitizedText
+                    validateEightStepOutput(panelChart, raw, 'menh').sanitizedText
                   }
                   userRequest="Hãy luận giải chuyên sâu riêng Cung Mệnh theo đúng 6 bước chuẩn: (1) Tóm tắt nhanh & Định vị Đất cung (Bản Mệnh trên Đất & Đất Vòng Trường Sinh tại Mệnh); (2) Giải mã chi tiết từng sao bản cung; (3) Phân tích Tuần – Triệt tại cung; (4) Kết hợp Tam Phương Tứ Chính, Giáp Cung, Nhị Hợp & Đại Cách Cục; (5) Mạch Phi Tinh Tứ Hóa 2 chiều & Trục Quá Khứ – Hiện Tại – Vị Lai tại cung; (6) Cách ứng xử, Chế hóa & Hành động Thực tế."
                 />
               )}
 
-              {workspaceMode === 'report' && (
+              {workspaceMode === 'report' && panelChart && (
                 <AdvancedReportView
-                  chart={activeChart}
+                  chart={panelChart}
                   profileId={activeProfileId ?? undefined}
                   onJumpToPalace={(key) => {
                     setSelectedPalaceKey(key);
@@ -1546,9 +1590,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {workspaceMode === 'temporal' && (
+              {workspaceMode === 'temporal' && panelChart && (
                 <TemporalAnalysisView
-                  chart={activeChart}
+                  chart={panelChart}
                   profileId={activeProfileId ?? undefined}
                   onChangeTargetYear={setExactTargetYear}
                   onChangeTargetLunarMonth={setExactTargetLunarMonth}
@@ -1560,9 +1604,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {workspaceMode === 'journal' && (
+              {workspaceMode === 'journal' && panelChart && (
                 <LifeEventJournalView
-                  chart={activeChart}
+                  chart={panelChart}
                   profileId={activeProfileId ?? undefined}
                   onApplyBirthHour={(nextInput, notice) => {
                     setActiveInput(nextInput);
@@ -1572,9 +1616,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {workspaceMode === 'almanac' && (
+              {workspaceMode === 'almanac' && panelChart && (
                 <DailyPersonalizedAlmanacView
-                  chart={activeChart}
+                  chart={panelChart}
                   onSelectPalace={(key) => {
                     handleSelectPalace(key);
                     setWorkspaceMode('studio');
@@ -1582,30 +1626,152 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 />
               )}
 
-              {workspaceMode === 'bazi' && (
-                <BaZiSynthesisView chart={activeChart} profileId={activeProfileId ?? undefined} />
+              {workspaceMode === 'bazi' && panelChart && (
+                <BaZiSynthesisView chart={panelChart} profileId={activeProfileId ?? undefined} />
               )}
 
-              {workspaceMode === 'hopban' && (
+              {workspaceMode === 'hopban' && panelChart && (
                 <CompatibilityHubView
-                  chartA={activeChart}
+                  chartA={panelChart}
                   savedProfiles={profiles}
                   activeProfileId={activeProfileId}
                 />
               )}
 
-              {workspaceMode === 'trachnhat' && (
-                <TrachNhatView chart={activeChart} profileId={activeProfileId ?? undefined} />
+              {workspaceMode === 'trachnhat' && panelChart && (
+                <TrachNhatView chart={panelChart} profileId={activeProfileId ?? undefined} />
               )}
 
-              {workspaceMode === 'encyclopedia' && (
-                <StarEncyclopediaView defaultSchool={activeChart.ruleConfig.brightnessTable} />
+              {workspaceMode === 'encyclopedia' && panelChart && (
+                <StarEncyclopediaView defaultSchool={panelChart.ruleConfig.brightnessTable} />
               )}
-              </Suspense>
-            </>
-          )}
+            </Suspense>
+          </div>
+        </>
+      )}
+
+      {/* Slide-Over Profile Drawer (replaces fixed 270px left sidebar, restores ~240px horizontal space) */}
+      {profileDrawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Hồ sơ lá số đã lưu"
+          className="fixed inset-0 z-[75] flex bg-black/50 backdrop-blur-[2px]"
+          onClick={() => setProfileDrawerOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[100dvh] w-[min(340px,90vw)] flex-col border-r border-border-gold bg-card shadow-2xl safe-pt safe-pb"
+          >
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <span className="inline-flex items-center gap-1.5 font-heading text-sm font-bold text-foreground">
+                <FolderOpen className="size-4 text-gold-soft" />
+                Hồ Sơ Đã Lưu ({profiles.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setProfileDrawerOpen(false)}
+                aria-label="Đóng danh sách hồ sơ"
+                className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card-soft text-foreground hover:border-gold"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="border-b border-border/70 p-3 space-y-2">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingProfileId(null);
+                  setActiveInput(null);
+                  persistActiveId(null);
+                  setCandidateHours(null);
+                  setIsFormOpen(true);
+                  setProfileDrawerOpen(false);
+                  setSavedNotice(null);
+                }}
+                className="min-h-[44px] w-full justify-start bg-primary text-xs font-semibold text-primary-foreground"
+              >
+                <Plus className="mr-1.5 size-4" />
+                Lập lá số mới
+              </Button>
+              {activeChart && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void handleSaveCurrent();
+                    setProfileDrawerOpen(false);
+                  }}
+                  className="min-h-[40px] w-full justify-start text-xs"
+                >
+                  <Save className="mr-1.5 size-3.5 text-gold-soft" />
+                  Lưu đồng bộ lá số đang mở
+                </Button>
+              )}
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              {profiles.length === 0 ? (
+                <p className="m-0 rounded-xl border border-dashed border-border p-3.5 text-xs text-muted-foreground">
+                  Chưa có hồ sơ nào. Lập lá số để hệ thống tự động lưu đầy đủ thông tin và đồng bộ lịch sử trên thiết bị này.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {profiles.map((prof) => {
+                    const isActive = activeProfileId === prof.id && !isFormOpen;
+                    return (
+                      <div
+                        key={prof.id}
+                        className={cn(
+                          'flex items-center justify-between gap-1.5 rounded-xl border px-3 py-2.5 text-xs transition-colors',
+                          isActive
+                            ? 'border-gold bg-accent/65 font-semibold'
+                            : 'border-border bg-card-soft/50 hover:border-gold',
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectProfileQuick(prof)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="truncate font-semibold text-foreground">{prof.label}</div>
+                          {prof.summary && (
+                            <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                              {prof.summary.canChiYear} · {prof.summary.cucName}
+                            </div>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Chỉnh sửa hồ sơ ${prof.label}`}
+                          title="Chỉnh sửa đầy đủ thông tin hồ sơ"
+                          onClick={() => {
+                            handleStartEditProfile(prof);
+                            setProfileDrawerOpen(false);
+                          }}
+                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-gold-soft"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Xóa hồ sơ ${prof.label}`}
+                          title="Xóa hồ sơ"
+                          onClick={() => void handleDeleteProfile(prof.id)}
+                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-destructive"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       <CommandPaletteModal
         open={commandPaletteOpen}

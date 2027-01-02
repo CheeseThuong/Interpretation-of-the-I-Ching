@@ -531,15 +531,15 @@ const PalaceInspectorInner: React.FC<PalaceInspectorProps> = ({
         }
       }}
     >
-      {/* Inspector 5-Tab Studio Bar (horizontally scrollable on narrow mobile) */}
-      <div className="toolbar-scroll-x gap-1 border-b border-border bg-card-soft/60 p-1.5 sm:flex-wrap">
+      {/* Inspector 5-Tab Studio Bar (clean concise labels, zero clipping on PC or Mobile) */}
+      <div className="toolbar-scroll-x items-center gap-1 border-b border-border bg-card-soft/60 p-1.5">
         {(
           [
-            { id: 'palace', label: `Cung ${target.palaceName}` },
-            { id: 'star', label: 'Chi Tiết Sao' },
-            { id: 'patterns', label: `Cách Cục (${chart.patterns.length})` },
-            { id: 'sources', label: `Cổ Thư (${localCitations.length})` },
-            { id: 'ai', label: 'Hỏi Đáp & Luận Giải' },
+            { id: 'palace', label: `Cung ${target.palaceName}`, count: undefined },
+            { id: 'star', label: 'Chi Tiết Sao', count: undefined },
+            { id: 'patterns', label: 'Cách Cục', count: chart.patterns.length },
+            { id: 'sources', label: 'Cổ Thư', count: localCitations.length },
+            { id: 'ai', label: 'Luận Sâu', count: undefined },
           ] as const
         ).map((t) => (
           <button
@@ -547,13 +547,25 @@ const PalaceInspectorInner: React.FC<PalaceInspectorProps> = ({
             type="button"
             onClick={() => setActiveTab(t.id)}
             className={cn(
-              'min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition-colors sm:min-h-[36px] sm:flex-1',
+              'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
               activeTab === t.id
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'text-muted-foreground hover:bg-card hover:text-foreground',
             )}
           >
-            {t.label}
+            <span>{t.label}</span>
+            {typeof t.count === 'number' && (
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-[1px] text-[9.5px] font-bold leading-none',
+                  activeTab === t.id
+                    ? 'bg-primary-foreground/20 text-primary-foreground'
+                    : 'bg-border/60 text-muted-foreground',
+                )}
+              >
+                {t.count}
+              </span>
+            )}
           </button>
         ))}
         {onCloseDrawer && (
@@ -561,7 +573,7 @@ const PalaceInspectorInner: React.FC<PalaceInspectorProps> = ({
             type="button"
             onClick={onCloseDrawer}
             aria-label="Đóng khung chi tiết cung"
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
+            className="ml-auto inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
           >
             <X className="size-4" />
           </button>
@@ -592,7 +604,7 @@ const PalaceInspectorInner: React.FC<PalaceInspectorProps> = ({
       </div>
 
       {/* Tab Body */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         {/* TAB 1: PALACE STRUCTURED ANALYSIS */}
         {activeTab === 'palace' && (
           <>

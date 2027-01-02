@@ -194,6 +194,13 @@ const App: React.FC = () => {
         onCycleFontScale={cycleFontScale}
         effectsEnabled={effectsEnabled}
         onToggleEffects={toggleEffects}
+        onOpenCommandPalette={() => {
+          if (activeTab === 'tuvi') {
+            window.dispatchEvent(new CustomEvent('chudich:open-command-palette'));
+          } else {
+            setGlobalPaletteOpen(true);
+          }
+        }}
       />
 
       {(() => {
@@ -206,9 +213,9 @@ const App: React.FC = () => {
         return (
           <div
             role="status"
-            className="border-b border-border-gold/60 bg-accent/55 px-4 py-2 text-xs text-foreground"
+            className="border-b border-border-gold/60 bg-accent/55 px-4 py-1.5 text-xs text-foreground"
           >
-            <div className="mx-auto flex w-[min(var(--container),100%)] items-center justify-between gap-3">
+            <div className="mx-auto flex w-[min(1600px,100%)] items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <Bell className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="truncate font-medium">{bannerText}</span>
@@ -226,7 +233,7 @@ const App: React.FC = () => {
         );
       })()}
 
-      <main id="main-content" className="relative z-[1] min-h-[82dvh]">
+      <main id="main-content" className="relative z-[1] min-h-[82dvh] pb-16 md:pb-0">
         {activeTab === 'home' && (
           <div className="fade-in">
             <HeroSection
@@ -288,7 +295,9 @@ const App: React.FC = () => {
         onNavigateAppPage={handleNavigateAppPage}
       />
 
-      <Footer onOpenAdminChart={handleOpenChartFromAdmin} />
+      <div className="pb-16 md:pb-0">
+        <Footer onOpenAdminChart={handleOpenChartFromAdmin} />
+      </div>
     </TooltipProvider>
     </AudioProvider>
   );

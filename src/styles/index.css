@@ -884,6 +884,11 @@ html[data-effects="off"] .mandala-zen-motion {
   display: none;
 }
 
+.scroll-fade-x {
+  mask-image: linear-gradient(to right, transparent 0, black 12px, black calc(100% - 16px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 12px, black calc(100% - 16px), transparent 100%);
+}
+
 .safe-pb {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }

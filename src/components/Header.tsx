@@ -1,5 +1,17 @@
-import React, { useState } from 'react';
-import { Menu, Moon, Sun, Type } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  ChevronDown,
+  Command,
+  Compass,
+  Home,
+  Landmark,
+  Menu,
+  Moon,
+  Sparkles,
+  Sun,
+  Type,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -26,7 +38,33 @@ interface HeaderProps {
   onCycleFontScale: () => void;
   effectsEnabled: boolean;
   onToggleEffects: () => void;
+  onOpenCommandPalette?: () => void;
 }
+
+const PRIMARY_DESKTOP_IDS = new Set<TabType>(['home', 'tuvi', 'kinhdich', 'tienich', 'library']);
+
+const COMPACT_NAV_LABELS: Partial<Record<TabType, string>> = {
+  home: 'Thư Phòng',
+  tuvi: 'Tử Vi · Bát Tự',
+  kinhdich: 'Kinh Dịch',
+  chiemnghiem: 'Mai Hoa · Kỳ Môn',
+  tienich: 'Phong Thủy',
+  library: 'Cổ Thư',
+  journal: 'Nhật Ký',
+  tarot: 'Tarot',
+};
+
+const MOBILE_BOTTOM_TABS: ReadonlyArray<{
+  id: TabType;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'home', label: 'Trang chủ', Icon: Home },
+  { id: 'tuvi', label: 'Tử Vi', Icon: Landmark },
+  { id: 'kinhdich', label: 'Kinh Dịch', Icon: Compass },
+  { id: 'tienich', label: 'Phong Thủy', Icon: Sparkles },
+  { id: 'library', label: 'Cổ Thư', Icon: BookOpen },
+];
 
 const Header: React.FC<HeaderProps> = ({
   activeTab,
@@ -37,21 +75,60 @@ const Header: React.FC<HeaderProps> = ({
   onCycleFontScale,
   effectsEnabled,
   onToggleEffects,
+  onOpenCommandPalette,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const { playSfx } = useZenAudio();
   const navLinks = getVisibleNavLinks();
+
+  const primaryLinks = navLinks.filter((l) => PRIMARY_DESKTOP_IDS.has(l.id));
+  const secondaryLinks = navLinks.filter((l) => !PRIMARY_DESKTOP_IDS.has(l.id));
+  const isSecondaryActive = secondaryLinks.some((l) => l.id === activeTab);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (ev: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(ev.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen]);
 
   const goToTab = (id: TabType) => {
     playSfx('click');
     setActiveTab(id);
     setMenuOpen(false);
+    setMoreOpen(false);
 
-    const newUrl = new URL(window.location.href);
-    newUrl.searchParams.set('tab', id);
-    newUrl.searchParams.delete('mode');
-    window.history.pushState({}, '', newUrl.toString());
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined') {
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.set('tab', id);
+      newUrl.searchParams.delete('mode');
+      window.history.pushState({}, '', newUrl.toString());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const triggerCommandPalette = () => {
+    playSfx('click');
+    if (onOpenCommandPalette) {
+      onOpenCommandPalette();
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('chudich:open-command-palette'));
+    }
   };
 
   return (
@@ -60,35 +137,34 @@ const Header: React.FC<HeaderProps> = ({
         Chuyển tới nội dung chính
       </a>
 
+      {/* TIER 1 — Single-row compact Header (<= 56px, non-sticky so it never stacks or covers Thiên Bàn) */}
       <header
         id="siteHeader"
-        className="sticky top-0 z-50 border-b border-border/90 bg-background/92 backdrop-blur-md transition-colors"
+        className="relative z-40 border-b border-border/90 bg-background/95 transition-colors"
       >
-        <div className="mx-auto flex min-h-[68px] w-[min(var(--container),calc(100%-24px))] items-center justify-between gap-2 sm:min-h-[74px] sm:w-[min(var(--container),calc(100%-32px))] sm:gap-3">
-          {/* Brand Logo with Cinnabar Seal */}
+        <div className="mx-auto flex h-14 w-[min(1600px,calc(100%-20px))] items-center justify-between gap-2 sm:w-[min(1600px,calc(100%-32px))] sm:gap-3">
+          {/* Left: Compact Brand Seal + Title */}
           <a
             href="?tab=home"
             aria-label="Về trang chủ Chu Dịch Thư Viện"
-            className="inline-flex min-w-0 shrink items-center gap-2.5 font-heading text-base font-bold tracking-tight text-foreground sm:gap-3 sm:text-lg xl:shrink-0"
+            className="inline-flex min-w-0 shrink-0 items-center gap-2 font-heading text-[0.95rem] font-bold tracking-tight text-foreground sm:text-base"
             onClick={(e) => {
               e.preventDefault();
               goToTab('home');
             }}
           >
-            <span className="seal-stamp size-9 shrink-0 text-base" aria-hidden="true">
+            <span className="seal-stamp size-8 shrink-0 text-sm" aria-hidden="true">
               易
             </span>
-            <div className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate">Chu Dịch Thư Viện</span>
-              <span className="hidden truncate font-sans text-[0.65rem] font-medium tracking-[0.14em] text-muted-foreground uppercase sm:block">
-                Tử Vi · Bát Tự · Kinh Dịch · Cổ Thư
-              </span>
-            </div>
+            <span className="truncate whitespace-nowrap">Chu Dịch Thư Viện</span>
           </a>
 
-          {/* Desktop Nav */}
-          <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 lg:flex xl:gap-1.5">
-            {navLinks.map((link) => (
+          {/* Center: Clean single-row Desktop Nav (overflow secondary links cleanly grouped into "Thêm") */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden min-w-0 items-center gap-1 lg:flex"
+          >
+            {primaryLinks.map((link) => (
               <a
                 key={link.id}
                 href={`?tab=${link.id}`}
@@ -98,18 +174,84 @@ const Header: React.FC<HeaderProps> = ({
                   goToTab(link.id);
                 }}
                 className={cn(
-                  'whitespace-nowrap rounded-xl px-2.5 py-2 text-[0.82rem] font-medium text-muted-foreground transition-colors hover:bg-card-soft hover:text-foreground xl:px-3',
+                  'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[0.82rem] font-medium text-muted-foreground transition-colors hover:bg-card-soft hover:text-foreground xl:px-3',
                   activeTab === link.id &&
-                    'border border-border-gold bg-card font-semibold text-foreground shadow-[0_2px_10px_rgba(32,46,41,0.06)]',
+                    'border border-border-gold bg-card font-semibold text-foreground shadow-2xs',
                 )}
               >
-                {link.label}
+                {COMPACT_NAV_LABELS[link.id] ?? link.label}
               </a>
             ))}
+
+            {secondaryLinks.length > 0 && (
+              <div ref={moreMenuRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setMoreOpen((v) => !v)}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[0.82rem] font-medium text-muted-foreground transition-colors hover:bg-card-soft hover:text-foreground',
+                    isSecondaryActive &&
+                      'border border-border-gold bg-card font-semibold text-foreground shadow-2xs',
+                  )}
+                >
+                  <span>Thêm</span>
+                  <ChevronDown
+                    className={cn('size-3.5 transition-transform duration-150', moreOpen && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {moreOpen && (
+                  <div
+                    role="menu"
+                    className="absolute left-0 top-[calc(100%+6px)] z-50 w-52 rounded-xl border border-border-gold bg-card p-1.5 shadow-xl"
+                  >
+                    {secondaryLinks.map((link) => (
+                      <a
+                        key={link.id}
+                        role="menuitem"
+                        href={`?tab=${link.id}`}
+                        aria-current={activeTab === link.id ? 'page' : undefined}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          goToTab(link.id);
+                        }}
+                        className={cn(
+                          'flex min-h-[40px] items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+                          activeTab === link.id && 'bg-accent/70 font-semibold text-foreground',
+                        )}
+                      >
+                        <span>{link.label}</span>
+                      </a>
+                    ))}
+                    <div className="my-1 border-t border-border/70" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onCycleFontScale();
+                        playSfx('click');
+                      }}
+                      className="flex min-h-[40px] w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Type className="size-3.5" aria-hidden="true" />
+                        Cỡ chữ
+                      </span>
+                      <span className="font-semibold text-foreground">
+                        {fontScale === 'sm' ? 'Nhỏ (A-)' : fontScale === 'lg' ? 'Lớn (A+)' : 'Chuẩn (A)'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
-          {/* Right Controls: Sound/Effects + Font Size + Theme Toggle + Mobile Menu */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Right Controls: YouTube Zen Audio + Theme Toggle + Quick Command (⌘K) + Mobile Sheet */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <SoundControlBar
               effectsEnabled={effectsEnabled}
               onToggleEffects={onToggleEffects}
@@ -117,35 +259,38 @@ const Header: React.FC<HeaderProps> = ({
 
             <button
               type="button"
-              onClick={onCycleFontScale}
-              aria-label={`Thay đổi cỡ chữ (hiện tại: ${fontScale === 'sm' ? 'Nhỏ' : fontScale === 'lg' ? 'Lớn' : 'Chuẩn'})`}
-              title="Thay đổi cỡ chữ hiển thị (Nhỏ / Chuẩn / Lớn)"
-              className="hidden size-11 items-center justify-center gap-0.5 rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold sm:inline-flex"
-            >
-              <Type className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span>{fontScale === 'sm' ? 'A-' : fontScale === 'lg' ? 'A+' : 'A'}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={onToggleTheme}
               aria-label={
                 theme === 'dark'
-                  ? 'Chuyển sang giao diện sáng (Giấy Cổ)'
+                  ? 'Chuyển sang giao diện sáng (Giấy Dó)'
                   : 'Chuyển sang giao diện tối (Huyền Mặc)'
               }
               title={
                 theme === 'dark'
-                  ? 'Chuyển sang Giấy Cổ (Light Mode)'
+                  ? 'Chuyển sang Giấy Dó (Light Mode)'
                   : 'Chuyển sang Huyền Mặc (Dark Mode)'
               }
-              className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold"
+              className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-card text-xs font-medium text-foreground transition-colors hover:border-gold sm:size-9"
             >
               {theme === 'dark' ? (
                 <Sun className="size-4 text-gold" aria-hidden="true" />
               ) : (
                 <Moon className="size-4 text-gold-soft" aria-hidden="true" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={triggerCommandPalette}
+              aria-label="Mở bảng lệnh nhanh (Ctrl+K)"
+              title="Lệnh nhanh (Ctrl+K / ⌘K)"
+              className="hidden h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-gold hover:text-foreground sm:inline-flex"
+            >
+              <Command className="size-3.5 text-primary" aria-hidden="true" />
+              <span className="hidden xl:inline">Lệnh nhanh</span>
+              <kbd className="rounded border border-border bg-card-soft px-1 py-0.5 font-mono text-[10px] text-muted-foreground">
+                ⌘K
+              </kbd>
             </button>
 
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -170,7 +315,7 @@ const Header: React.FC<HeaderProps> = ({
                     Chu Dịch Thư Viện
                   </SheetTitle>
                 </SheetHeader>
-                <nav aria-label="Điều hướng di động" className="flex flex-col gap-1.5 px-4 pb-4">
+                <nav aria-label="Điều hướng di động" className="flex flex-col gap-1.5 px-4 pb-6">
                   {navLinks.map((link) => (
                     <a
                       key={link.id}
@@ -192,7 +337,21 @@ const Header: React.FC<HeaderProps> = ({
                       </span>
                     </a>
                   ))}
-                  <div className="mt-4 space-y-2 border-t border-border pt-4">
+                  <div className="mt-3 space-y-2 border-t border-border pt-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        triggerCommandPalette();
+                      }}
+                      className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-medium text-foreground"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Command className="size-4 text-primary" aria-hidden="true" />
+                        Bảng lệnh nhanh
+                      </span>
+                      <kbd className="font-mono text-[10px] text-muted-foreground">Ctrl+K</kbd>
+                    </button>
                     <button
                       type="button"
                       onClick={onCycleFontScale}
@@ -213,6 +372,34 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Mobile Fixed Bottom Navigation Bar (< 768px) with safe-area-inset-bottom */}
+      <nav
+        aria-label="Thanh điều hướng nhanh di động"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border-gold/75 bg-background/95 backdrop-blur-md md:hidden print:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div className="grid grid-cols-5">
+          {MOBILE_BOTTOM_TABS.map(({ id, label, Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => goToTab(id)}
+                className={cn(
+                  'flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] font-medium transition-colors',
+                  active ? 'font-bold text-primary' : 'text-muted-foreground',
+                )}
+              >
+                <Icon className={cn('size-4', active && 'text-primary')} aria-hidden="true" />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </>
   );
 };
