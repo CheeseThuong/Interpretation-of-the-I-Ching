@@ -196,23 +196,23 @@ const NAM_PHAI_AUX_BRIGHTNESS: Readonly<
     ty: 'H', suu: 'H', dan: 'Đ', mao: 'H', thin: 'H', ty_: 'Đ',
     ngo: 'H', mui: 'H', than: 'Đ', dau: 'H', tuat: 'H', hoi: 'Đ',
   },
-  // Hỏa Tinh & Linh Tinh (Nam Phái Tân Biên): Đắc tại Dần, Mão, Thìn, Tỵ, Ngọ; Hãm tại các cung còn lại
+  // Hỏa Tinh & Linh Tinh (Nam Phái chuẩn): Đắc tại Dần, Mão, Tỵ, Ngọ; Hãm tại 8 cung còn lại
   'Hỏa Tinh': {
-    ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'Đ', ty_: 'Đ',
+    ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'Đ',
     ngo: 'Đ', mui: 'H', than: 'H', dau: 'H', tuat: 'H', hoi: 'H',
   },
   'Linh Tinh': {
-    ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'Đ', ty_: 'Đ',
+    ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'Đ',
     ngo: 'Đ', mui: 'H', than: 'H', dau: 'H', tuat: 'H', hoi: 'H',
   },
-  // Văn Xương & Văn Khúc: Đắc tại Tứ Mộ + Tỵ Dậu Hợi; Hãm tại Tý Ngọ Mão Dần Thân
+  // Văn Xương & Văn Khúc: Đắc tại Thìn, Tuất, Sửu, Mùi, Tỵ, Hợi; Bình/Hãm tại các cung còn lại
   'Văn Xương': {
     ty: 'H', suu: 'Đ', dan: 'H', mao: 'H', thin: 'Đ', ty_: 'Đ',
-    ngo: 'H', mui: 'Đ', than: 'H', dau: 'Đ', tuat: 'Đ', hoi: 'Đ',
+    ngo: 'H', mui: 'Đ', than: 'H', dau: 'B', tuat: 'Đ', hoi: 'Đ',
   },
   'Văn Khúc': {
     ty: 'H', suu: 'Đ', dan: 'H', mao: 'H', thin: 'Đ', ty_: 'Đ',
-    ngo: 'H', mui: 'Đ', than: 'H', dau: 'Đ', tuat: 'Đ', hoi: 'Đ',
+    ngo: 'H', mui: 'Đ', than: 'H', dau: 'B', tuat: 'Đ', hoi: 'Đ',
   },
   // Tả Phụ & Hữu Bật: Miếu tại Tứ Mộ, Đắc tại Tứ Sinh, Bình tại Tứ Chính (không Hãm)
   'Tả Phụ': {
@@ -242,10 +242,10 @@ const NAM_PHAI_AUX_BRIGHTNESS: Readonly<
     ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'H',
     ngo: 'H', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'H', hoi: 'H',
   },
-  // Thiên Riêu: Đắc tại Dần, Mão, Dậu, Tuất; Hãm tại 8 cung còn lại
+  // Thiên Riêu: Đắc tại Mão, Dậu, Dần, Thân; Hãm tại 8 cung còn lại
   'Thiên Riêu': {
     ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'H',
-    ngo: 'H', mui: 'H', than: 'H', dau: 'Đ', tuat: 'Đ', hoi: 'H',
+    ngo: 'H', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'H', hoi: 'H',
   },
   // Tang Môn & Bạch Hổ: Đắc tại Dần, Mão, Thân, Dậu; Hãm tại 8 cung còn lại
   'Tang Môn': {
@@ -256,19 +256,19 @@ const NAM_PHAI_AUX_BRIGHTNESS: Readonly<
     ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'H',
     ngo: 'H', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'H', hoi: 'H',
   },
-  // Thiên Khốc & Thiên Hư: Đắc tại Tứ Chính (Tý, Ngọ, Mão, Dậu); Hãm tại 8 cung còn lại
+  // Thiên Khốc & Thiên Hư: Đắc tại Tý, Ngọ, Mão, Dậu, Dần, Thân; Hãm tại 6 cung còn lại
   'Thiên Khốc': {
-    ty: 'Đ', suu: 'H', dan: 'H', mao: 'Đ', thin: 'H', ty_: 'H',
-    ngo: 'Đ', mui: 'H', than: 'H', dau: 'Đ', tuat: 'H', hoi: 'H',
+    ty: 'Đ', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'H',
+    ngo: 'Đ', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'H', hoi: 'H',
   },
   'Thiên Hư': {
-    ty: 'Đ', suu: 'H', dan: 'H', mao: 'Đ', thin: 'H', ty_: 'H',
-    ngo: 'Đ', mui: 'H', than: 'H', dau: 'Đ', tuat: 'H', hoi: 'H',
+    ty: 'Đ', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'H',
+    ngo: 'Đ', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'H', hoi: 'H',
   },
-  // Hóa Kỵ: Đắc tại Tứ Mộ (Thìn, Tuất, Sửu, Mùi); Hãm tại 8 cung còn lại
+  // Hóa Kỵ: Đắc tại Tứ Mộ (Thìn, Tuất, Sửu, Mùi) + Tý, Hợi; Hãm tại 6 cung còn lại
   'Hóa Kỵ': {
-    ty: 'H', suu: 'Đ', dan: 'H', mao: 'H', thin: 'Đ', ty_: 'H',
-    ngo: 'H', mui: 'Đ', than: 'H', dau: 'H', tuat: 'Đ', hoi: 'H',
+    ty: 'Đ', suu: 'Đ', dan: 'H', mao: 'H', thin: 'Đ', ty_: 'H',
+    ngo: 'H', mui: 'Đ', than: 'H', dau: 'H', tuat: 'Đ', hoi: 'Đ',
   },
 };
 
@@ -398,7 +398,7 @@ const TOAN_THU_AUX_BRIGHTNESS: Readonly<
   },
   'Thiên Riêu': {
     ty: 'H', suu: 'H', dan: 'Đ', mao: 'M', thin: 'H', ty_: 'H',
-    ngo: 'H', mui: 'H', than: 'B', dau: 'M', tuat: 'Đ', hoi: 'B',
+    ngo: 'H', mui: 'H', than: 'Đ', dau: 'M', tuat: 'H', hoi: 'H',
   },
   'Tang Môn': {
     ty: 'H', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'B', ty_: 'H',
@@ -409,16 +409,16 @@ const TOAN_THU_AUX_BRIGHTNESS: Readonly<
     ngo: 'H', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'B', hoi: 'H',
   },
   'Thiên Khốc': {
-    ty: 'Đ', suu: 'H', dan: 'H', mao: 'Đ', thin: 'H', ty_: 'H',
-    ngo: 'Đ', mui: 'H', than: 'H', dau: 'Đ', tuat: 'H', hoi: 'H',
+    ty: 'Đ', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'H',
+    ngo: 'Đ', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'H', hoi: 'H',
   },
   'Thiên Hư': {
-    ty: 'Đ', suu: 'H', dan: 'H', mao: 'Đ', thin: 'H', ty_: 'H',
-    ngo: 'Đ', mui: 'H', than: 'H', dau: 'Đ', tuat: 'H', hoi: 'H',
+    ty: 'Đ', suu: 'H', dan: 'Đ', mao: 'Đ', thin: 'H', ty_: 'H',
+    ngo: 'Đ', mui: 'H', than: 'Đ', dau: 'Đ', tuat: 'H', hoi: 'H',
   },
   'Hóa Kỵ': {
-    ty: 'B', suu: 'M', dan: 'H', mao: 'H', thin: 'Đ', ty_: 'H',
-    ngo: 'H', mui: 'M', than: 'H', dau: 'H', tuat: 'Đ', hoi: 'B',
+    ty: 'Đ', suu: 'M', dan: 'H', mao: 'H', thin: 'Đ', ty_: 'H',
+    ngo: 'H', mui: 'M', than: 'H', dau: 'H', tuat: 'Đ', hoi: 'Đ',
   },
 };
 

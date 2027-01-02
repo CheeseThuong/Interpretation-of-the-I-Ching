@@ -17,6 +17,7 @@
 
 import { BRANCHES, type BranchName, type StemName } from '../calendar/index.js';
 import type { FiveElement } from '../../types/index.js';
+import { getStarBrightness } from './brightnessTables.js';
 import { KHOI_VIET_TABLES, getTuHoaForStem } from './config.js';
 import { LOC_TON_BY_STEM, TRANSFORMATION_TYPES } from './constants.js';
 import {
@@ -489,6 +490,7 @@ export interface AnnualStarPlacement {
   branch: BranchName;
   palaceKey: PalaceKey;
   palaceName: string;
+  brightness?: StarBrightness;
   targetStarName?: string;
 }
 
@@ -799,17 +801,28 @@ export function computePalaceElementDynamics(
     for (const s of majorStars) {
       const rel = evaluateElementRelation(branchEl, s.element);
       const bLabel = s.brightness ? BRIGHTNESS_FULL_LABELS[s.brightness] : 'Bình hòa';
+      const isHamMajor = s.brightness === 'H';
       let effectNote: string;
       if (rel.relation === 'palace_generates_star') {
-        effectNote = `Đất ${p.branch} (${branchEl}) sinh phù ${s.name} (${s.element}, ${bLabel}), giúp lực sao ổn định và bền khí.`;
+        effectNote = isHamMajor
+          ? `Đất ${p.branch} (${branchEl}) sinh phù ${s.name} (${s.element}, ${bLabel}) — nhưng vì chính tinh đang Hãm địa nên đất sinh càng khuếch đại sức phá tán, bốc đồng và áp lực tiêu cực, trừ khi có Tuần/Triệt hoặc cát tinh lớn chế ngự.`
+          : `Đất ${p.branch} (${branchEl}) sinh phù ${s.name} (${s.element}, ${bLabel}), giúp lực sao ổn định và bền khí.`;
       } else if (rel.relation === 'same_element') {
-        effectNote = `Đất ${p.branch} (${branchEl}) tỷ hòa với ${s.name} (${s.element}, ${bLabel}), khí chất phát huy đồng điệu.`;
+        effectNote = isHamMajor
+          ? `Đất ${p.branch} (${branchEl}) tỷ hòa với ${s.name} (${s.element}, ${bLabel}) — ở thế Hãm địa, sự đồng hành này làm tăng độ cực đoan và sức bật thất thường nếu thiếu cát tinh kiềm giữ.`
+          : `Đất ${p.branch} (${branchEl}) tỷ hòa với ${s.name} (${s.element}, ${bLabel}), khí chất phát huy đồng điệu.`;
       } else if (rel.relation === 'star_generates_palace') {
-        effectNote = `${s.name} (${s.element}, ${bLabel}) tiết khí dưỡng đất ${p.branch} (${branchEl}) — chủ động cống hiến, tỏa năng lượng ra môi trường.`;
+        effectNote = isHamMajor
+          ? `${s.name} (${s.element}, ${bLabel}) tiết khí dưỡng đất ${p.branch} (${branchEl}) — vừa khiến lực chính tinh Hãm thêm hao kiệt, vừa làm đương số dễ mệt mỏi vì gánh vác vượt sức.`
+          : `${s.name} (${s.element}, ${bLabel}) tiết khí dưỡng đất ${p.branch} (${branchEl}) — chủ động cống hiến, tỏa năng lượng ra môi trường.`;
       } else if (rel.relation === 'palace_controls_star') {
-        effectNote = `Đất ${p.branch} (${branchEl}) kiềm chế ${s.name} (${s.element}, ${bLabel}) — buộc đương số rèn kỷ luật thay vì hành động bộc phát.`;
+        effectNote = isHamMajor
+          ? `Đất ${p.branch} (${branchEl}) khắc chế ${s.name} (${s.element}, ${bLabel}) — vừa tạo áp lực bó buộc, vừa đóng vai trò phanh hãm kìm bớt tính phá tán của chính tinh Hãm địa.`
+          : `Đất ${p.branch} (${branchEl}) kiềm chế ${s.name} (${s.element}, ${bLabel}) — buộc đương số rèn kỷ luật thay vì hành động bộc phát.`;
       } else {
-        effectNote = `${s.name} (${s.element}, ${bLabel}) khắc đất ${p.branch} (${branchEl}) — chủ động áp đặt ý chí nhưng dễ hao sức khi gặp trở lực.`;
+        effectNote = isHamMajor
+          ? `${s.name} (${s.element}, ${bLabel}) khắc đất ${p.branch} (${branchEl}) — chính tinh Hãm cưỡng chế hoàn cảnh dễ dẫn tới xung đột gay gắt, quyết định sai lệch và hao tổn lớn.`
+          : `${s.name} (${s.element}, ${bLabel}) khắc đất ${p.branch} (${branchEl}) — chủ động áp đặt ý chí nhưng dễ hao sức khi gặp trở lực.`;
       }
       starInteractions.push({
         starName: s.name,
@@ -826,6 +839,7 @@ export function computePalaceElementDynamics(
     for (const s of trackedMalefics) {
       const rel = evaluateElementRelation(branchEl, s.element);
       const bLabel = s.brightness ? BRIGHTNESS_FULL_LABELS[s.brightness] : 'Bình hòa';
+      const isHamMalefic = s.brightness === 'H';
       starInteractions.push({
         starName: s.name,
         starRole: 'sat_tinh',
@@ -835,7 +849,9 @@ export function computePalaceElementDynamics(
         relationLabel: rel.label,
         effectNote:
           rel.relation === 'palace_generates_star' || rel.relation === 'same_element'
-            ? `Đất ${p.branch} (${branchEl}) trợ khí cho sát tinh ${s.name} (${s.element}, ${bLabel}), làm sắc nét tính quyết liệt hoặc biên độ biến động.`
+            ? isHamMalefic
+              ? `Đất ${p.branch} (${branchEl}) trợ khí cho sát tinh Hãm địa ${s.name} (${s.element}, ${bLabel}), khuếch đại trực tiếp sức phá tán, bốc đồng và rủi ro tổn thất trừ khi có Tuần/Triệt hoặc phúc tinh lớn chế ngự.`
+              : `Đất ${p.branch} (${branchEl}) trợ khí cho sát tinh ${s.name} (${s.element}, ${bLabel}), làm sắc nét tính quyết liệt hoặc biên độ biến động.`
             : `Đất ${p.branch} (${branchEl}) tiết chế hoặc khắc luyện ${s.name} (${s.element}, ${bLabel}).`,
       });
 
@@ -859,7 +875,9 @@ export function computePalaceElementDynamics(
             palaceElement: branchEl,
             status: s.brightness === 'Đ' ? 'sinh_phu_dac_dia' : 'ty_hoa_tang_luc',
             label: `Đất Hỏa (${p.branch}) sinh phù/tỷ hòa ${s.name}`,
-            explanationVi: `${s.name} (hành Hỏa${s.brightness ? `, ${bLabel}` : ''}) đóng tại đất Hỏa ${p.branch} nên Hỏa khí bốc mạnh, tạo bước ngoặt nhanh, táo bạo nhưng dễ nóng nảy hoặc phát sinh biến động bất ngờ nếu thiếu cát tinh tiết chế.`,
+            explanationVi: isHamMalefic
+              ? `${s.name} (hành Hỏa, Hãm địa) gặp đất Hỏa ${p.branch} làm hung khí Hỏa bùng cháy dữ dội hơn: tăng mạnh nguy cơ bốc đồng phá tán, cháy nổ/nhiệt cấp hoặc đổ vỡ đột ngột nếu thiếu Tuần/Triệt hay đại cát tinh chế ngự.`
+              : `${s.name} (hành Hỏa${s.brightness ? `, ${bLabel}` : ''}) đóng tại đất Hỏa ${p.branch} nên Hỏa khí bốc mạnh, tạo bước ngoặt nhanh, táo bạo nhưng dễ nóng nảy hoặc phát sinh biến động bất ngờ nếu thiếu cát tinh tiết chế.`,
           });
         } else if (branchEl === 'Mộc') {
           maleficSupportFlags.push({
@@ -867,9 +885,11 @@ export function computePalaceElementDynamics(
             starElement: s.element,
             palaceBranch: p.branch,
             palaceElement: branchEl,
-            status: 'sinh_phu_dac_dia',
+            status: isHamMalefic ? 'ty_hoa_tang_luc' : 'sinh_phu_dac_dia',
             label: `Đất Mộc (${p.branch}) sinh phù ${s.name}`,
-            explanationVi: `Đất Mộc ${p.branch} tương sinh cho ${s.name} (hành Hỏa${s.brightness ? `, ${bLabel}` : ''}), khuếch đại tính sắc bén, quyết liệt và tốc độ hành động.`,
+            explanationVi: isHamMalefic
+              ? `Đất Mộc ${p.branch} tiếp củi sinh Hỏa cho sát tinh Hãm địa ${s.name} (${s.element}, Hãm địa), khuếch đại sức phá tán, nóng nảy và rủi ro sự cố bất ngờ nếu thiếu cứu giải mạnh.`
+              : `Đất Mộc ${p.branch} tương sinh cho ${s.name} (hành Hỏa${s.brightness ? `, ${bLabel}` : ''}), khuếch đại tính sắc bén, quyết liệt và tốc độ hành động nhưng cũng tăng biên độ rủi ro nếu chủ quan.`,
           });
         } else if (branchEl === 'Thủy') {
           maleficSupportFlags.push({
@@ -889,9 +909,13 @@ export function computePalaceElementDynamics(
             starElement: s.element,
             palaceBranch: p.branch,
             palaceElement: branchEl,
-            status: 'sinh_phu_dac_dia',
-            label: `Đất Thổ Tứ Mộ (${p.branch}) sinh phù đắc địa cho ${s.name}`,
-            explanationVi: `Đất Thổ ${p.branch} tương sinh cho ${s.name} (hành Kim${s.brightness ? `, ${bLabel}` : ''}), chuyển hóa tính sát thành sức bền, sự cương nghị và bản lĩnh chịu áp lực tốt.`,
+            status: isHamMalefic ? 'ty_hoa_tang_luc' : 'sinh_phu_dac_dia',
+            label: isHamMalefic
+              ? `Đất Thổ (${p.branch}) sinh phù tăng sát khí ${s.name} (Hãm)`
+              : `Đất Thổ Tứ Mộ (${p.branch}) sinh phù đắc địa cho ${s.name}`,
+            explanationVi: isHamMalefic
+              ? `Đất Thổ ${p.branch} sinh Kim cho sát tinh Hãm địa ${s.name} (Hãm địa), càng khuếch đại độ sắc bén phá hại, áp lực kéo dài và rủi ro chấn thương/tranh chấp trừ khi có Tuần/Triệt hoặc cát tinh lớn chế ngự.`
+              : `Đất Thổ ${p.branch} tương sinh cho ${s.name} (hành Kim${s.brightness ? `, ${bLabel}` : ''}), giúp sát tinh Đắc địa tập trung thành sức bền và khả năng chịu áp lực cao khi có cát tinh dẫn hướng.`,
           });
         } else if (branchEl === 'Kim') {
           maleficSupportFlags.push({
@@ -901,7 +925,9 @@ export function computePalaceElementDynamics(
             palaceElement: branchEl,
             status: 'ty_hoa_tang_luc',
             label: `Đất Kim (${p.branch}) tỷ hòa tăng độ sắc của ${s.name}`,
-            explanationVi: `${s.name} (Kim) gặp đất Kim ${p.branch} nên tính cương trực, rạch ròi và sức va chạm tăng cao — cần nguyên tắc mềm dẻo để tránh sứt mẻ quan hệ.`,
+            explanationVi: isHamMalefic
+              ? `${s.name} (Kim, Hãm địa) gặp đất Kim ${p.branch} làm tăng gấp đôi độ sắc bén và lực sát thương — rất dễ gây va chạm đổ máu, mâu thuẫn gay gắt hoặc tổn thất lớn nếu thiếu cứu giải.`
+              : `${s.name} (Kim) gặp đất Kim ${p.branch} nên tính cương trực, rạch ròi và sức va chạm tăng cao — cần nguyên tắc mềm dẻo để tránh sứt mẻ quan hệ.`,
           });
         } else if (branchEl === 'Hỏa') {
           maleficSupportFlags.push({
@@ -1005,6 +1031,7 @@ export function computeAnnualStars(chart: ZiWeiChart): AnnualStarPlacement[] {
   const tyStemIdx = chart.annualLayer.yearPillar.stemIdx;
   const tyBranchIdx = chart.annualLayer.yearPillar.branchIdx;
   const khoiVietVariant = chart.ruleConfig?.khoiVietTable ?? 'nam_phai_ttl';
+  const school = chart.ruleConfig?.brightnessTable ?? 'nam_phai';
   const [luuKhoiB, luuVietB] = KHOI_VIET_TABLES[khoiVietVariant][tyStemIdx];
 
   const luuLocTonB = LOC_TON_BY_STEM[tyStemIdx];
@@ -1035,6 +1062,7 @@ export function computeAnnualStars(chart: ZiWeiChart): AnnualStarPlacement[] {
   ) => {
     const b = mod12(branchIdx);
     const pal = byBranch.get(b)!;
+    const brightness = getStarBrightness(baseStarName, b, school);
     items.push({
       name,
       baseStarName,
@@ -1044,6 +1072,7 @@ export function computeAnnualStars(chart: ZiWeiChart): AnnualStarPlacement[] {
       branch: BRANCHES[b],
       palaceKey: pal.palaceKey,
       palaceName: pal.palaceName,
+      brightness,
       ...(targetStarName ? { targetStarName } : {}),
     });
   };

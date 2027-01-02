@@ -522,10 +522,10 @@ const PalaceCell = memo<PalaceCellProps>(
               {p.borrowedMajorStars && p.borrowedMajorStars.length > 0 && (
                 <div
                   className="rounded border border-dashed border-border px-1 py-0.5 text-[0.58rem] text-muted-foreground"
-                  title="Chính tinh mượn tham chiếu từ cung xung chiếu (không phải tọa thủ trực tiếp)"
+                  title={p.borrowedMajorStars[0].note}
                 >
-                  Mượn ({p.borrowedMajorStars[0].fromBranch}):{' '}
-                  {p.borrowedMajorStars.map((b) => `${b.name}(${b.brightness || '—'})`).join(', ')}
+                  Mượn từ {p.borrowedMajorStars[0].fromPalaceName} ({p.borrowedMajorStars[0].fromBranch}):{' '}
+                  {p.borrowedMajorStars.map((b) => `${b.name}${b.brightness ? ` (${b.brightness})` : ''}`).join(', ')}
                 </div>
               )}
             </div>

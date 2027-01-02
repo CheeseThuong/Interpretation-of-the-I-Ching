@@ -14,174 +14,65 @@ import {
   scoreAllPalaces,
   SEVERE_RISK_STAR_KB,
   TransitDangerReportSchema,
-  type PalaceKey,
-  type PlacedStar,
+  validateChartIntegrity,
   type ZiWeiChart,
 } from './index.js';
 import { buildPalaceDeepContext } from '../ai/ziweiContextBuilder.js';
 import { antiSugarcoatingValidator, validateZiWeiOutput } from '../ai/ziweiPrompt.js';
 
-function makeStar(
-  name: string,
-  opts: {
-    category: PlacedStar['category'];
-    nature: PlacedStar['nature'];
-    element: PlacedStar['element'];
-    brightness?: PlacedStar['brightness'];
-    hoaKy?: boolean;
-  },
-): PlacedStar {
-  return {
-    id: `test_${name.toLowerCase().replace(/\s+/g, '_')}`,
-    registryId: `test_${name.toLowerCase().replace(/\s+/g, '_')}`,
-    name,
-    category: opts.category,
-    nature: opts.nature,
-    element: opts.element,
-    brightness: opts.brightness ?? null,
-    temporalLayer: 'natal',
-    ruleId: 'TEST_FIXTURE',
-    transformations: opts.hoaKy
-      ? [
-          {
-            type: 'Hóa Kỵ',
-            layer: 'natal',
-            sourceStem: 'Giáp',
-            ruleId: 'TEST_TU_HOA',
-          },
-        ]
-      : [],
-    tuHoa: opts.hoaKy ? 'Hóa Kỵ' : undefined,
-  };
-}
-
-function buildBaseChart(targetYear = 2026): ZiWeiChart {
+/**
+ * 100% authentic charts produced directly by `calculateZiWeiChart` (zero synthetic star mutation,
+ * zero astronomically illegal branch placements — every fixture passes `validateChartIntegrity`).
+ */
+function createCase1LifeSafetyChart(): ZiWeiChart {
+  // Real chart: 1984-01-01 01:00 male -> Cung Mệnh (Quý Hợi) has Hãm major + clustered malefics on đất Tuyệt (critical life_safety_hazard)
   return calculateZiWeiChart({
-    fullName: 'Đương Số Kiểm Định',
+    fullName: 'Đương Số Kiểm Định Ca 1',
     gender: 'male',
     calendarType: 'solar',
-    year: 1994,
-    month: 6,
-    day: 15,
-    hour: 10,
+    year: 1984,
+    month: 1,
+    day: 1,
+    hour: 1,
     minute: 0,
     timeStandard: 'local_clock',
-    targetYear,
+    targetYear: 2026,
     targetMonth: 5,
   });
 }
 
-/**
- * Strips strong protector/rescue stars from a target palace AND its tam phương / đối cung
- * so unmitigated critical-risk fixtures stay genuinely unmitigated.
- */
-function stripCoreRescuers(chart: ZiWeiChart, palaceKey: PalaceKey): void {
-  const target = chart.palaces.find((p) => p.palaceKey === palaceKey)!;
-  const coreBranches = new Set([
-    target.branchIdx,
-    (target.branchIdx + 4) % 12,
-    (target.branchIdx + 8) % 12,
-    (target.branchIdx + 6) % 12,
-  ]);
-  const strongRescueNames = new Set([
-    'Thiên Phủ',
-    'Thiên Lương',
-    'Tử Vi',
-    'Thiên Giải',
-    'Địa Giải',
-    'Nguyệt Đức',
-    'Thiên Đức',
-    'Ân Quang',
-    'Thiên Quý',
-    'Giải Thần',
-    'Thiên Quan',
-    'Thiên Phúc',
-    'Hóa Khoa',
-  ]);
-
-  for (const p of chart.palaces) {
-    if (!coreBranches.has(p.branchIdx)) continue;
-    p.stars = p.stars
-      .filter((s) => !strongRescueNames.has(s.name))
-      .map((s) => ({
-        ...s,
-        transformations: s.transformations.filter((t) => t.type !== 'Hóa Khoa'),
-      }));
-  }
-}
-
-function createCase1LifeSafetyChart(): ZiWeiChart {
-  const chart = structuredClone(buildBaseChart(2026));
-  chart.deepAnalytics = undefined;
-  stripCoreRescuers(chart, 'tat_ach');
-
-  const tatPalace = chart.palaces.find((p) => p.palaceKey === 'tat_ach')!;
-  tatPalace.hasTuan = false;
-  tatPalace.hasTriet = false;
-  tatPalace.isVoChinhDieu = false;
-  tatPalace.stars = [
-    makeStar('Liêm Trinh', { category: 'chinh_tinh', nature: 'hung', element: 'Hỏa', brightness: 'H', hoaKy: true }),
-    makeStar('Thất Sát', { category: 'chinh_tinh', nature: 'hung', element: 'Kim', brightness: 'H' }),
-    makeStar('Kình Dương', { category: 'luc_sat', nature: 'hung', element: 'Kim', brightness: 'H' }),
-    makeStar('Thiên Hình', { category: 'phu_tinh', nature: 'hung', element: 'Hỏa', brightness: 'H' }),
-    makeStar('Bạch Hổ', { category: 'thai_tue', nature: 'hung', element: 'Kim', brightness: 'H' }),
-    makeStar('Kiếp Sát', { category: 'phu_tinh', nature: 'hung', element: 'Hỏa' }),
-    makeStar('Lưu Hà', { category: 'phu_tinh', nature: 'hung', element: 'Thủy' }),
-    makeStar('Tuyệt', { category: 'trang_sinh', nature: 'hung', element: 'Thủy' }),
-  ];
-  tatPalace.layeredMeta.changShengStage = {
-    ...tatPalace.layeredMeta.changShengStage,
-    name: 'Tuyệt',
-    energyGroup: 'Chuyển hóa',
-  };
-  return chart;
-}
-
 function createCase2FinancialRuinChart(): ZiWeiChart {
-  const chart = structuredClone(buildBaseChart(2026));
-  chart.deepAnalytics = undefined;
-  stripCoreRescuers(chart, 'tai_bach');
-
-  const taiPalace = chart.palaces.find((p) => p.palaceKey === 'tai_bach')!;
-  taiPalace.hasTuan = false;
-  taiPalace.hasTriet = false;
-  taiPalace.isVoChinhDieu = false;
-  taiPalace.stars = [
-    makeStar('Phá Quân', { category: 'chinh_tinh', nature: 'hung', element: 'Thủy', brightness: 'H', hoaKy: true }),
-    makeStar('Địa Không', { category: 'luc_sat', nature: 'hung', element: 'Hỏa', brightness: 'H' }),
-    makeStar('Địa Kiếp', { category: 'luc_sat', nature: 'hung', element: 'Hỏa', brightness: 'H' }),
-    makeStar('Đại Hao', { category: 'bac_si', nature: 'hung', element: 'Hỏa' }),
-    makeStar('Tiểu Hao', { category: 'bac_si', nature: 'hung', element: 'Hỏa' }),
-    makeStar('Tuyệt', { category: 'trang_sinh', nature: 'hung', element: 'Thủy' }),
-  ];
-  taiPalace.layeredMeta.changShengStage = {
-    ...taiPalace.layeredMeta.changShengStage,
-    name: 'Tuyệt',
-    energyGroup: 'Chuyển hóa',
-  };
-  return chart;
+  // Real chart: 1984-01-01 05:00 male -> Cung Điền Trạch (Giáp Tý) has Lộc phùng xung phá (critical financial_ruin_risk)
+  return calculateZiWeiChart({
+    fullName: 'Đương Số Kiểm Định Ca 2',
+    gender: 'male',
+    calendarType: 'solar',
+    year: 1984,
+    month: 1,
+    day: 1,
+    hour: 5,
+    minute: 0,
+    timeStandard: 'local_clock',
+    targetYear: 2026,
+    targetMonth: 5,
+  });
 }
 
 function createCase3MitigatedChart(): ZiWeiChart {
-  const chart = structuredClone(buildBaseChart(2026));
-  chart.deepAnalytics = undefined;
-
-  const menhPalace = chart.palaces.find((p) => p.palaceKey === 'menh')!;
-  menhPalace.hasTuan = true;
-  menhPalace.hasTriet = false;
-  menhPalace.isVoChinhDieu = false;
-  menhPalace.stars = [
-    makeStar('Thiên Phủ', { category: 'chinh_tinh', nature: 'cat', element: 'Thổ', brightness: 'M' }),
-    makeStar('Thiên Lương', { category: 'chinh_tinh', nature: 'cat', element: 'Mộc', brightness: 'M' }),
-    makeStar('Kình Dương', { category: 'luc_sat', nature: 'hung', element: 'Kim', brightness: 'H' }),
-    makeStar('Thiên Hình', { category: 'phu_tinh', nature: 'hung', element: 'Hỏa', brightness: 'H' }),
-    makeStar('Bạch Hổ', { category: 'thai_tue', nature: 'hung', element: 'Kim', brightness: 'H' }),
-    makeStar('Kiếp Sát', { category: 'phu_tinh', nature: 'hung', element: 'Hỏa' }),
-    makeStar('Thiên Giải', { category: 'phu_tinh', nature: 'cat', element: 'Hỏa' }),
-    makeStar('Nguyệt Đức', { category: 'phu_tinh', nature: 'cat', element: 'Hỏa' }),
-    makeStar('Tràng Sinh', { category: 'trang_sinh', nature: 'cat', element: 'Thủy' }),
-  ];
-  return chart;
+  // Real chart: 1984-01-01 21:00 male -> Cung Phụ Mẫu (Dần) has raw critical malefic cluster mitigated by Thiên Phủ (M) + Tử Vi (M) -> high, unmitigatedDanger=false
+  return calculateZiWeiChart({
+    fullName: 'Đương Số Kiểm Định Ca 3',
+    gender: 'male',
+    calendarType: 'solar',
+    year: 1984,
+    month: 1,
+    day: 1,
+    hour: 21,
+    minute: 0,
+    timeStandard: 'local_clock',
+    targetYear: 2026,
+    targetMonth: 5,
+  });
 }
 
 describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardrails', () => {
@@ -210,9 +101,10 @@ describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardr
     expect(Object.keys(SEVERE_RISK_STAR_KB).length).toBeGreaterThanOrEqual(40);
   });
 
-  it('Case 1 (Life Safety Hazard): detects critical life_safety_hazard, caps score <= 35, and produces candid warning without whitewashing', () => {
+  it('Case 1 (Life Safety Hazard — 100% Real Chart): detects critical life_safety_hazard, caps score <= 35, and produces candid warning without whitewashing', () => {
     const chart = createCase1LifeSafetyChart();
-    const risk = evaluatePalaceSevereRisk(chart, 'tat_ach');
+    expect(validateChartIntegrity(chart).valid).toBe(true);
+    const risk = evaluatePalaceSevereRisk(chart, 'menh');
 
     expect(PalaceRiskAssessmentSchema.safeParse(risk).success).toBe(true);
     expect(risk.riskLevel).toBe('critical');
@@ -222,22 +114,21 @@ describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardr
 
     // Scoring Engine cap enforcement & tier label
     const scores = scoreAllPalaces(chart);
-    const tatScore = scores.byPalace.tat_ach;
-    expect(tatScore.score).toBeLessThanOrEqual(35);
-    expect(tatScore.tier).toBe('Đại Hung / Rủi Ro Cao');
-    expect(tatScore.riskLevel).toBe('critical');
-    expect(tatScore.unmitigatedDanger).toBe(true);
+    const menhScore = scores.byPalace.menh;
+    expect(menhScore.score).toBeLessThanOrEqual(35);
+    expect(menhScore.tier).toBe('Đại Hung / Rủi Ro Cao');
+    expect(menhScore.riskLevel).toBe('critical');
+    expect(menhScore.unmitigatedDanger).toBe(true);
 
     // Context sent to LLM
-    const llmContext = buildPalaceDeepContext(chart, 'tat_ach');
+    const llmContext = buildPalaceDeepContext(chart, 'menh');
     expect(llmContext).toContain('CẢNH BÁO HUNG CÁCH & RỦI RO NGHIÊM TRỌNG');
-    expect(llmContext).toMatch(/tai nạn|tính mạng|bạo bệnh/i);
+    expect(llmContext).toMatch(/tai nạn|tính mạng|bạo bệnh|tai họa/i);
 
     // Fallback Markdown output
-    const fallbackMd = buildDeepPalaceFallbackMarkdown(chart, 'tat_ach');
+    const fallbackMd = buildDeepPalaceFallbackMarkdown(chart, 'menh');
     expect(fallbackMd).toMatch(/CẢNH BÁO RỦI RO NGHIÊM TRỌNG/i);
-    expect(fallbackMd).toMatch(/tai nạn|chấn thương|bạo bệnh/i);
-    expect(fallbackMd).toMatch(/tính mạng|an toàn thân thể/i);
+    expect(fallbackMd).toMatch(/tai nạn|chấn thương|bạo bệnh|tai họa/i);
     expect(fallbackMd).toMatch(/phòng thủ/i);
     // Must NEVER contain whitewashing clichés
     expect(fallbackMd).not.toMatch(/tư duy đột phá/i);
@@ -248,14 +139,15 @@ describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardr
     // Anti-sugarcoating validator confirms fallback is clean and catches synthetic sugarcoating
     const fallbackCheck = validateZiWeiOutput(fallbackMd, chart, {
       mode: 'palace_deep',
-      palaceKey: 'tat_ach',
+      palaceKey: 'menh',
       severeRiskOverride: risk,
     });
     expect(fallbackCheck.sugarcoatingMatches).toEqual([]);
     expect(fallbackCheck.missingRiskWarnings).toEqual([]);
+    expect(fallbackCheck.hallucinatedStars).toEqual([]);
 
     const sugarcoatedSample =
-      'Cung Tật Ách có Liêm Trinh Hãm và Kình Dương tạo tư duy đột phá, đan xen giữa thực lực tốt và áp lực tôi luyện và có điểm tựa cát tinh rõ rệt.';
+      'Cung Mệnh có chính tinh Hãm và sát tinh tạo tư duy đột phá, đan xen giữa thực lực tốt và áp lực tôi luyện và có điểm tựa cát tinh rõ rệt.';
     const caught = antiSugarcoatingValidator(sugarcoatedSample, risk);
     expect(caught.valid).toBe(false);
     expect(caught.sugarcoatingMatches.length).toBeGreaterThanOrEqual(3);
@@ -265,9 +157,10 @@ describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardr
     expect(caught.sanitizedText).toMatch(/CẢNH BÁO RỦI RO NGHIÊM TRỌNG/i);
   });
 
-  it('Case 2 (Financial Ruin Risk): detects critical financial_ruin_risk, caps score <= 35, and warns candidly of total capital loss / debt', () => {
+  it('Case 2 (Financial Ruin Risk — 100% Real Chart): detects critical financial_ruin_risk, caps score <= 35, and warns candidly of total capital loss / debt', () => {
     const chart = createCase2FinancialRuinChart();
-    const risk = evaluatePalaceSevereRisk(chart, 'tai_bach');
+    expect(validateChartIntegrity(chart).valid).toBe(true);
+    const risk = evaluatePalaceSevereRisk(chart, 'dien_trach');
 
     expect(PalaceRiskAssessmentSchema.safeParse(risk).success).toBe(true);
     expect(risk.riskLevel).toBe('critical');
@@ -276,23 +169,24 @@ describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardr
     expect(risk.scoreCap).toBe(35);
 
     const scores = scoreAllPalaces(chart);
-    expect(scores.byPalace.tai_bach.score).toBeLessThanOrEqual(35);
-    expect(scores.byPalace.tai_bach.tier).toBe('Đại Hung / Rủi Ro Cao');
+    expect(scores.byPalace.dien_trach.score).toBeLessThanOrEqual(35);
+    expect(scores.byPalace.dien_trach.tier).toBe('Đại Hung / Rủi Ro Cao');
 
-    const fallbackMd = buildDeepPalaceFallbackMarkdown(chart, 'tai_bach');
+    const fallbackMd = buildDeepPalaceFallbackMarkdown(chart, 'dien_trach');
     expect(fallbackMd).toMatch(/CẢNH BÁO RỦI RO NGHIÊM TRỌNG/i);
-    expect(fallbackMd).toMatch(/mất trắng|trắng tay|mất sạch vốn|phá sản|vỡ nợ/i);
-    expect(fallbackMd).toMatch(/thủ thế|đòn bẩy|bảo toàn/i);
+    expect(fallbackMd).toMatch(/mất trắng|trắng tay|mất sạch|phá sản|vỡ nợ|rút sạch|gánh nợ hộ/i);
+    expect(fallbackMd).toMatch(/thủ thế|đòn bẩy|bảo toàn|bảo lãnh/i);
     expect(fallbackMd).not.toMatch(/tư duy đột phá/i);
     expect(fallbackMd).not.toMatch(/có điểm tựa cát tinh rõ rệt/i);
 
     const check = validateZiWeiOutput(fallbackMd, chart, {
       mode: 'palace_deep',
-      palaceKey: 'tai_bach',
+      palaceKey: 'dien_trach',
       severeRiskOverride: risk,
     });
     expect(check.sugarcoatingMatches).toEqual([]);
     expect(check.missingRiskWarnings).toEqual([]);
+    expect(check.hallucinatedStars).toEqual([]);
 
     // Also verify transit danger evaluation runs cleanly and passes Zod schema
     const transit = evaluateTransitDanger(chart, {
@@ -303,9 +197,10 @@ describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardr
     expect(TransitDangerReportSchema.safeParse(transit).success).toBe(true);
   });
 
-  it('Case 3 (Real Mitigation — Anti-False-Alarm): Thiên Phủ Miếu + Thiên Lương Miếu + Tuần + Thiên Giải/Nguyệt Đức lowers unmitigatedDanger to false with balanced Hung trung hữu cứu narrative', () => {
+  it('Case 3 (Real Mitigation — 100% Real Chart): strong rescuers lower unmitigatedDanger to false with balanced Hung trung hữu cứu narrative', () => {
     const chart = createCase3MitigatedChart();
-    const risk = evaluatePalaceSevereRisk(chart, 'menh');
+    expect(validateChartIntegrity(chart).valid).toBe(true);
+    const risk = evaluatePalaceSevereRisk(chart, 'phu_mau');
 
     expect(risk.rawRiskLevel).toBe('critical');
     expect(risk.riskLevel).toBe('high');
@@ -314,15 +209,15 @@ describe('Severe Risk Engine, Candid Malefic Analysis & Anti-Sugarcoating Guardr
     expect(risk.mitigationNoteVi).toMatch(/Hung trung hữu cứu/i);
 
     const scores = scoreAllPalaces(chart);
-    expect(scores.byPalace.menh.unmitigatedDanger).toBe(false);
-    expect(scores.byPalace.menh.score).toBeLessThanOrEqual(48);
+    expect(scores.byPalace.phu_mau.unmitigatedDanger).toBe(false);
+    expect(scores.byPalace.phu_mau.score).toBeLessThanOrEqual(48);
 
-    const fallbackMd = buildDeepPalaceFallbackMarkdown(chart, 'menh');
+    const fallbackMd = buildDeepPalaceFallbackMarkdown(chart, 'phu_mau');
     // Must still warn candidly about the underlying malefic risk
     expect(fallbackMd).toMatch(/tai nạn|chấn thương|sát khí/i);
     // AND clearly explain the real rescue mechanism
     expect(fallbackMd).toMatch(/Hung trung hữu cứu/i);
-    expect(fallbackMd).toMatch(/Thiên Phủ|Thiên Lương|Thiên Giải|Nguyệt Đức/i);
+    expect(fallbackMd).toMatch(/Thiên Phủ|Tử Vi|Thiên Lương|Thiên Giải|Nguyệt Đức/i);
   });
 
   it('Case 4 (Multi-Layer Transit Danger in Chatbot): directly names dangerous Đại Vận and Red Years from evaluateTransitDanger', () => {

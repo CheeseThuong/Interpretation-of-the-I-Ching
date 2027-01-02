@@ -71,7 +71,7 @@ export const SEVERE_RISK_STAR_KB: Readonly<Record<string, SevereStarRiskRecord>>
     severeShadowAndRisk:
       'Sát tinh bạo phát hành Hỏa, chủ hỏa hoạn, cháy nổ, tai nạn điện/nhiệt, bộc phát bệnh cấp tính (tim mạch, huyết áp, đột quỵ, viêm cấp), xung đột bốc đồng dẫn tới đổ vỡ hôn nhân hoặc phá hỏng dự án chỉ trong tích tắc.',
     activationCondition:
-      'Đắc địa (Dần Mão Thìn Tỵ Ngọ) gặp Tham Lang Miếu mới hóa thành thế bùng nổ có kiểm soát. Khi Hãm địa hoặc hội Linh Tinh, Liêm/Phá/Thất Sát hãm, Hóa Kỵ, Kình Dương dễ bùng phát thành sự cố cháy nổ, chấn thương hoặc tai biến đột ngột.',
+      'Đắc địa (Dần Mão Tỵ Ngọ) gặp Tham Lang Miếu mới hóa thành thế bùng nổ có kiểm soát. Khi Hãm địa hoặc hội Linh Tinh, Liêm/Phá/Thất Sát hãm, Hóa Kỵ, Kình Dương dễ bùng phát thành sự cố cháy nổ, chấn thương hoặc tai biến đột ngột.',
     defensiveProtocol:
       'Kiểm tra nghiêm ngặt an toàn điện, gas, phương tiện nhiệt; tuyệt đối không ra quyết định tài chính hay tranh cãi lúc đang nóng giận; kiểm soát huyết áp và tránh làm việc kiệt sức kéo dài.',
   },
@@ -81,7 +81,7 @@ export const SEVERE_RISK_STAR_KB: Readonly<Record<string, SevereStarRiskRecord>>
     severeShadowAndRisk:
       'Ám hỏa sát tinh mang tính âm ỉ rồi nổ bất ngờ: chủ tai họa đột xuất khó phòng, sốc tâm lý nặng, suy nhược thần kinh, tim mạch cấp tính, bỏng/sự cố điện hoặc mâu thuẫn dồn nén bùng nổ gây rạn nứt không thể hàn gắn.',
     activationCondition:
-      'Hãm địa kết hợp Hỏa Tinh, Địa Không, Địa Kiếp, Hóa Kỵ, Tang Môn hoặc Lưu Sát trong năm hạn dễ kích phát khủng hoảng đột ngột về sức khỏe tinh thần/tim mạch hoặc tai nạn bất ngờ.',
+      'Đắc địa tại Dần Mão Tỵ Ngọ thì áp lực phần nào tập trung hơn. Khi Hãm địa kết hợp Hỏa Tinh, Địa Không, Địa Kiếp, Hóa Kỵ, Tang Môn hoặc Lưu Sát trong năm hạn dễ kích phát khủng hoảng đột ngột về sức khỏe tinh thần/tim mạch hoặc tai nạn bất ngờ.',
     defensiveProtocol:
       'Không nén căng thẳng kéo dài; theo dõi sát các dấu hiệu tim mạch – thần kinh, kiểm soát an toàn lửa điện nơi ở và tránh tham gia môi trường mạo hiểm trong các năm hạn có Linh Tinh hội Kỵ.',
   },
@@ -93,7 +93,7 @@ export const SEVERE_RISK_STAR_KB: Readonly<Record<string, SevereStarRiskRecord>>
     severeShadowAndRisk:
       'Ám tinh chủ nghẽn tắc, thị phi, phản bội, sai lầm quyết định chí mạng, mất tiền vì tin nhầm người, kiện tụng tranh chấp và biến chứng bệnh tật khó lường; khi trùng phùng nhiều tầng Kỵ cực dễ gây đổ vỡ hoặc tai họa nặng.',
     activationCondition:
-      'Đắc địa Tứ Mộ có Hóa Khoa/Thiên Phủ Miếu cứu giải thì áp lực ở mức cảnh tỉnh. Khi Hãm địa, hội Kình Đà, Không Kiếp, Thiên Hình, Liêm Trinh hãm hoặc gặp Lưu Hóa Kỵ tạo Song Kỵ/Tam Kỵ thì rủi ro phá tài, kiện cáo hoặc tai nạn tăng vọt.',
+      'Đắc địa tại Tứ Mộ (Thìn Tuất Sửu Mùi) và Tý Hợi có Hóa Khoa/Thiên Phủ Miếu cứu giải thì áp lực ở mức cảnh tỉnh. Khi Hãm địa, hội Kình Đà, Không Kiếp, Thiên Hình, Liêm Trinh hãm hoặc gặp Lưu Hóa Kỵ tạo Song Kỵ/Tam Kỵ thì rủi ro phá tài, kiện cáo hoặc tai nạn tăng vọt.',
     defensiveProtocol:
       'Mọi hợp đồng, giao dịch tiền bạc và cam kết phải rà soát pháp lý độc lập hai lần; trong năm hạn Kỵ trùng phùng tuyệt đối thủ thế, không mở rộng đầu tư, không bảo lãnh và tránh phát ngôn gây thù chuốc oán.',
   },

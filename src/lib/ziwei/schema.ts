@@ -617,6 +617,7 @@ export const AnnualStarPlacementSchemaV1 = z.object({
   branch: z.string().min(1),
   palaceKey: PalaceKeySchemaV1,
   palaceName: z.string().min(1),
+  brightness: z.enum(['M', 'V', 'Đ', 'B', 'H']).nullable().optional(),
   targetStarName: z.string().optional(),
 });
 

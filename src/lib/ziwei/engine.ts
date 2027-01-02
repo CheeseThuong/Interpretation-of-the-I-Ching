@@ -698,16 +698,21 @@ export function calculateZiWeiChart(input: ZiWeiChartInput): ZiWeiChart {
       borrowedMajorStars: pj.isVoChinhDieu
         ? canonicalJson.palaces[pj.relations.xungChieu].stars
             .filter((os) => os.group === 'chinh_tinh')
-            .map((os) => ({
-              name: os.name,
-              nameZh: STAR_REGISTRY_BY_NAME.get(os.name)?.nameZh ?? '',
-              brightness: os.status === '' ? null : os.status,
-              element: os.element,
-              fromPalaceKey: canonicalJson.palaces[pj.relations.xungChieu].key,
-              fromPalaceName: canonicalJson.palaces[pj.relations.xungChieu].name,
-              fromBranch: BRANCHES[pj.relations.xungChieu],
-              note: `Sao xung chiếu từ đối cung ${canonicalJson.palaces[pj.relations.xungChieu].name} (${BRANCHES[pj.relations.xungChieu]}) — chỉ tham khảo lực chiếu, không phải chính tinh tọa thủ.`,
-            }))
+            .map((os) => {
+              const oppPalace = canonicalJson.palaces[pj.relations.xungChieu];
+              const oppBranch = BRANCHES[pj.relations.xungChieu];
+              const origBrightness = os.status === '' ? null : os.status;
+              return {
+                name: os.name,
+                nameZh: STAR_REGISTRY_BY_NAME.get(os.name)?.nameZh ?? '',
+                brightness: origBrightness,
+                element: os.element,
+                fromPalaceKey: oppPalace.key,
+                fromPalaceName: oppPalace.name,
+                fromBranch: oppBranch,
+                note: `Mượn từ ${oppPalace.name} (${oppBranch}): ${os.name}${origBrightness ? ` (${origBrightness})` : ''} — giữ nguyên độ sáng gốc tại đối cung, không tính lại theo Địa Chi cung Vô Chính Diệu.`,
+              };
+            })
         : [],
       trineBranchIndices: [
         pj.relations.tamPhuongTuChinh[0],

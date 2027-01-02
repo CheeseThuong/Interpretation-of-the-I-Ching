@@ -47,7 +47,10 @@ export interface ChartIntegrityIssue {
     | 'DUPLICATE_STAR_NAME'
     | 'QUAN_PHU_COLLISION'
     | 'BRIGHTNESS_MISMATCH'
-    | 'UNEXPECTED_BRIGHTNESS';
+    | 'UNEXPECTED_BRIGHTNESS'
+    | 'BORROWED_BRIGHTNESS_MISMATCH'
+    | 'ANNUAL_BRIGHTNESS_MISMATCH'
+    | 'INVALID_STAR_BRANCH';
   palaceKey?: PalaceKey;
   branch?: BranchName;
   starName?: string;
@@ -156,6 +159,41 @@ export function validateChartIntegrity(chart: ZiWeiChart): ChartIntegrityReport 
         majorCounts.set(star.name, (majorCounts.get(star.name) ?? 0) + 1);
       }
 
+      // Astronomical branch placement legality invariants
+      if (star.name === 'Kình Dương' && [2, 5, 8, 11].includes(palace.branchIdx)) {
+        issues.push({
+          code: 'INVALID_STAR_BRANCH',
+          palaceKey: palace.palaceKey,
+          branch: palace.branch,
+          starName: star.name,
+          expected: 'Chỉ an tại Tứ Chính (Tý/Ngọ/Mão/Dậu) hoặc Tứ Mộ (Thìn/Tuất/Sửu/Mùi)',
+          actual: palace.branch,
+          message: `Kình Dương không bao giờ được an tại Tứ Sinh (${palace.branch}).`,
+        });
+      }
+      if (star.name === 'Đà La' && [0, 3, 6, 9].includes(palace.branchIdx)) {
+        issues.push({
+          code: 'INVALID_STAR_BRANCH',
+          palaceKey: palace.palaceKey,
+          branch: palace.branch,
+          starName: star.name,
+          expected: 'Chỉ an tại Tứ Sinh (Dần/Thân/Tỵ/Hợi) hoặc Tứ Mộ (Thìn/Tuất/Sửu/Mùi)',
+          actual: palace.branch,
+          message: `Đà La không bao giờ được an tại Tứ Chính (${palace.branch}).`,
+        });
+      }
+      if (star.name === 'Thiên Mã' && ![2, 5, 8, 11].includes(palace.branchIdx)) {
+        issues.push({
+          code: 'INVALID_STAR_BRANCH',
+          palaceKey: palace.palaceKey,
+          branch: palace.branch,
+          starName: star.name,
+          expected: 'Chỉ an tại Tứ Sinh (Dần/Thân/Tỵ/Hợi)',
+          actual: palace.branch,
+          message: `Thiên Mã không hợp lệ ngoài Tứ Sinh (${palace.branch}).`,
+        });
+      }
+
       // Brightness exact table audit
       if (isBrightnessGradedStar(star.name)) {
         checkedGradedStars++;
@@ -183,9 +221,31 @@ export function validateChartIntegrity(chart: ZiWeiChart): ChartIntegrityReport 
         });
       }
     }
+
+    // Vô Chính Diệu borrowed major stars MUST retain exact opposite-palace brightness (never recalculated at empty palace)
+    if (palace.isVoChinhDieu && palace.borrowedMajorStars && palace.borrowedMajorStars.length > 0) {
+      for (const borrowed of palace.borrowedMajorStars) {
+        const expectedOppBrightness = getStarBrightness(
+          borrowed.name,
+          palace.oppositeBranchIndex,
+          school,
+        );
+        if (borrowed.brightness !== expectedOppBrightness) {
+          issues.push({
+            code: 'BORROWED_BRIGHTNESS_MISMATCH',
+            palaceKey: palace.palaceKey,
+            branch: palace.branch,
+            starName: borrowed.name,
+            expected: expectedOppBrightness ?? 'null',
+            actual: borrowed.brightness ?? 'null',
+            message: `Chính tinh mượn "${borrowed.name}" tại cung Vô Chính Diệu ${palace.palaceName} sai độ sáng đối cung gốc (${borrowed.fromBranch}): mong đợi "${expectedOppBrightness ?? 'null'}", nhận "${borrowed.brightness ?? 'null'}".`,
+          });
+        }
+      }
+    }
   }
 
-  // Verify annual stars (if present) always carry "Lưu " prefix so they never collide with natal star names
+  // Verify annual stars (if present) always carry "Lưu " prefix & accurate brightness at their landing branch
   if (chart.annualStars) {
     for (const aStar of chart.annualStars) {
       if (!aStar.name.startsWith('Lưu ') && seenNames.has(aStar.name)) {
@@ -196,6 +256,22 @@ export function validateChartIntegrity(chart: ZiWeiChart): ChartIntegrityReport 
           actual: aStar.name,
           message: `Sao lưu "${aStar.name}" trùng tên với sao gốc mà không có tiền tố "Lưu ".`,
         });
+      }
+      if (aStar.brightness !== undefined) {
+        const expectedAnnualBrightness = isBrightnessGradedStar(aStar.baseStarName)
+          ? getStarBrightness(aStar.baseStarName, aStar.branchIdx, school)
+          : null;
+        if (aStar.brightness !== expectedAnnualBrightness) {
+          issues.push({
+            code: 'ANNUAL_BRIGHTNESS_MISMATCH',
+            palaceKey: aStar.palaceKey,
+            branch: aStar.branch,
+            starName: aStar.name,
+            expected: expectedAnnualBrightness ?? 'null',
+            actual: aStar.brightness ?? 'null',
+            message: `Sao lưu "${aStar.name}" tại ${aStar.branch} sai độ sáng: mong đợi "${expectedAnnualBrightness ?? 'null'}", nhận "${aStar.brightness ?? 'null'}".`,
+          });
+        }
       }
     }
   }
