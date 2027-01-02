@@ -1126,12 +1126,10 @@ function summarizePalaceRelation(p: PalaceData): PalaceRelationSummary {
         (AUSPICIOUS_RESCUE_STARS.has(s.name) ||
           (ROMANCE_MOBILITY_STARS.has(s.name) && s.name !== 'Thiên Riêu')),
     )
-    .map((s) => s.name)
-    .slice(0, 10);
+    .map((s) => s.name);
   const keyMalefics = p.stars
     .filter((s) => s.category !== 'chinh_tinh' && MALEFIC_CHALLENGING_STARS.has(s.name))
-    .map((s) => s.name)
-    .slice(0, 10);
+    .map((s) => s.name);
   return {
     palaceKey: p.palaceKey,
     palaceName: p.palaceName,
@@ -1915,8 +1913,8 @@ export function computeAnnualDomainPacks(
                   `Vô Chính Diệu (chiếu từ ${ctx.borrowedMajorStars[0].fromPalaceName}: ${ctx.borrowedMajorStars.map((b) => `${b.name} (${b.brightnessLabel})`).join(', ')})`,
                 ]
               : ['Vô Chính Diệu'],
-        auspiciousStars: ctx.auxiliaryGroups.auspiciousAndRescue.slice(0, 8),
-        maleficStars: ctx.auxiliaryGroups.maleficAndChallenging.slice(0, 8),
+        auspiciousStars: ctx.auxiliaryGroups.auspiciousAndRescue,
+        maleficStars: ctx.auxiliaryGroups.maleficAndChallenging,
         trangSinh: ctx.trangSinhStage.name,
         hasTuan: ctx.hasTuan,
         hasTriet: ctx.hasTriet,

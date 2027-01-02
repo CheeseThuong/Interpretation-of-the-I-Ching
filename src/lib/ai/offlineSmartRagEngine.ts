@@ -1149,6 +1149,7 @@ export async function runOfflineSmartRagSynthesis(params: {
   chart?: ZiWeiChart;
   palaceKey?: PalaceKey;
   annualDomainKey?: AnnualDomainKey;
+  detailMode?: 'unabridged' | 'summary';
   signal?: AbortSignal;
   onDelta?: (cleanFullText: string) => void;
 }): Promise<{ content: string; durationMs: number }> {
@@ -1214,17 +1215,19 @@ export async function runOfflineSmartRagSynthesis(params: {
     });
   }
 
+  const detailOpts = { detailMode: params.detailMode ?? ('unabridged' as const) };
+
   // 2. Synthesize structured Markdown (prefer 6-layer SSOT & 3D Q&A synthesizer whenever chart is provided!)
   let rawMarkdown: string;
   switch (params.mode) {
     case 'chart_overview':
       rawMarkdown = params.chart
-        ? buildFullChartSynthesisFallbackMarkdown(params.chart)
+        ? buildFullChartSynthesisFallbackMarkdown(params.chart, detailOpts)
         : buildOverviewMarkdown(params.contextMarkdown, ragChunks);
       break;
     case 'menh_palace':
       rawMarkdown = params.chart
-        ? buildDeepPalaceFallbackMarkdown(params.chart, 'menh')
+        ? buildDeepPalaceFallbackMarkdown(params.chart, 'menh', detailOpts)
         : buildMenhPalaceMarkdown(params.contextMarkdown, ragChunks);
       break;
     case 'palace_deep':
@@ -1232,6 +1235,7 @@ export async function runOfflineSmartRagSynthesis(params: {
         ? buildDeepPalaceFallbackMarkdown(
             params.chart,
             params.palaceKey ?? inferPalaceKeyFromTitle(params.title) ?? 'menh',
+            detailOpts,
           )
         : buildPalaceDeepMarkdown(params.contextMarkdown, params.title, ragChunks);
       break;
@@ -1241,14 +1245,14 @@ export async function runOfflineSmartRagSynthesis(params: {
     case 'report_chapter': {
       const chapterPalaceKey = params.palaceKey ?? inferPalaceKeyFromTitle(params.title);
       if (params.chart && chapterPalaceKey) {
-        const palaceMd = buildDeepPalaceFallbackMarkdown(params.chart, chapterPalaceKey);
+        const palaceMd = buildDeepPalaceFallbackMarkdown(params.chart, chapterPalaceKey, detailOpts);
         if (/chương\s*12|tổng kết/i.test(params.title)) {
-          rawMarkdown = `${palaceMd}\n\n---\n\n# Tổng Hợp Chiến Lược Toàn Lá Số\n\n${buildFullChartSynthesisFallbackMarkdown(params.chart)}`;
+          rawMarkdown = `${palaceMd}\n\n---\n\n# Tổng Hợp Chiến Lược Toàn Lá Số\n\n${buildFullChartSynthesisFallbackMarkdown(params.chart, detailOpts)}`;
         } else {
           rawMarkdown = palaceMd;
         }
       } else if (params.chart && /tổng quan|tổng hợp/i.test(`${params.title} ${params.userRequest}`)) {
-        rawMarkdown = buildFullChartSynthesisFallbackMarkdown(params.chart);
+        rawMarkdown = buildFullChartSynthesisFallbackMarkdown(params.chart, detailOpts);
       } else {
         rawMarkdown = buildReportChapterMarkdown(
           params.contextMarkdown,

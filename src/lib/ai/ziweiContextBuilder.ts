@@ -305,7 +305,7 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
       ...pCtx.auxiliaryGroups.romanceAndMobility,
     ].map((s) => s.replace(/\s*\([^)]*\)/g, '').trim())),
   );
-  for (const auxName of residentAuxNames.slice(0, 14)) {
+  for (const auxName of residentAuxNames) {
     const auxKb = getAuxiliaryStarInPalaceMeaning(auxName, palaceKey);
     if (auxKb.meaning) {
       residentStarKbLines.push(`  * [${auxKb.record?.polarity === 'hung' ? 'Sát/Bại tinh' : 'Cát/Phụ tinh'}] ${auxName}: ${auxKb.meaning}`);
@@ -325,8 +325,8 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
     palaceRisk.toneProportionDirective === '75_risk_25_defense'
       ? '75% phân tích thẳng nguy cơ/cạm bẫy/hậu quả & biện pháp phòng thủ sống còn, 25% cứu giải (nếu thực có) hoặc giảm nhẹ thiệt hại'
       : palaceRisk.toneProportionDirective === '75_cat_25_caution'
-        ? '75% phân tích điểm mạnh/cơ hội, 25% lưu ý tránh chủ quan'
-        : 'cân bằng khách quan 50% điểm mạnh – 50% rủi ro';
+        ? 'phân tích thẳng cả điểm mạnh lẫn mặt trái/cạm bẫy cố hữu của cát tinh (cấm tô hồng một chiều)'
+        : 'cân bằng thẳng thắn điểm mạnh vs toàn bộ nhược điểm, áp lực và rủi ro thực tế';
 
   const palaceRiskLines: string[] = [
     '',
@@ -347,7 +347,7 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
         )
       : []),
     ...(palaceRisk.severeResidentMalefics.length > 0
-      ? palaceRisk.severeResidentMalefics.slice(0, 6).map(
+      ? palaceRisk.severeResidentMalefics.map(
           (m) =>
             `- [SÁT/HÃM BẢN CUNG] ${m.name}${m.brightness ? ` (${m.brightness})` : ''}: Mặt tàn phá: ${m.severeShadowAndRisk} | Kích hoạt: ${m.activationCondition} | Phòng thủ: ${m.defensiveProtocol}`,
         )
@@ -357,7 +357,7 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
   const lines: string[] = [
     formatChartHeader(chart),
     '',
-    `CUNG TRỌNG TÂM CẦN LUẬN CHUYÊN SÂU: CUNG ${sub.target.palaceName.toUpperCase()}`,
+    `CUNG TRỌNG TÂM CẦN LUẬN CHUYÊN SÂU (KHAI THÁC 100% SAO): CUNG ${sub.target.palaceName.toUpperCase()}`,
     formatPalaceLine(sub.target),
     ...palaceRiskLines,
     ...(isLaiNhan
@@ -389,24 +389,24 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
     `- Lăng kính đời thực (Domain Lens): ${pCtx.domainLens.domainTitle} — ${pCtx.domainLens.lensSummary}`,
     `- Kỷ luật lời khuyên cho cung này: ${pCtx.domainLens.adviceDiscipline}`,
     `- Vai trò chính & mở rộng của cung: ${pCtx.extendedRoles.primaryRole} | Mở rộng: ${pCtx.extendedRoles.shortRole}`,
-    `- Độ sáng thực tế Chính tinh: ${pCtx.majorStars.length > 0 ? pCtx.majorStars.map((m) => `${m.name}: ${m.brightnessLabel} (hành ${m.element})`).join('; ') : `Vô Chính Diệu (mượn tham chiếu đối cung ${pCtx.relations.xungChieu.palaceName}: ${pCtx.borrowedMajorStars.map((b) => `${b.name} ${b.brightnessLabel}`).join(', ') || 'không có'})`}`,
+    `- Độ sáng thực tế Chính tinh: ${pCtx.majorStars.length > 0 ? pCtx.majorStars.map((m) => `${m.name}: ${m.brightnessLabel} (hành ${m.element})`).join('; ') : `Vô Chính Diệu (mượn từ ${pCtx.relations.xungChieu.palaceName}: ${pCtx.borrowedMajorStars.map((b) => `${b.name} (${b.brightnessLabel})`).join(', ') || 'không có'})`}`,
     `- Ngũ hành Địa Chi (${elemDyn.branch} · ${elemDyn.branchElement}) ↔ Sao: ${elemDyn.summaryVi}`,
     '',
-    'PHÂN VÙNG PHẠM VI SAO BẤT BIẾN (KHÓA CỨNG SCOPE ISOLATION):',
-    `- [VÙNG 1 · OWN_STARS bản cung]: ${Array.from(new Set(pCtx.scope.ownStars.map((r) => r.name))).join(', ')}`,
-    `- [VÙNG 2 · TAM_PHUONG_STARS Tam Hợp + Xung Chiếu (ghi rõ nguồn cung)]: ${pCtx.scope.tamPhuongStars.filter((r) => r.layer === 'natal').slice(0, 24).map((r) => formatScopedStarWithOrigin(r, false)).join(', ')}`,
+    'PHÂN VÙNG PHẠM VI SAO BẤT BIẾN (KHÓA CỨNG SCOPE ISOLATION — KHAI THÁC 100% SAO):',
+    `- [VÙNG 1 · OWN_STARS bản cung (100%)]: ${Array.from(new Set(pCtx.scope.ownStars.map((r) => r.name))).join(', ')}`,
+    `- [VÙNG 2 · TAM_PHUONG_STARS Tam Hợp + Xung Chiếu (100%, ghi rõ nguồn cung)]: ${pCtx.scope.tamPhuongStars.filter((r) => r.layer === 'natal').map((r) => formatScopedStarWithOrigin(r, false)).join(', ')}`,
     `- [VÙNG 3 · FLANKING_STARS Giáp cung (CHỈ dùng cho quy tắc giáp)]: ${pCtx.relations.giapNotes.join(' | ') || 'Không có cách Giáp đặc thù'}`,
     `- [VÙNG 4 · NHI_HOP_STARS Nhị Hợp (tách riêng, chỉ nhắc khi ghi rõ Nhị Hợp tại cung ${sub.sixHarmony.palaceName})]: ${sub.sixHarmony.palaceName} (${sub.sixHarmony.branch})`,
     `- [RESCUE_STARS hợp lệ trong CORE_SCOPE (CHỈ dùng cho Bước 6)]: ${pCtx.scope.rescueStarsDetailed.map((r) => formatScopedStarWithOrigin(r, false)).join(', ') || 'Không có Phúc thiện tinh lớn tụ trực tiếp'}`,
     `- [PRESSURE_STARS hợp lệ trong CORE_SCOPE]: ${pCtx.scope.pressureStarsDetailed.map((r) => formatScopedStarWithOrigin(r, false)).join(', ') || 'Không có sát tinh mạnh tụ trực tiếp'}`,
     '',
-    `GIẢI MÃ TRI THỨC TỪNG SAO BẢN CUNG TẠI CUNG ${sub.target.palaceName.toUpperCase()}:`,
+    `GIẢI MÃ TRI THỨC 100% TỪNG SAO BẢN CUNG TẠI CUNG ${sub.target.palaceName.toUpperCase()}:`,
     ...residentStarKbLines,
     '',
     `- Sao lưu năm ${analytics.targetYear} tại bản cung: ${pCtx.annualStarsAtPalace.join(', ') || 'Không có sao lưu trọng yếu đóng trực tiếp'}`,
     ...(palaceResonances.length > 0
       ? [
-          `- Song Tinh Lưu Niên kích hoạt tại cung/trục này: ${palaceResonances.slice(0, 4).map((r) => `${r.pairName} (${r.matchTypeLabel} tại ${r.activatedPalaceName}) — ${r.practicalMeaning}`).join('; ')}`,
+          `- Song Tinh Lưu Niên kích hoạt tại cung/trục này (100%): ${palaceResonances.map((r) => `${r.pairName} (${r.matchTypeLabel} tại ${r.activatedPalaceName}) — ${r.practicalMeaning}`).join('; ')}`,
         ]
       : []),
     '',
@@ -434,8 +434,8 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
   ];
 
   if (formations.length > 0) {
-    lines.push('', 'CÁC CÁCH CỤC & TỔ HỢP SAO ĐÃ XÁC NHẬN TRONG ĐÚNG PHẠM VI CUNG:');
-    for (const f of formations.slice(0, 7)) {
+    lines.push('', 'CÁC CÁCH CỤC & TỔ HỢP SAO ĐÃ XÁC NHẬN TRONG ĐÚNG PHẠM VI CUNG (100%):');
+    for (const f of formations) {
       lines.push(
         `- ${f.name} [${f.starsWithSource.join(', ')}]${f.isBroken ? ` (Lưu ý phá cách: ${f.breakReasons.join(' ')})` : ''}: ${f.adaptedExplanation}`,
       );
@@ -445,7 +445,7 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
   if (ragHints.length > 0) {
     lines.push('', 'TRI THỨC CHUYÊN BIỆT THAM CHIẾU CHO CUNG NÀY:');
     for (const h of ragHints) {
-      lines.push(`- ${h.title}: ${h.content.slice(0, 320)}`);
+      lines.push(`- ${h.title}: ${h.content.slice(0, 480)}`);
     }
   }
 

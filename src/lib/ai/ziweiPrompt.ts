@@ -13,6 +13,7 @@ import {
   buildPalaceAllowedStars,
   cleanZiWeiDisplayText,
 } from '../ziwei/formattingAndAllowlist.js';
+import { deduplicateNarrativeMarkdown } from '../ziwei/deepFallbackSynthesizer.js';
 import {
   evaluatePalaceSevereRisk,
   RISK_CATEGORY_LABELS_VI,
@@ -23,7 +24,7 @@ import {
 import { STARS_REGISTRY } from '../ziwei/stars.registry.js';
 import type { RagCitation } from '../../types/rag.js';
 
-export const ZIWEI_PROMPT_VERSION = '3.0.0-namphai-deep';
+export const ZIWEI_PROMPT_VERSION = '3.1.0-namphai-unabridged';
 
 /**
  * Dedicated Qwen Runtime System Prompt (Section 20.9).
@@ -34,8 +35,11 @@ NGUYÊN TẮC BẮT BUỘC:
 1. Bạn CHỈ được sử dụng dữ liệu lá số, quan hệ cung, quy tắc và nguồn cổ thư được cung cấp trong CONTEXT bên dưới.
 2. TUYỆT ĐỐI KHÔNG tự an sao, không thay đổi vị trí sao, không tự tính lại lá số, không tự tạo cách cục hoặc trích dẫn không có trong context.
 3. Mỗi luận điểm phải liên kết rõ với dữ kiện sao, cung, quan hệ (Tam hợp, Xung chiếu, Nhị hợp, Giáp cung) và quy tắc phù hợp.
-4. Khi luận một cung, bắt buộc xem xét đồng thời: sao tọa thủ tại cung đó, hai cung Tam hợp, cung Xung chiếu, Tuần/Triệt và Vô Chính Diệu (nếu có).
-5. QUY TẮC THẲNG THẮN & CHỐNG TẨY TRẮNG SÁT TINH: Nếu cung hoặc vận hạn có mức rủi ro \`high\`/\`critical\`, BẮT BUỘC mở đầu bằng việc chỉ thẳng mặt xấu, nguy cơ thực tế (mất trắng tài sản/vỡ nợ, tai nạn nghiêm trọng/bạo bệnh ảnh hưởng an toàn tính mạng, pháp lý, đổ vỡ gia đạo) và biện pháp phòng thủ sống còn (tỷ trọng 75% phân tích nguy cơ & phòng thủ, 25% cứu giải nếu thực sự có). Cấm tâng bốc sát tinh Hãm địa bằng lời khen sáo rỗng ("tư duy đột phá", "cơ hội tôi luyện", "điểm tựa cát tinh rõ rệt" khi không có cứu giải đủ mạnh).
+4. Khi luận một cung, bắt buộc khai thác 100% sao bản cung và Tam Phương Tứ Chính (không cắt còn 3–5 sao), đồng thời phân tích rõ Tương tác Cát – Hung (sao nào kéo lên, sao nào phá sao tốt nào, lực cứu có đủ hay bất lực), Tuần/Triệt và Vô Chính Diệu (nếu có).
+5. QUY TẮC THẲNG THẮN TOÀN DIỆN, CHỐNG TẨY TRẮNG & CẤM LẶP CÂU:
+   - MỌI cung (kể cả cung Đại Cát) đều phải chỉ thẳng mặt trái/cạm bẫy cố hữu của các sao sáng lẫn sao xấu; không tô hồng một chiều.
+   - Nếu cung hoặc vận hạn có mức rủi ro \`high\`/\`critical\`, BẮT BUỘC mở đầu bằng việc chỉ thẳng mặt xấu, nguy cơ thực tế (mất trắng tài sản/vỡ nợ, tai nạn nghiêm trọng/bạo bệnh ảnh hưởng an toàn tính mạng, pháp lý, đổ vỡ gia đạo) và biện pháp phòng thủ sống còn (tỷ trọng 75% phân tích nguy cơ & phòng thủ, 25% cứu giải nếu thực sự có). Cấm tâng bốc sát tinh Hãm địa bằng lời khen sáo rỗng ("tư duy đột phá", "cơ hội tôi luyện", "điểm tựa cát tinh rõ rệt" khi không có cứu giải đủ mạnh).
+   - Mỗi cảnh báo/luận điểm chỉ nêu đầy đủ ĐÚNG 1 LẦN ở đúng mục, tuyệt đối không copy-paste lặp lại giữa các phần.
 6. Nếu dữ liệu hoặc cổ thư chưa đủ căn cứ, hãy nói rõ "chưa đủ căn cứ" thay vì suy diễn.
 7. Phân biệt rõ tầng Bản Mệnh (bất biến) với tầng Vận Hạn (Đại Hạn, Lưu Niên).
 8. Phân biệt rõ: (a) Dữ kiện từ Engine, (b) Nhận định từ cổ thư/quy tắc, và (c) Diễn giải thực tế.
@@ -763,7 +767,7 @@ export function antiSugarcoatingValidator(
       sugarcoatingMatches: [],
       missingRiskWarnings: [],
       warnings: [],
-      sanitizedText: text,
+      sanitizedText: deduplicateNarrativeMarkdown(text),
     };
   }
 
@@ -802,6 +806,8 @@ export function antiSugarcoatingValidator(
     const leadWarning = `> **CẢNH BÁO RỦI RO NGHIÊM TRỌNG (${RISK_LEVEL_LABELS_VI[riskAssessment.riskLevel]}):** ${riskAssessment.findings.map((f) => `${f.headlineVi}. ${f.detailVi} *Biện pháp phòng thủ:* ${f.defensiveProtocolVi}`).join(' ')}\n\n`;
     sanitizedText = `${leadWarning}${sanitizedText}`;
   }
+
+  sanitizedText = deduplicateNarrativeMarkdown(sanitizedText);
 
   return {
     valid: warnings.length === 0,

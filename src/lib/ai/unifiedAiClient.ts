@@ -55,6 +55,8 @@ export interface RunUnifiedAiParams {
   qaHorizon?: QaTimeHorizonKind;
   contextMarkdown: string;
   userRequest: string;
+  detailMode?: 'unabridged' | 'summary';
+  sectionFocus?: string;
   maxTokens?: number;
   forceRefresh?: boolean;
   signal?: AbortSignal;
@@ -115,6 +117,7 @@ export async function tryServerInterpretationProxy(params: {
   chartSnapshot?: unknown;
   systemPrompt: string;
   userPrompt: string;
+  sectionFocus?: string;
   maxTokens: number;
   signal?: AbortSignal;
   onDelta?: (cleanFullText: string) => void;
@@ -154,6 +157,7 @@ export async function tryServerInterpretationProxy(params: {
           chartSnapshot: params.chartSnapshot,
           systemPrompt: params.systemPrompt,
           userPrompt: params.userPrompt,
+          sectionFocus: params.sectionFocus,
           maxTokens: params.maxTokens,
         }),
       });
@@ -251,12 +255,20 @@ export async function runUnifiedAiInterpretation(
         )
       : null;
 
+  const detailMode = params.detailMode ?? 'unabridged';
+  const effectiveSubKey = [
+    params.subKey || 'default',
+    detailMode === 'summary' ? 'summary' : '',
+    params.sectionFocus ? `sec_${params.sectionFocus.slice(0, 24)}` : '',
+  ]
+    .filter(Boolean)
+    .join('__');
   const effectiveTargetYear =
     qaBundle?.route.horizon.primaryTargetYear ?? params.targetYear;
   const cacheKey = buildAiCacheKey({
     scopeId: params.scopeId,
     module: params.mode,
-    subKey: params.subKey,
+    subKey: effectiveSubKey,
     targetYear: effectiveTargetYear,
   });
 
@@ -286,8 +298,14 @@ export async function runUnifiedAiInterpretation(
   const effectiveContext = qaBundle ? qaBundle.contextMarkdown : params.contextMarkdown;
   const userPrompt =
     params.mode === 'expert_chat' && cleanRawQuestion
-      ? `${effectiveContext.slice(0, 12500)}\n\nCÂU HỎI CỤ THỂ:\n${cleanRawQuestion}`
-      : `${effectiveContext.slice(0, 18000)}\n\nYÊU CẦU:\n${params.userRequest}`;
+      ? `${effectiveContext.slice(0, 24000)}\n\nCÂU HỎI CỤ THỂ:\n${cleanRawQuestion}`
+      : `${effectiveContext.slice(0, 34000)}\n\nYÊU CẦU:\n${params.userRequest}${detailMode === 'summary' ? '\n\n(Chế độ Tóm tắt nhanh: súc tích trọng tâm nhất.)' : '\n\n(Chế độ Chuyên sâu toàn diện: khai thác 100% sao tốt & xấu, không cắt ngắn, không lặp câu.)'}`;
+  const defaultTokens =
+    detailMode === 'summary'
+      ? 2200
+      : params.mode === 'chart_overview' || params.mode === 'report_chapter'
+        ? 5600
+        : 4800;
   const proxied = await tryServerInterpretationProxy({
     mode: params.mode,
     annualDomainKey: params.annualDomainKey,
@@ -299,7 +317,8 @@ export async function runUnifiedAiInterpretation(
     chartSnapshot: qaBundle?.liveSnapshot,
     systemPrompt,
     userPrompt,
-    maxTokens: Math.min(4096, params.maxTokens ?? 3200),
+    sectionFocus: params.sectionFocus,
+    maxTokens: Math.min(8192, params.maxTokens ?? defaultTokens),
     signal: params.signal,
     onDelta: params.onDelta,
   });
@@ -414,6 +433,7 @@ export async function runUnifiedAiInterpretation(
     chart: params.chart,
     palaceKey: qaBundle?.route.primaryPalaceKey ?? params.palaceKey,
     annualDomainKey: params.annualDomainKey,
+    detailMode,
     signal: params.signal,
     onDelta: params.onDelta,
   });
@@ -423,7 +443,7 @@ export async function runUnifiedAiInterpretation(
     profileId: params.profileId,
     chartId: params.chartId,
     module: params.mode,
-    subKey: params.subKey || 'default',
+    subKey: effectiveSubKey,
     title: params.title,
     targetYear: effectiveTargetYear,
     content: ragRes.content,

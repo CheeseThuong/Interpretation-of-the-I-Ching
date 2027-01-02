@@ -117,6 +117,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     scopeTitle: 'Luận Chuyên Sâu Cung Mệnh',
   });
   const [isStreaming, setIsStreaming] = useState(false);
+  const [readingDetailMode, setReadingDetailMode] = useState<'unabridged' | 'summary'>('unabridged');
   const [stageLabel, setStageLabel] = useState('');
   const [aiContent, setAiContent] = useState('');
   const [aiError, setAiError] = useState('');
@@ -309,12 +310,14 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     qaTopic?: QaTopic;
     qaQuestionType?: QaQuestionType;
     qaHorizon?: QaTimeHorizonKind;
+    detailModeOverride?: 'unabridged' | 'summary';
     forceRefresh?: boolean;
   }): Promise<string | null> => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
+    const effectiveDetailMode = params.detailModeOverride ?? readingDetailMode;
     setActiveTab('ai');
     setActiveAiSpec({
       mode: params.mode,
@@ -345,7 +348,8 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
         targetYear: params.targetYearOverride ?? chart.annualLayer.targetYear,
         contextMarkdown: params.contextMarkdown,
         userRequest: params.userRequest,
-        maxTokens: 4096,
+        detailMode: effectiveDetailMode,
+        maxTokens: effectiveDetailMode === 'summary' ? 2400 : 5600,
         forceRefresh: params.forceRefresh,
         signal: ctrl.signal,
         onDelta: (cleanText) => {
@@ -1137,7 +1141,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                         Mặt xấu thực tế của từng sát tinh / chính tinh hãm bản cung:
                       </div>
                       <ul className="mt-0.5 mb-0 list-disc space-y-1 pl-4 text-[11px] text-foreground/90">
-                        {palaceRisk.severeResidentMalefics.slice(0, 6).map((m) => (
+                        {palaceRisk.severeResidentMalefics.map((m) => (
                           <li key={m.name}>
                             <strong>
                               {m.name}
@@ -1564,6 +1568,87 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     </Button>
                   )
                 )}
+              </div>
+            </div>
+
+            {/* Reading Depth Toggle: Chuyên sâu toàn diện (Mặc định 100% sao) vs Tóm tắt nhanh */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card-soft/60 px-2.5 py-2 text-xs">
+              <span className="text-[11px] font-medium text-muted-foreground">Chế độ đọc:</span>
+              <div className="inline-flex rounded-lg border border-border bg-card p-0.5" role="group" aria-label="Chế độ độ sâu bài luận">
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => {
+                    if (readingDetailMode === 'unabridged') return;
+                    setReadingDetailMode('unabridged');
+                    if (activeAiSpec.mode === 'chart_overview') {
+                      void runAiTask({
+                        mode: 'chart_overview',
+                        subKey: 'overview',
+                        scopeTitle: 'Tổng Quan Toàn Lá Số',
+                        contextMarkdown: buildChartOverviewContext(chart),
+                        userRequest: `Tổng hợp toàn diện lá số Tử Vi của ${chart.input.fullName || 'đương số'} cho năm ${chart.annualLayer.targetYear}.`,
+                        detailModeOverride: 'unabridged',
+                      });
+                    } else if (activeAiSpec.mode === 'menh_palace' || activeAiSpec.mode === 'palace_deep') {
+                      const pk = activeAiSpec.mode === 'menh_palace' ? 'menh' : selectedPalaceKey;
+                      const pal = chart.palaces.find((p) => p.palaceKey === pk) ?? target;
+                      void runAiTask({
+                        mode: activeAiSpec.mode,
+                        subKey: pk,
+                        palaceKey: pk,
+                        scopeTitle: `Luận Chuyên Sâu Cung ${pal.palaceName}`,
+                        contextMarkdown: buildPalaceDeepContext(chart, pk),
+                        userRequest: `Phân tích chuyên sâu 100% sao cung ${pal.palaceName} (${pal.stem} ${pal.branch}).`,
+                        detailModeOverride: 'unabridged',
+                      });
+                    }
+                  }}
+                  className={`min-h-[34px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    readingDetailMode === 'unabridged'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Chuyên sâu toàn diện (100% sao)
+                </button>
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => {
+                    if (readingDetailMode === 'summary') return;
+                    setReadingDetailMode('summary');
+                    if (activeAiSpec.mode === 'chart_overview') {
+                      void runAiTask({
+                        mode: 'chart_overview',
+                        subKey: 'overview',
+                        scopeTitle: 'Tổng Quan Toàn Lá Số',
+                        contextMarkdown: buildChartOverviewContext(chart),
+                        userRequest: `Tóm tắt trọng tâm lá số Tử Vi của ${chart.input.fullName || 'đương số'} cho năm ${chart.annualLayer.targetYear}.`,
+                        detailModeOverride: 'summary',
+                      });
+                    } else if (activeAiSpec.mode === 'menh_palace' || activeAiSpec.mode === 'palace_deep') {
+                      const pk = activeAiSpec.mode === 'menh_palace' ? 'menh' : selectedPalaceKey;
+                      const pal = chart.palaces.find((p) => p.palaceKey === pk) ?? target;
+                      void runAiTask({
+                        mode: activeAiSpec.mode,
+                        subKey: pk,
+                        palaceKey: pk,
+                        scopeTitle: `Tóm Tắt Cung ${pal.palaceName}`,
+                        contextMarkdown: buildPalaceDeepContext(chart, pk),
+                        userRequest: `Tóm tắt trọng tâm cung ${pal.palaceName} (${pal.stem} ${pal.branch}).`,
+                        detailModeOverride: 'summary',
+                      });
+                    }
+                  }}
+                  className={`min-h-[34px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    readingDetailMode === 'summary'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Tóm tắt nhanh
+                </button>
               </div>
             </div>
 

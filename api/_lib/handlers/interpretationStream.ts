@@ -206,21 +206,26 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const parsed = await readBoundedJsonBody(req, res, 64 * 1024);
+  const parsed = await readBoundedJsonBody(req, res, 128 * 1024);
   if (!parsed.ok) return;
 
-  const systemPrompt = sanitizeServerPromptText(parsed.body.systemPrompt, 9000);
-  const userPromptRaw = sanitizeServerPromptText(parsed.body.userPrompt, 20000);
+  const systemPrompt = sanitizeServerPromptText(parsed.body.systemPrompt, 14000);
+  const userPromptRaw = sanitizeServerPromptText(parsed.body.userPrompt, 36000);
   const rawQuestion = sanitizeServerString(parsed.body.question, 1000);
   const mode = sanitizeServerString(parsed.body.mode, 64);
   const annualDomainKey = sanitizeServerString(parsed.body.annualDomainKey, 32);
   const qaTopic = sanitizeServerString(parsed.body.qaTopic, 40);
   const qaQuestionType = sanitizeServerString(parsed.body.qaQuestionType, 40);
   const qaHorizon = sanitizeServerString(parsed.body.qaHorizon, 40);
+  const sectionFocus = sanitizeServerString(parsed.body.sectionFocus, 80);
+  const defaultTokensForMode =
+    mode === 'chart_overview' || mode === 'full_chart_synthesis' || mode === 'unabridged_deep'
+      ? 5600
+      : 4400;
   const maxTokensRaw = Number(parsed.body.maxTokens);
   const maxTokens = Number.isFinite(maxTokensRaw)
-    ? Math.max(600, Math.min(4096, Math.round(maxTokensRaw)))
-    : 3200;
+    ? Math.max(600, Math.min(8192, Math.round(maxTokensRaw)))
+    : defaultTokensForMode;
 
   // Bounded live chart snapshot & multi-turn session history (max 6 turns)
   const rawHistory = Array.isArray(parsed.body.conversationHistory)
@@ -264,6 +269,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   if (historyLines.length > 0 && !userPromptRaw.includes('[MẠCH HỘI THOẠI')) {
     enrichedSections.push(`[MẠCH HỘI THOẠI GẦN ĐÂY]\n${historyLines.join('\n')}`);
+  }
+  if (sectionFocus) {
+    enrichedSections.push(
+      `TRỌNG TÂM PHẦN ĐANG LUẬN (MULTI-SECTION PROGRESSIVE MODE): Tập trung đào sâu trọn vẹn mục "${sectionFocus}" với 100% sao liên quan, không cắt ngắn giữa chừng và không lặp lại nội dung của các phần khác.`,
+    );
   }
   if (rawQuestion && !userPromptRaw.includes(rawQuestion)) {
     enrichedSections.push(`CÂU HỎI CỤ THỂ:\n${rawQuestion}`);
