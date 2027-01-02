@@ -15,14 +15,19 @@
 import { computeZiWeiDeepAnalytics } from './deepAnalytics.js';
 import { detectPalaceFormations } from './kb/index.js';
 import { extractPalaceSubgraph } from './relationships.js';
+import {
+  evaluatePalaceSevereRisk,
+  type SevereRiskCategory,
+  type SevereRiskLevel,
+} from './riskEngine.js';
 import type { PalaceData, PalaceKey, ZiWeiChart } from './types.js';
 
 export type PalaceScoreTier =
   | 'Đại Cát'
-  | 'Khá Đẹp'
-  | 'Trung Bình Khá'
-  | 'Cần Tôi Luyện'
-  | 'Cần Lưu Tâm';
+  | 'Khá Vững'
+  | 'Trung Bình'
+  | 'Áp Lực / Hung Tượng'
+  | 'Đại Hung / Rủi Ro Cao';
 
 export interface PalaceScoreLayerBreakdown {
   id: 'major_brightness' | 'aux_tu_hoa' | 'tam_phuong_giap' | 'tuan_triet' | 'element_changsheng';
@@ -42,6 +47,10 @@ export interface PalaceScoreResult {
   rank: number; // 1 = best .. 12 = worst
   isTopBest: boolean; // Top 1–2
   isBottomCaution: boolean; // Bottom 1–2
+  riskLevel: SevereRiskLevel;
+  unmitigatedDanger: boolean;
+  riskCategories: SevereRiskCategory[];
+  riskHeadlineVi: string;
   layers: PalaceScoreLayerBreakdown[];
   positiveFactors: string[];
   negativeFactors: string[];
@@ -223,10 +232,10 @@ const PALACE_SHORT_ADVICE: Record<PalaceKey, { good: string; caution: string }> 
 
 export function resolvePalaceScoreTier(score: number): PalaceScoreTier {
   if (score >= 82) return 'Đại Cát';
-  if (score >= 70) return 'Khá Đẹp';
-  if (score >= 55) return 'Trung Bình Khá';
-  if (score >= 42) return 'Cần Tôi Luyện';
-  return 'Cần Lưu Tâm';
+  if (score >= 68) return 'Khá Vững';
+  if (score >= 52) return 'Trung Bình';
+  if (score >= 36) return 'Áp Lực / Hung Tượng';
+  return 'Đại Hung / Rủi Ro Cao';
 }
 
 function brightnessDelta(b: PalaceData['stars'][number]['brightness']): number {
@@ -615,11 +624,27 @@ function evaluateSinglePalaceScore(chart: ZiWeiChart, palace: PalaceData): Palac
     },
   ];
 
-  const totalScore = clamp0_100(
+  const rawTotalScore = clamp0_100(
     layers.reduce((sum, l) => sum + l.weightedContribution, 0),
   );
+  const palaceRisk = evaluatePalaceSevereRisk(chart, palace.palaceKey);
+  let totalScore = rawTotalScore;
+
+  // Enforce strict anti-inflation score caps for severe malefic / hung cách palaces
+  if (palaceRisk.scoreCap !== null && totalScore > palaceRisk.scoreCap) {
+    totalScore = palaceRisk.scoreCap;
+    negativeFactors.unshift(
+      `[Giới hạn điểm rủi ro ≤ ${palaceRisk.scoreCap}/100] ${palaceRisk.candidHeadlineVi}`,
+    );
+  } else if (palaceRisk.riskLevel === 'critical' || palaceRisk.riskLevel === 'high') {
+    negativeFactors.unshift(palaceRisk.candidHeadlineVi);
+  }
+
   const tier = resolvePalaceScoreTier(totalScore);
   const adviceBank = PALACE_SHORT_ADVICE[palace.palaceKey];
+  const shortAdvice =
+    palaceRisk.findings[0]?.defensiveProtocolVi ??
+    (totalScore >= 65 ? adviceBank.good : adviceBank.caution);
 
   return {
     palaceKey: palace.palaceKey,
@@ -630,10 +655,22 @@ function evaluateSinglePalaceScore(chart: ZiWeiChart, palace: PalaceData): Palac
     rank: 1,
     isTopBest: false,
     isBottomCaution: false,
+    riskLevel: palaceRisk.riskLevel,
+    unmitigatedDanger: palaceRisk.unmitigatedDanger,
+    riskCategories: palaceRisk.categories,
+    riskHeadlineVi: palaceRisk.candidHeadlineVi,
     layers,
-    positiveFactors: positiveFactors.length > 0 ? positiveFactors : ['Cấu trúc tương đối ổn định, ít xung đột cực đoan'],
-    negativeFactors: negativeFactors.length > 0 ? negativeFactors : ['Không có sát phá trực diện nổi bật; cần theo dõi nhịp vận hạn'],
-    shortAdvice: totalScore >= 65 ? adviceBank.good : adviceBank.caution,
+    positiveFactors:
+      positiveFactors.length > 0
+        ? positiveFactors
+        : palaceRisk.riskLevel === 'critical' || palaceRisk.riskLevel === 'high'
+          ? ['Không có điểm tựa cát tinh đủ mạnh để tự triệt tiêu hung cách; bắt buộc phòng thủ chủ động']
+          : ['Cấu trúc tương đối ổn định, ít xung đột cực đoan'],
+    negativeFactors:
+      negativeFactors.length > 0
+        ? negativeFactors
+        : ['Không có sát phá trực diện nổi bật; cần theo dõi nhịp vận hạn'],
+    shortAdvice,
   };
 }
 

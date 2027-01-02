@@ -16,12 +16,14 @@ import {
   computeDecadeLifecycleForecast,
   computeFourLayerTransformations,
   computeMultiYearForecast,
+  evaluateTransitDanger,
   getLifespanYearBounds,
   getVietnamCurrentYearMonth,
   type MultiYearForecastPoint,
   type ZiWeiChart,
 } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
+import { SevereRiskAlertCard } from './SevereRiskAlertCard';
 
 interface MultiYearTimelineProps {
   chart: ZiWeiChart;
@@ -72,6 +74,26 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
   const forecast = useMemo(
     () => computeMultiYearForecast(chart, windowStart, 10),
     [chart, windowStart],
+  );
+
+  const transitDanger = useMemo(
+    () =>
+      evaluateTransitDanger(chart, {
+        targetYear: selectedYear,
+        scanStartYear: forecast.startYear,
+        scanEndYear: forecast.endYear,
+      }),
+    [chart, selectedYear, forecast.startYear, forecast.endYear],
+  );
+
+  const dangerByYear = useMemo(
+    () => new Map(Object.values(transitDanger.allScannedYears).map((y) => [y.year, y])),
+    [transitDanger.allScannedYears],
+  );
+
+  const dangerousDecadeByAge = useMemo(
+    () => new Map(transitDanger.dangerousDecades.map((d) => [d.startAge, d])),
+    [transitDanger.dangerousDecades],
   );
 
   const decades = useMemo(() => computeDecadeLifecycleForecast(chart), [chart]);
@@ -270,6 +292,24 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
                 const barH = Math.max(4, padT + plotH - topY);
                 const isSelected = pt.year === selectedYear;
                 const meta = MILESTONE_COLOR[pt.milestoneTag];
+                const yearDanger = dangerByYear.get(pt.year);
+                const isCriticalYear = yearDanger?.riskLevel === 'critical';
+                const isHighYear = yearDanger?.riskLevel === 'high';
+                const barFill = isCriticalYear
+                  ? '#7F1D1D'
+                  : isHighYear
+                    ? '#991B1B'
+                    : meta.barFill;
+                const dangerReasonList = yearDanger
+                  ? [...yearDanger.triggeredFormations, ...yearDanger.convergedDoubleMalefics]
+                      .slice(0, 3)
+                      .join(' + ')
+                  : '';
+                const tooltipText = isCriticalYear && yearDanger
+                  ? `Năm ${pt.year} (${pt.yearPillarLabel} · ${pt.lunarAge} tuổi) — Cảnh báo đỏ: ${dangerReasonList || yearDanger.warningHeadlineVi}. ${yearDanger.defensiveDirectiveVi}`
+                  : isHighYear && yearDanger
+                    ? `Năm ${pt.year} (${pt.yearPillarLabel} · ${pt.lunarAge} tuổi) — Cảnh báo cao (${pt.overallScore}đ): ${dangerReasonList || yearDanger.warningHeadlineVi}. ${yearDanger.defensiveDirectiveVi}`
+                    : `${pt.year} (${pt.yearPillarLabel} · ${pt.lunarAge} tuổi): ${pt.overallScore}đ — ${pt.milestoneTag}`;
 
                 return (
                   <g
@@ -285,31 +325,46 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
                     }}
                     className="cursor-pointer"
                   >
-                    <title>
-                      {`${pt.year} (${pt.yearPillarLabel} · ${pt.lunarAge} tuổi): ${pt.overallScore}đ — ${pt.milestoneTag}`}
-                    </title>
+                    <title>{tooltipText}</title>
                     <rect
                       x={cx - barW / 2}
                       y={topY}
                       width={barW}
                       height={barH}
                       rx={6}
-                      fill={meta.barFill}
-                      fillOpacity={isSelected ? 0.92 : 0.42}
-                      stroke={isSelected ? 'var(--color-primary, #8e2420)' : 'transparent'}
-                      strokeWidth={isSelected ? 2 : 0}
+                      fill={barFill}
+                      fillOpacity={isSelected ? 0.94 : isCriticalYear ? 0.8 : isHighYear ? 0.68 : 0.42}
+                      stroke={
+                        isSelected
+                          ? 'var(--color-primary, #8e2420)'
+                          : isCriticalYear
+                            ? '#7F1D1D'
+                            : 'transparent'
+                      }
+                      strokeWidth={isSelected ? 2 : isCriticalYear ? 1.5 : 0}
                     />
                     <text
                       x={cx}
                       y={topY - 6}
                       textAnchor="middle"
                       fontSize="10.5"
-                      fontWeight={isSelected ? '700' : '600'}
-                      fill="currentColor"
+                      fontWeight={isSelected || isCriticalYear ? '700' : '600'}
+                      fill={isCriticalYear ? '#7F1D1D' : 'currentColor'}
                     >
                       {pt.overallScore}
                     </text>
-                    {pt.isMajorPeriodTransition && (
+                    {isCriticalYear ? (
+                      <text
+                        x={cx}
+                        y={padT - 10}
+                        textAnchor="middle"
+                        fontSize="9"
+                        fontWeight="700"
+                        fill="#7F1D1D"
+                      >
+                        ⚠ ĐỎ
+                      </text>
+                    ) : pt.isMajorPeriodTransition ? (
                       <text
                         x={cx}
                         y={padT - 10}
@@ -320,14 +375,20 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
                       >
                         ★ ĐV
                       </text>
-                    )}
+                    ) : null}
                     <text
                       x={cx}
                       y={svgH - 22}
                       textAnchor="middle"
                       fontSize="11"
-                      fontWeight={isSelected ? '700' : '600'}
-                      fill={isSelected ? 'var(--color-primary, #8e2420)' : 'currentColor'}
+                      fontWeight={isSelected || isCriticalYear ? '700' : '600'}
+                      fill={
+                        isCriticalYear
+                          ? '#7F1D1D'
+                          : isSelected
+                            ? 'var(--color-primary, #8e2420)'
+                            : 'currentColor'
+                      }
                     >
                       {pt.year}
                     </text>
@@ -350,6 +411,9 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
                 const topY = yOf(d.score);
                 const barH = Math.max(4, padT + plotH - topY);
                 const isSelected = selectedYear >= d.startYear && selectedYear <= d.endYear;
+                const dangerDecade = dangerousDecadeByAge.get(d.startAge);
+                const isCritDecade = dangerDecade?.riskLevel === 'critical';
+                const isHighDecade = dangerDecade?.riskLevel === 'high';
 
                 return (
                   <g
@@ -366,7 +430,9 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
                     className="cursor-pointer"
                   >
                     <title>
-                      {`Đại Vận ${d.startAge}–${d.endAge} tuổi (${d.startYear}–${d.endYear}) · Cung ${d.palaceName}: ${d.score}đ (${d.tierLabel})`}
+                      {dangerDecade
+                        ? `Đại Vận ${d.startAge}–${d.endAge} tuổi (${d.startYear}–${d.endYear}) · Cung ${d.palaceName} — ${isCritDecade ? 'Cảnh báo đỏ' : 'Cảnh báo cao'}: ${dangerDecade.summaryVi}`
+                        : `Đại Vận ${d.startAge}–${d.endAge} tuổi (${d.startYear}–${d.endYear}) · Cung ${d.palaceName}: ${d.score}đ (${d.tierLabel})`}
                     </title>
                     <rect
                       x={cx - barW / 2}
@@ -375,26 +441,48 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
                       height={barH}
                       rx={6}
                       fill={
-                        d.score >= 72
-                          ? 'var(--color-gold, #c69a3f)'
-                          : d.score <= 52
-                            ? 'var(--color-cinnabar, #b8332a)'
-                            : 'var(--color-primary, #8e2420)'
+                        isCritDecade
+                          ? '#7F1D1D'
+                          : isHighDecade
+                            ? '#991B1B'
+                            : d.score >= 72
+                              ? 'var(--color-gold, #c69a3f)'
+                              : d.score <= 52
+                                ? 'var(--color-cinnabar, #b8332a)'
+                                : 'var(--color-primary, #8e2420)'
                       }
-                      fillOpacity={isSelected ? 0.92 : 0.45}
-                      stroke={isSelected ? 'var(--color-primary, #8e2420)' : 'transparent'}
-                      strokeWidth={isSelected ? 2 : 0}
+                      fillOpacity={isSelected ? 0.94 : isCritDecade ? 0.8 : 0.45}
+                      stroke={
+                        isSelected
+                          ? 'var(--color-primary, #8e2420)'
+                          : isCritDecade
+                            ? '#7F1D1D'
+                            : 'transparent'
+                      }
+                      strokeWidth={isSelected ? 2 : isCritDecade ? 1.5 : 0}
                     />
                     <text
                       x={cx}
                       y={topY - 6}
                       textAnchor="middle"
                       fontSize="10.5"
-                      fontWeight={isSelected ? '700' : '600'}
-                      fill="currentColor"
+                      fontWeight={isSelected || isCritDecade ? '700' : '600'}
+                      fill={isCritDecade ? '#7F1D1D' : 'currentColor'}
                     >
                       {d.score}
                     </text>
+                    {isCritDecade && (
+                      <text
+                        x={cx}
+                        y={padT - 10}
+                        textAnchor="middle"
+                        fontSize="9"
+                        fontWeight="700"
+                        fill="#7F1D1D"
+                      >
+                        ⚠ ĐỎ
+                      </text>
+                    )}
                     <text
                       x={cx}
                       y={svgH - 22}
@@ -430,7 +518,24 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
             />
           )}
         </svg>
+        <div className="mt-1.5 flex flex-wrap items-center gap-3 px-1 text-[10.5px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block size-2.5 rounded-xs bg-[#7F1D1D]" />
+            <strong className="text-foreground">⚠ Đỏ trầm:</strong> Cảnh báo đỏ (Hung hạn đa tầng — rê chuột xem lý do)
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block size-2.5 rounded-xs bg-cinnabar" />
+            Phòng thủ / Cảnh báo cao
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block size-2.5 rounded-xs bg-gold" />
+            Năm vượng / Mở nhịp
+          </span>
+        </div>
       </div>
+
+      {/* Severe Transit & Natal Risk Summary Card */}
+      <SevereRiskAlertCard chart={chart} onSelectYear={onSelectYear} compact />
 
       {/* Selected Year 4-Axis Detail + Milestone Highlights */}
       {activeYearPoint && (

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   BookmarkCheck,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   MessageSquare,
   RefreshCw,
   Send,
+  ShieldAlert,
   ShieldCheck,
   Square,
   Star,
@@ -20,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import {
+  RISK_CATEGORY_LABELS_VI,
+  RISK_LEVEL_LABELS_VI,
   STAR_REGISTRY_BY_NAME,
   buildSinglePalaceReport,
   buildTargetedZiWeiQaContext,
@@ -27,6 +31,7 @@ import {
   computePalaceConnections,
   computeTuanTrietAnalysis,
   computeZiWeiDeepAnalytics,
+  evaluatePalaceSevereRisk,
   evaluatePalaceStarInteractions,
   extractCleanRawQuestion,
   extractPalaceSubgraph,
@@ -174,6 +179,10 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   );
   const palaceReport = useMemo(
     () => buildSinglePalaceReport(chart, selectedPalaceKey),
+    [chart, selectedPalaceKey],
+  );
+  const palaceRisk = useMemo(
+    () => evaluatePalaceSevereRisk(chart, selectedPalaceKey),
     [chart, selectedPalaceKey],
   );
   const starInteractions = useMemo(
@@ -1050,41 +1059,181 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
               </div>
             </div>
 
-            {/* Structured Palace Summary */}
-            <div className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-foreground">Cấu Trúc Cung {target.palaceName}</span>
-                <Badge variant="outline">{palaceReport.statusLabel}</Badge>
-              </div>
-              <p className="m-0 leading-relaxed text-foreground">{palaceReport.sectionsV5.A_overview}</p>
+            {/* Structured Palace Summary — Separate Cát Khí vs Hung Khí & Rủi Ro Nghiêm Trọng */}
+            {(() => {
+              const isSeverePalace =
+                palaceRisk.riskLevel === 'critical' || palaceRisk.riskLevel === 'high';
+              const severityBadgeText =
+                palaceRisk.riskLevel === 'critical'
+                  ? 'Nguy cơ đặc biệt'
+                  : palaceRisk.riskLevel === 'high'
+                    ? 'Cảnh báo cao'
+                    : RISK_LEVEL_LABELS_VI[palaceRisk.riskLevel];
 
-              {palaceReport.sectionsV5.I_favorablePoints.length > 0 && (
-                <div>
-                  <div className="font-semibold text-gold-soft">Điểm thuận lợi & nâng đỡ:</div>
-                  <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
-                    {palaceReport.sectionsV5.I_favorablePoints.map((f, idx) => (
-                      <li key={idx}>{f}</li>
-                    ))}
-                  </ul>
+              const hungRiskBlock = (
+                <div
+                  className={cn(
+                    'rounded-xl border p-3 space-y-2',
+                    palaceRisk.riskLevel === 'critical'
+                      ? 'border-red-800/75 bg-red-950/[0.06] dark:border-red-500/60 dark:bg-red-950/30'
+                      : palaceRisk.riskLevel === 'high'
+                        ? 'border-cinnabar/60 bg-cinnabar-soft/40'
+                        : 'border-cinnabar/35 bg-cinnabar-soft/20',
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-cinnabar-text">
+                      {isSeverePalace ? (
+                        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      Hung Khí &amp; Rủi Ro Nghiêm Trọng
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px] font-bold',
+                        palaceRisk.riskLevel === 'critical'
+                          ? 'border-red-800/80 bg-red-950/15 text-red-900 dark:border-red-400/70 dark:bg-red-950/60 dark:text-red-200'
+                          : palaceRisk.riskLevel === 'high'
+                            ? 'border-cinnabar/70 bg-cinnabar-soft text-cinnabar-text'
+                            : 'border-border bg-card text-muted-foreground',
+                      )}
+                    >
+                      {severityBadgeText}
+                    </Badge>
+                  </div>
+
+                  {isSeverePalace && (
+                    <p className="m-0 text-[11.5px] font-medium leading-relaxed text-foreground">
+                      {palaceRisk.candidHeadlineVi}
+                    </p>
+                  )}
+
+                  {palaceRisk.findings.length > 0 && (
+                    <div className="space-y-1.5">
+                      {palaceRisk.findings.map((f, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-lg border border-cinnabar/30 bg-card/90 p-2 space-y-1 text-[11px]"
+                        >
+                          <div className="font-bold text-cinnabar-text">
+                            {RISK_CATEGORY_LABELS_VI[f.category]} — {f.headlineVi}
+                          </div>
+                          <p className="m-0 leading-relaxed text-foreground/95">{f.detailVi}</p>
+                          <p className="m-0 leading-relaxed text-muted-foreground">
+                            <strong className="text-foreground">Phòng thủ bắt buộc:</strong>{' '}
+                            {f.defensiveProtocolVi}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {palaceRisk.severeResidentMalefics.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-[10.5px] font-bold uppercase tracking-wide text-cinnabar-text">
+                        Mặt xấu thực tế của từng sát tinh / chính tinh hãm bản cung:
+                      </div>
+                      <ul className="mt-0.5 mb-0 list-disc space-y-1 pl-4 text-[11px] text-foreground/90">
+                        {palaceRisk.severeResidentMalefics.slice(0, 6).map((m) => (
+                          <li key={m.name}>
+                            <strong>
+                              {m.name}
+                              {m.brightness ? ` (${m.brightness})` : ''}:
+                            </strong>{' '}
+                            {m.severeShadowAndRisk}{' '}
+                            <span className="text-muted-foreground">
+                              <em>Phòng thủ:</em> {m.defensiveProtocol}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {palaceReport.sectionsV5.J_cautionPoints.length > 0 &&
+                    palaceRisk.findings.length === 0 && (
+                      <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                        {palaceReport.sectionsV5.J_cautionPoints.map((f, idx) => (
+                          <li key={idx}>{f}</li>
+                        ))}
+                      </ul>
+                    )}
+
+                  <div className="rounded-md border border-border/70 bg-card/80 px-2.5 py-1.5 text-[10.5px] text-muted-foreground">
+                    <strong className="text-foreground">
+                      Đánh giá cứu giải ({palaceRisk.mitigationScore}/100):
+                    </strong>{' '}
+                    {palaceRisk.mitigationNoteVi}
+                  </div>
                 </div>
-              )}
+              );
 
-              {palaceReport.sectionsV5.J_cautionPoints.length > 0 && (
-                <div>
-                  <div className="font-semibold text-cinnabar-text">Điểm cần lưu tâm & cân bằng:</div>
-                  <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-muted-foreground">
-                    {palaceReport.sectionsV5.J_cautionPoints.map((f, idx) => (
-                      <li key={idx}>{f}</li>
-                    ))}
-                  </ul>
+              const catStrengthBlock = (
+                <div className="rounded-xl border border-border-gold/70 bg-accent/25 p-3 space-y-1.5">
+                  <div className="font-bold text-gold-soft">Cát Khí (Điểm Mạnh &amp; Nâng Đỡ)</div>
+                  {isSeverePalace && palaceRisk.unmitigatedDanger ? (
+                    <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
+                      Bản cung hiện <strong className="text-foreground">chưa có điểm tựa cát tinh đủ mạnh</strong> để tự triệt tiêu hung cách gốc; mọi sự ổn định phụ thuộc vào kỷ luật phòng thủ chủ động.
+                    </p>
+                  ) : palaceReport.sectionsV5.I_favorablePoints.length > 0 ? (
+                    <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4 text-foreground/90">
+                      {palaceReport.sectionsV5.I_favorablePoints.map((f, idx) => (
+                        <li key={idx}>{f}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="m-0 text-[11px] text-muted-foreground">
+                      Cát khí bản cung ở mức vừa phải, chủ yếu trông vào kỷ luật tự thân và cát tinh chiếu từ Tam Phương.
+                    </p>
+                  )}
                 </div>
-              )}
+              );
 
-              <div className="rounded-lg bg-card-soft/70 p-2.5 text-[0.74rem]">
-                <strong className="text-foreground">Vận hạn {chart.annualLayer.targetYear}:</strong>{' '}
-                <span className="text-muted-foreground">{palaceReport.sectionsV5.K_temporalAnalysis}</span>
-              </div>
-            </div>
+              return (
+                <div className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      Cấu Trúc Cung {target.palaceName}
+                    </span>
+                    <Badge variant="outline">{palaceReport.statusLabel}</Badge>
+                  </div>
+
+                  {isSeverePalace ? (
+                    <>
+                      {hungRiskBlock}
+                      <p className="m-0 leading-relaxed text-foreground">
+                        {palaceReport.sectionsV5.A_overview}
+                      </p>
+                      {catStrengthBlock}
+                    </>
+                  ) : (
+                    <>
+                      <p className="m-0 leading-relaxed text-foreground">
+                        {palaceReport.sectionsV5.A_overview}
+                      </p>
+                      <div className="grid grid-cols-1 gap-2.5">
+                        {catStrengthBlock}
+                        {(palaceRisk.severeResidentMalefics.length > 0 ||
+                          palaceReport.sectionsV5.J_cautionPoints.length > 0) &&
+                          hungRiskBlock}
+                      </div>
+                    </>
+                  )}
+
+                  <div className="rounded-lg bg-card-soft/70 p-2.5 text-[0.74rem]">
+                    <strong className="text-foreground">
+                      Vận hạn {chart.annualLayer.targetYear}:
+                    </strong>{' '}
+                    <span className="text-muted-foreground">
+                      {palaceReport.sectionsV5.K_temporalAnalysis}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Star Interactions */}
             {starInteractions.length > 0 && (

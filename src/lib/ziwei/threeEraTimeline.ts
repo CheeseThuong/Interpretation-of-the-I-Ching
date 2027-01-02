@@ -20,6 +20,11 @@ import {
   type MultiYearForecastPoint,
 } from './multiYearForecast.js';
 import { scoreAllPalaces } from './scoringEngine.js';
+import {
+  evaluateTransitDanger,
+  type DangerousDecadeAlert,
+  type TransitDangerYear,
+} from './riskEngine.js';
 import type { PalaceKey, ZiWeiChart } from './types.js';
 
 export interface PastMajorPeriodItem {
@@ -113,6 +118,10 @@ export interface ThreeEraTimelineReport {
     lateLifeOutlook: LateLifeOutlook;
     summaryVi: string;
   };
+  /** Multi-layer red-alert / high-risk years across past, present, and upcoming decade */
+  criticalYears: TransitDangerYear[];
+  /** High-risk or red-alert Đại Vận decades across the lifespan */
+  dangerousDecades: DangerousDecadeAlert[];
 }
 
 export interface PalaceThreeEraSummary {
@@ -411,7 +420,21 @@ export function buildThreeEraTimeline(
     summaryVi: `Nửa đời sau quy tụ quanh Cung An Thân tại ${currentChart.thanCuPalaceName} (${thanScore}/100), phối hợp cùng Phúc Đức (${phucDucScore}/100), Điền Trạch (${dienTrachScore}/100) và Tài Bạch (${taiBachScore}/100) → chỉ số hậu vận ${lateLifeAvg}/100 (${trajectoryLabel}). Thân Chủ ${foundation.thanChuDetail.starName} đóng tại ${foundation.thanChuDetail.hostPalaceName} (${foundation.thanChuDetail.brightnessLabel}) định hình chỗ đứng bền vững về sau.`,
   };
 
-  const futureSummaryVi = `Trong ${upcomingYears.length} năm tới (${upcomingYears[0]?.year ?? futureStart}–${upcomingYears[upcomingYears.length - 1]?.year ?? futureStart}), các mốc cơ hội nổi bật là ${topOpportunityYears.map((y) => `${y.year} (${y.overallScore}đ)`).join(', ')}; các năm cần giữ nhịp phòng thủ là ${topCautionYears.map((y) => `${y.year} (${y.overallScore}đ)`).join(', ')}.${nextMajorPeriod ? ` Bước ngoặt lớn nhất là mốc chuyển Đại Vận sang cung ${nextMajorPeriod.palaceName} vào năm ${nextMajorPeriod.transitionYear} (${nextMajorPeriod.startAge} tuổi).` : ''}`;
+  const transitDanger = evaluateTransitDanger(chart, {
+    targetYear: safeCurrentYear,
+    scanStartYear: Math.max(chart.lunarDate.year, safeCurrentYear - 3),
+    scanEndYear: Math.min(2099, safeCurrentYear + 10),
+  });
+  const criticalFutureYears = transitDanger.criticalYears.filter((y) => y.year >= safeCurrentYear);
+  const criticalSuffix =
+    criticalFutureYears.length > 0
+      ? ` CẢNH BÁO MỐC NĂM ĐỎ CẦN CO CỤM PHÒNG THỦ: ${criticalFutureYears
+          .slice(0, 3)
+          .map((y) => `${y.year} (${y.yearPillarLabel} — ${y.triggeredFormations[0] || y.convergedDoubleMalefics[0] || 'hung hạn đa tầng'})`)
+          .join('; ')}.`
+      : '';
+
+  const futureSummaryVi = `Trong ${upcomingYears.length} năm tới (${upcomingYears[0]?.year ?? futureStart}–${upcomingYears[upcomingYears.length - 1]?.year ?? futureStart}), các mốc cơ hội nổi bật là ${topOpportunityYears.map((y) => `${y.year} (${y.overallScore}đ)`).join(', ')}; các năm cần giữ nhịp phòng thủ là ${topCautionYears.map((y) => `${y.year} (${y.overallScore}đ)`).join(', ')}.${nextMajorPeriod ? ` Bước ngoặt lớn nhất là mốc chuyển Đại Vận sang cung ${nextMajorPeriod.palaceName} vào năm ${nextMajorPeriod.transitionYear} (${nextMajorPeriod.startAge} tuổi).` : ''}${criticalSuffix}`;
 
   return {
     currentYear: safeCurrentYear,
@@ -441,6 +464,8 @@ export function buildThreeEraTimeline(
       lateLifeOutlook,
       summaryVi: futureSummaryVi,
     },
+    criticalYears: transitDanger.criticalYears,
+    dangerousDecades: transitDanger.dangerousDecades,
   };
 }
 

@@ -32,6 +32,14 @@ import {
   truncateAtSentenceBoundary,
 } from './topicStarMeanings.js';
 import { describeZodiacChangShengSynergy } from './palaceLayers.js';
+import {
+  evaluatePalaceSevereRisk,
+  evaluateSevereRisks,
+  evaluateTransitDanger,
+  RISK_LEVEL_LABELS_VI,
+  type ChartSevereRiskReport,
+  type TransitDangerYear,
+} from './riskEngine.js';
 import { scoreOverallChart, type OverallChartScoreReport } from './scoringEngine.js';
 import type { PalaceData, PalaceKey, ZiWeiChart } from './types.js';
 
@@ -290,6 +298,49 @@ function alignRouteWithScores(
   return route;
 }
 
+function computeQaDangerProfile(chart: ZiWeiChart): {
+  severeReport: ChartSevereRiskReport;
+  topDangerYears: TransitDangerYear[];
+} {
+  const targetYear = chart.annualLayer.targetYear;
+  const birthYear = chart.lunarDate.year;
+  const scanStartYear = Math.max(birthYear + 15, targetYear - 5);
+  const scanEndYear = Math.min(2099, targetYear + 15);
+  const severeReport = evaluateSevereRisks(chart, {
+    targetYear,
+    scanStartYear,
+    scanEndYear,
+  });
+
+  const collected = new Map<number, TransitDangerYear>();
+  for (const y of Object.values(severeReport.transitDanger?.allScannedYears ?? {})) {
+    collected.set(y.year, y);
+  }
+  // If the top dangerous decade lies outside the default 21-year window, scan its 10 years too
+  const topDecade = severeReport.dangerousDecades[0];
+  if (
+    topDecade &&
+    (topDecade.endYear < scanStartYear || topDecade.startYear > scanEndYear)
+  ) {
+    const extraScan = evaluateTransitDanger(chart, {
+      targetYear: topDecade.startYear,
+      scanStartYear: Math.max(birthYear + 12, topDecade.startYear),
+      scanEndYear: Math.min(2099, topDecade.endYear),
+      natalByPalace: severeReport.byPalace,
+    });
+    for (const y of Object.values(extraScan.allScannedYears)) {
+      if (!collected.has(y.year)) collected.set(y.year, y);
+    }
+  }
+
+  const allYears = [...collected.values()].sort(
+    (a, b) => b.dangerScore - a.dangerScore || a.year - b.year,
+  );
+  const redYears = allYears.filter((y) => y.riskLevel === 'critical' || y.riskLevel === 'high');
+  const topDangerYears = (redYears.length > 0 ? redYears : allYears).slice(0, 5);
+  return { severeReport, topDangerYears };
+}
+
 export function buildTargetedZiWeiQaContext(
   chart: ZiWeiChart,
   rawQuestionInput: string,
@@ -335,12 +386,53 @@ export function buildTargetedZiWeiQaContext(
   const primaryElem = analytics.palaceElementDynamics[route.primaryPalaceKey];
   const primaryFlight = analytics.flyingStarsByPalace[route.primaryPalaceKey];
 
+  const dangerProfile = route.asksDangerPeriods
+    ? computeQaDangerProfile(targetChart)
+    : null;
+  const primaryRisk = evaluatePalaceSevereRisk(targetChart, route.primaryPalaceKey);
+
   const bestSummary = scoreReport.palaces.bestPalaces
     .map((p) => `${p.palaceName} (${p.score}/100 · ${p.tier})`)
     .join(', ');
   const worstSummary = scoreReport.palaces.worstPalaces
     .map((p) => `${p.palaceName} (${p.score}/100 · ${p.tier})`)
     .join(', ');
+
+  const dangerContextLines: string[] = [];
+  if (dangerProfile) {
+    const sr = dangerProfile.severeReport;
+    dangerContextLines.push(
+      '',
+      `[CẢNH BÁO HUNG HẠN ĐA TẦNG & MỐC NĂM ĐỎ (BẮT BUỘC TRẢ LỜI THẲNG, KHÔNG NÉ TRÁNH)]`,
+      `- Đánh giá rủi ro bản mệnh: ${RISK_LEVEL_LABELS_VI[sr.overallRiskLevel]} — ${sr.executiveWarningVi}`,
+      ...(sr.severePalaces.length > 0
+        ? sr.severePalaces.slice(0, 4).map(
+            (sp) =>
+              `- [HUNG CÁCH BẢN MỆNH] Cung ${sp.palaceName} (${sp.stemBranch} · ${RISK_LEVEL_LABELS_VI[sp.riskLevel]}): ${sp.findings.map((f) => `${f.categoryLabelVi} — ${f.detailVi}`).join(' | ') || sp.candidHeadlineVi}`,
+          )
+        : []),
+      ...(sr.dangerousDecades.length > 0
+        ? sr.dangerousDecades.slice(0, 3).map(
+            (dd) =>
+              `- [ĐẠI VẬN NGUY HIỂM] ${dd.startAge}–${dd.endAge} tuổi (${dd.startYear}–${dd.endYear}) tại Cung ${dd.palaceName} (${dd.stemBranch}): ${dd.summaryVi}`,
+          )
+        : ['- Chưa phát hiện Đại Vận mang đại hung cách cố định; cần tập trung vào các Mốc Năm Đỏ trùng phùng sát tinh bên dưới.']),
+      ...dangerProfile.topDangerYears.map(
+        (ry) =>
+          `- [MỐC NĂM ĐỎ / NGUY HIỂM] Năm ${ry.year} (${ry.yearPillarLabel}, ${ry.lunarAge} tuổi âm · mức ${RISK_LEVEL_LABELS_VI[ry.riskLevel]} · điểm rủi ro ${ry.dangerScore}/100): Đại Vận ${ry.activeMajorPeriodPalaceName} (${ry.activeMajorPeriodRange}), Lưu Thái Tuế ${ry.luuThaiTuePalaceName}, Tiểu Hạn ${ry.tieuHanPalaceName}. Tổ hợp kích hoạt: ${[...ry.triggeredFormations, ...ry.convergedDoubleMalefics].join('; ') || 'Trùng phùng áp lực đa tầng'}. Phòng thủ: ${ry.defensiveDirectiveVi}`,
+      ),
+    );
+  } else if (primaryRisk.riskLevel === 'high' || primaryRisk.riskLevel === 'critical') {
+    dangerContextLines.push(
+      '',
+      `[CẢNH BÁO RỦI RO NGHIÊM TRỌNG TẠI CUNG ${primaryPalace.palaceName.toUpperCase()}]`,
+      `- Cấp độ: ${RISK_LEVEL_LABELS_VI[primaryRisk.riskLevel]} | Chưa có cứu giải đủ mạnh: ${primaryRisk.unmitigatedDanger ? 'CÓ' : 'Không'}`,
+      `- Nhận định thẳng: ${primaryRisk.candidHeadlineVi}`,
+      ...primaryRisk.findings.map(
+        (f) => `- [${f.categoryLabelVi}] ${f.detailVi} | Phòng thủ: ${f.defensiveProtocolVi}`,
+      ),
+    );
+  }
 
   const lines: string[] = [
     `[HỒ SƠ LÁ SỐ TỬ VI NAM PHÁI]`,
@@ -354,6 +446,7 @@ export function buildTargetedZiWeiQaContext(
     `- Top Cung Đẹp Nhất: ${bestSummary}`,
     `- Top Cung Cần Lưu Tâm Nhất: ${worstSummary}`,
     `- Cung đang mở trên giao diện: ${liveSnapshot.focusedPalaceName}`,
+    ...dangerContextLines,
     '',
     `[CỤM CUNG LIÊN ĐỚI TRỌNG TÂM]`,
   ];
@@ -512,12 +605,13 @@ export function buildTargetedZiWeiQaContext(
 ============================================================================ */
 
 function buildDirectAnswerBlock(
-  _chart: ZiWeiChart,
+  targetChart: ZiWeiChart,
   analytics: ZiWeiDeepAnalytics,
   route: QuestionRouteResult,
   scan: FutureWindowScanResult,
   primaryCtx: PalaceExtendedContext,
   scoreReport?: OverallChartScoreReport,
+  dangerProfile?: ReturnType<typeof computeQaDangerProfile> | null,
 ): string {
   const targetYear = scan.primaryYearChart.annualLayer.targetYear;
   const yearLabel = `${targetYear} (${scan.primaryYearChart.annualLayer.yearPillar.label}, ${scan.primaryYearChart.annualLayer.lunarAge} tuổi âm)`;
@@ -525,6 +619,7 @@ function buildDirectAnswerBlock(
     scan.yearSnapshots.find((s) => s.year === targetYear) ?? scan.yearSnapshots[0];
   const cm = scan.currentMajorCycle;
   const nm = scan.nextMajorCycle;
+  const primaryRisk = evaluatePalaceSevereRisk(targetChart, route.primaryPalaceKey);
 
   const majorsDesc =
     primaryCtx.majorStars.length > 0
@@ -535,12 +630,41 @@ function buildDirectAnswerBlock(
         ? `thế **Vô Chính Diệu** (mượn ${primaryCtx.borrowedMajorStars.map((b) => formatStarWithBrightness(b.name, b.brightness)).join(' và ')})`
         : '**Vô Chính Diệu**';
 
+  // 0A. CANDID DANGER PERIODS QUERY (Giai đoạn nào nguy hiểm nhất, dễ mất trắng hoặc tai nạn nặng nhất?)
+  if (route.asksDangerPeriods && dangerProfile) {
+    const { severeReport, topDangerYears } = dangerProfile;
+    const decadeList = severeReport.dangerousDecades
+      .slice(0, 2)
+      .map(
+        (d) =>
+          `**Đại Vận ${d.startAge}–${d.endAge} tuổi (${d.startYear}–${d.endYear}, Cung ${d.palaceName} · ${d.stemBranch})**`,
+      )
+      .join(' và ');
+    const yearList = topDangerYears
+      .slice(0, 3)
+      .map(
+        (y) =>
+          `**năm ${y.year} (${y.yearPillarLabel}, ${y.lunarAge} tuổi âm — ${RISK_LEVEL_LABELS_VI[y.riskLevel]})**`,
+      )
+      .join(', ');
+    const natalRisks = severeReport.severePalaces
+      .slice(0, 2)
+      .map((sp) => `**Cung ${sp.palaceName}** (${sp.findings[0]?.categoryLabelVi || RISK_LEVEL_LABELS_VI[sp.riskLevel]})`)
+      .join(' và ');
+
+    return `Trả lời thẳng không né tránh dựa trên bộ quét Hung Hạn Đa Tầng (Bản Mệnh × Đại Vận × Lưu Niên × Tiểu Vận): ${decadeList ? `giai đoạn Đại Vận rủi ro nặng nhất cần co cụm phòng thủ rơi vào ${decadeList}` : 'toàn bàn chưa có Đại Vận đại hung cố định nhưng vẫn có các năm sát tinh trùng phùng nặng'}. Các **Mốc Năm Đỏ** nguy hiểm nhất (dễ xảy ra tổn thất tài sản nặng, phá sản nếu đánh liều, kiện tụng hoặc tai nạn thân thể nếu chủ quan) gồm: ${yearList || `năm ${targetYear}`}.${natalRisks ? ` Về gốc bản mệnh, các điểm nguy cơ cao nhất nằm tại ${natalRisks}.` : ''} Mục đích gọi thẳng tên các mốc hạn này là để bạn tuyệt đối thủ thế, khóa chặt vốn và đặt an toàn tính mạng lên hàng đầu trước khi hạn tới — không phải phán định mệnh bất khả kháng.`;
+  }
+
   // 0. SCORE-GROUNDED QUERIES (Worst Palace / Best Palace / Overall Chart Score)
   if (scoreReport && route.asksWorstPalace) {
     const worst = scoreReport.palaces.worstPalaces[0];
     const secondWorst = scoreReport.palaces.worstPalaces[1];
     const negReasons = worst.negativeFactors.slice(0, 3).join('; ');
-    return `Đối chiếu bảng chấm điểm 12 cung trên lá số, cung cần lưu tâm nhất (điểm thấp nhất) là **Cung ${worst.palaceName} (${worst.stemBranch})** — đạt **${worst.score}/100 điểm (${worst.tier})**${secondWorst ? `, kế đến là **Cung ${secondWorst.palaceName}** (${secondWorst.score}/100 điểm)` : ''}. Điểm kéo cung **${worst.palaceName}** xuống xuất phát từ: ${negReasons || 'áp lực sao chiếu và độ cân bằng ngũ hành tại bản cung'}. Thay vì lo ngại, đây chính là mắt xích cần gia cố bằng thói quen quản trị thực tế để nâng tổng vận lá số (**${scoreReport.overallScore}/100 · ${scoreReport.tier}**).`;
+    const isSevereWorst = worst.riskLevel === 'critical' || worst.riskLevel === 'high';
+    const closingLine = isSevereWorst
+      ? `**Cảnh báo thẳng (${RISK_LEVEL_LABELS_VI[worst.riskLevel]}):** ${worst.riskHeadlineVi || 'Đây là điểm dễ bùng phát tổn thất rõ rệt nhất trên lá số — tuyệt đối không chủ quan, buộc phải áp dụng kỷ luật phòng thủ nghiêm ngặt.'}`
+      : `Đây là mắt xích yếu nhất cần ưu tiên gia cố bằng kỷ luật thực tế để nâng tổng vận lá số (**${scoreReport.overallScore}/100 · ${scoreReport.tier}**).`;
+    return `Đối chiếu bảng chấm điểm 12 cung trên lá số, cung xấu nhất (điểm thấp nhất) là **Cung ${worst.palaceName} (${worst.stemBranch})** — đạt **${worst.score}/100 điểm (${worst.tier})**${secondWorst ? `, kế đến là **Cung ${secondWorst.palaceName}** (${secondWorst.score}/100 điểm)` : ''}. Nguyên nhân kéo cung **${worst.palaceName}** xuống xuất phát từ: ${negReasons || 'tụ sát tinh và mất cân bằng ngũ hành tại bản cung'}. ${closingLine}`;
   }
 
   if (scoreReport && route.asksBestPalace) {
@@ -556,7 +680,7 @@ function buildDirectAnswerBlock(
     const pillarLine = scoreReport.pillars
       .map((pl) => `**${pl.label}** (${pl.score}/100)`)
       .join(', ');
-    return `Tổng điểm xác định của toàn lá số đạt **${scoreReport.overallScore}/100 điểm** — xếp hạng **${scoreReport.tier}** (${scoreReport.menhThanBalance.trajectoryLabel}). Điểm 5 trụ cột gồm: ${pillarLine}. Điểm sáng nhất là **Cung ${best.palaceName}** (${best.score}/100) và mắt xích cần chú trọng nhất là **Cung ${worst.palaceName}** (${worst.score}/100).`;
+    return `Tổng điểm xác định của toàn lá số đạt **${scoreReport.overallScore}/100 điểm** — xếp hạng **${scoreReport.tier}** (${scoreReport.menhThanBalance.trajectoryLabel}). Điểm 5 trụ cột gồm: ${pillarLine}. Điểm sáng nhất là **Cung ${best.palaceName}** (${best.score}/100) và mắt xích yếu nhất cần phòng thủ là **Cung ${worst.palaceName}** (${worst.score}/100 · ${worst.tier}).`;
   }
 
   // 1. HEALTH (Cung Tật Ách)
@@ -581,6 +705,9 @@ function buildDirectAnswerBlock(
       'Hóa Kỵ',
       'Hồng Loan',
       'Thiên Riêu',
+      'Kiếp Sát',
+      'Lưu Hà',
+      'Tang Môn',
     ]);
     const orderedOrganNames = [
       ...primaryCtx.majorStars.map((m) => m.name),
@@ -603,14 +730,21 @@ function buildDirectAnswerBlock(
       .slice(0, 3)
       .map((h) => h.organSystems.split(',')[0].trim());
 
+    const healthSevereLead =
+      primaryRisk.riskLevel === 'critical' || primaryRisk.riskLevel === 'high'
+        ? `**CẢNH BÁO SỨC KHỎE & AN TOÀN (${RISK_LEVEL_LABELS_VI[primaryRisk.riskLevel]}):** ${primaryRisk.candidHeadlineVi} `
+        : '';
+
     const resilienceText =
-      rescuePresent.length > 0
-        ? `nền thể chất có **khả năng chống chịu và hồi phục khá tốt** nhờ phúc tinh giải ách (${rescuePresent.map((s) => `**${s}**`).join(', ')})`
-        : `nền thể chất đòi hỏi chăm sóc chủ động và duy trì kỷ luật dưỡng sinh đều đặn`;
+      primaryRisk.unmitigatedDanger
+        ? `**thiếu phúc tinh cứu giải đủ mạnh** để tự hóa giải sát khí`
+        : rescuePresent.length > 0
+          ? `nền thể chất có **lực cứu giải hỗ trợ** từ phúc tinh (${rescuePresent.map((s) => `**${s}**`).join(', ')})`
+          : `nền thể chất đòi hỏi chăm sóc chủ động và duy trì kỷ luật dưỡng sinh đều đặn`;
 
     const riskText =
       maleficPresent.length > 0
-        ? `song dễ phát sinh các đợt bộc phát cấp tính hoặc căng thẳng khi quá tải do có ${maleficPresent.slice(0, 3).map((s) => `**${s}**`).join(', ')}`
+        ? `đồng thời chịu sát khí từ ${maleficPresent.slice(0, 3).map((s) => `**${s}**`).join(', ')} làm tăng nguy cơ bạo bệnh cấp tính, chấn thương hoặc tai nạn nếu chủ quan`
         : `diễn biến nhìn chung ôn hòa, ít đột biến nặng nếu giữ nếp sinh hoạt đều`;
 
     const organSentence =
@@ -620,10 +754,10 @@ function buildDirectAnswerBlock(
 
     const timeSentence =
       primarySnap && primarySnap.cautionEvidence.length > 0
-        ? `Trong **năm ${yearLabel}**${cm ? ` (nằm trong Đại Hạn ${cm.startAge}–${cm.endAge} tuổi tại **Cung ${cm.palaceName}**)` : ''}, mức độ tiêu hao thể lực và áp lực thần kinh có tín hiệu tăng rõ hơn nên cần phòng ngừa sớm thay vì đợi mệt mới xử lý.`
-        : `Trong **năm ${yearLabel}**${cm ? ` (Đại Hạn ${cm.startAge}–${cm.endAge} tuổi tại **Cung ${cm.palaceName}**)` : ''}, diễn biến sức khỏe nghiêng về trạng thái kiểm soát được nếu không để áp lực công việc kéo dài gây mất ngủ hay nóng trong.`;
+        ? `Trong **năm ${yearLabel}**${cm ? ` (nằm trong Đại Hạn ${cm.startAge}–${cm.endAge} tuổi tại **Cung ${cm.palaceName}**)` : ''}, mức độ tiêu hao thể lực và rủi ro cấp tính có tín hiệu tăng rõ hơn nên cần phòng ngừa sớm thay vì đợi phát bệnh mới xử lý.`
+        : `Trong **năm ${yearLabel}**${cm ? ` (Đại Hạn ${cm.startAge}–${cm.endAge} tuổi tại **Cung ${cm.palaceName}**)` : ''}, cần duy trì lịch tầm soát định kỳ và tránh làm việc kiệt sức kéo dài.`;
 
-    return `Trực diện về diễn biến sức khỏe trên lá số: Cung **Tật Ách (${primaryCtx.stem} ${primaryCtx.branch})** có ${majorsDesc}, cho thấy ${resilienceText}, ${riskText}. ${organSentence} ${timeSentence}`;
+    return `${healthSevereLead}Trực diện về diễn biến sức khỏe trên lá số: Cung **Tật Ách (${primaryCtx.stem} ${primaryCtx.branch})** có ${majorsDesc}, cho thấy ${resilienceText}, ${riskText}. ${organSentence} ${timeSentence}`;
   }
 
   // 2. EXPLICIT FUTURE YEAR (e.g., 2028)
@@ -634,9 +768,9 @@ function buildDirectAnswerBlock(
       hasOpp && !hasCaut
         ? `**có tín hiệu khởi sắc rõ rệt** nhờ hội tụ ${primarySnap.convergenceLayerCount} tầng vận hạn`
         : hasOpp && hasCaut
-          ? `**có cơ hội bứt phá rõ nhưng đi kèm áp lực thử thách song song** (vừa mở đường vừa cần kiểm soát rủi ro chặt)`
+          ? `**có cơ hội mở ra nhưng đi kèm rủi ro và áp lực nặng song song** (cần kiểm soát thiệt hại chặt trước khi mở rộng)`
           : hasCaut
-            ? `**nghiêng về năm thử thách và cần phòng thủ chắc chắn** hơn là mở rộng mạo hiểm`
+            ? `**nghiêng về năm rủi ro nặng và cần phòng thủ chắc chắn** hơn là mở rộng mạo hiểm`
             : `**vận hành ở nhịp tích lũy ổn định**, tiến triển đều theo thực lực nền hơn là đột biến bất ngờ`;
 
     const secTopicNote =
@@ -658,7 +792,7 @@ function buildDirectAnswerBlock(
 
     const wealthVerdict = hasWealthFoundation
       ? `có **nền tảng tích lũy và độ ổn định khá vững ở trung – hậu vận** (tài chính và tài sản có xu hướng dày lên theo tuổi đời và kinh nghiệm)`
-      : `phát triển theo hướng **tự lập gây dựng từng nấc, càng về sau càng ổn định nhờ kỷ luật tích sản và chọn đúng môi trường** hơn là giàu nhanh bất ngờ`;
+      : `phát triển theo hướng **tự lập gây dựng từng nấc, cần giữ kỷ luật quản trị rủi ro và tích sản chặt** để bảo toàn thành quả hậu vận`;
 
     return `Nhìn tổng thể hậu vận và tương lai lâu dài: lá số ${wealthVerdict}. Trọng tâm nửa đời sau dịch chuyển sang **Cung An Thân cư ${lt.thanPalaceName} (${lt.thanBranch})** (${lt.thanMajorStars.join(', ')}), được hậu thuẫn bởi **Cung Phúc Đức (${lt.phucDucBranch})** và bước chuyển sang **${nm ? `Đại Hạn kế tiếp ${nm.startAge}–${nm.endAge} tuổi tại Cung ${nm.palaceName} (${nm.startYear}–${nm.endYear})` : 'các Đại Hạn hậu vận'}**.`;
   }
@@ -679,21 +813,30 @@ function buildDirectAnswerBlock(
   if (route.questionType === 'decision') {
     const opp = primarySnap?.opportunityScore ?? 0;
     const caut = primarySnap?.cautionScore ?? 0;
-    const hasRisk = caut >= 2.5 || primaryCtx.auxiliaryGroups.maleficAndChallenging.length >= 3;
+    const hasRisk =
+      caut >= 2.5 ||
+      primaryCtx.auxiliaryGroups.maleficAndChallenging.length >= 3 ||
+      primaryRisk.riskLevel === 'high' ||
+      primaryRisk.riskLevel === 'critical';
 
     if (route.topic === 'finance') {
-      const riskVerdict = hasRisk
-        ? `**CÓ rủi ro hao hụt hoặc phát sinh khoản chi đột biến trong năm ${targetYear}** nếu đầu tư mạo hiểm, hùn hạp thiếu hợp đồng hoặc cho vay không đảm bảo`
-        : `rủi ro mất tiền lớn trong năm **${targetYear}** ở mức **kiểm soát được**, chủ yếu chỉ cần chặn khoản chi vặt hoặc đầu tư theo cảm hứng`;
-      return `Trả lời thẳng: ${riskVerdict}. Trục **Tài Bạch (${primaryCtx.stem} ${primaryCtx.branch})** có ${majorsDesc} phối chiếu **Điền Tài chi khố (Huynh Đệ)** cho thấy nguyên tắc an toàn nhất năm nay là bảo toàn dòng tiền lõi và giữ quỹ dự phòng tiền mặt rõ ràng.`;
+      const riskVerdict =
+        primaryRisk.riskLevel === 'critical'
+          ? `**CẢNH BÁO ĐỎ — NGUY CƠ MẤT TRẮNG VỐN / VỠ NỢ RẤT CAO TRONG NĂM ${targetYear}** nếu đầu cơ, vay đòn bẩy, đứng tên bảo lãnh hoặc góp vốn thiếu đảm bảo`
+          : hasRisk
+            ? `**CÓ rủi ro thất thoát nặng hoặc phát sinh khoản lỗ lớn trong năm ${targetYear}** nếu đầu tư mạo hiểm, hùn hạp thiếu hợp đồng hoặc cho vay không đảm bảo`
+            : `rủi ro mất tiền lớn trong năm **${targetYear}** ở mức **kiểm soát được**, chủ yếu chỉ cần chặn khoản chi vặt hoặc đầu tư theo cảm hứng`;
+      return `Trả lời thẳng: ${riskVerdict}. Trục **Tài Bạch (${primaryCtx.stem} ${primaryCtx.branch})** có ${majorsDesc} phối chiếu **Điền Tài chi khố (Huynh Đệ)** cho thấy nguyên tắc sống còn năm nay là thủ thế, giữ chặt tiền mặt lõi và tuyệt đối không vay đòn bẩy mạo hiểm.`;
     }
 
     const decisionLabel =
-      opp >= 3 && caut < 2.5
-        ? `**Nên chủ động triển khai có lộ trình** trong năm ${targetYear}`
-        : opp >= 2 && caut >= 2.5
-          ? `**Cân nhắc kỹ với điều kiện bắt buộc** (chỉ chốt khi đã có phương án dự phòng chắc chắn, không quyết định nóng vội)`
-          : `**Chưa nên thay đổi đột ngột trong năm ${targetYear}** nếu chưa chuẩn bị đủ nền tảng tài chính và bến đỗ chắc chắn`;
+      primaryRisk.riskLevel === 'critical' || primaryRisk.riskLevel === 'high'
+        ? `**Ưu tiên phòng thủ — KHÔNG nên đánh cược mở rộng liều lĩnh trong năm ${targetYear}**`
+        : opp >= 3 && caut < 2.5
+          ? `**Nên chủ động triển khai có lộ trình** trong năm ${targetYear}`
+          : opp >= 2 && caut >= 2.5
+            ? `**Cân nhắc kỹ với điều kiện bắt buộc** (chỉ chốt khi đã có phương án dự phòng chắc chắn, không quyết định nóng vội)`
+            : `**Chưa nên thay đổi đột ngột trong năm ${targetYear}** nếu chưa chuẩn bị đủ nền tảng tài chính và bến đỗ chắc chắn`;
 
     return `Chốt hướng xử lý cho câu hỏi của bạn: **${decisionLabel}**. Cung **${primaryCtx.palaceName} (${primaryCtx.stem} ${primaryCtx.branch})** mang ${majorsDesc}${cm ? ` trong bối cảnh **Đại Hạn ${cm.startAge}–${cm.endAge} tuổi (${cm.palaceName})**` : ''} — cần nắm đúng nhịp tháng thuận và kiểm tra kỹ 3 điều kiện ràng buộc trước khi ký chốt.`;
   }
@@ -705,10 +848,15 @@ function buildDirectAnswerBlock(
       .map((s) => `**${s}**`)
       .join(', ');
     const flightKy = analytics.flyingStarsByPalace[route.primaryPalaceKey].kyTo;
-    return `Nguyên nhân gốc rễ của vấn đề bạn gặp phải xuất phát từ 3 lớp tương tác ngay trên lá số: (1) khí chất cốt lõi của ${majorsDesc} tại **Cung ${primaryCtx.palaceName} (${primaryCtx.stem} ${primaryCtx.branch})**, (2) lực cản từ ${pressureList || 'sự lệch nhịp giữa kỳ vọng nội tâm và thực tế hoàn cảnh'}${primaryCtx.hasTuan || primaryCtx.hasTriet ? ` cùng ảnh hưởng của **${primaryCtx.hasTuan ? 'Tuần' : 'Triệt'}**` : ''}, và (3) mạch **Phi Hóa Kỵ (${flightKy.starName}) → Cung ${flightKy.targetPalaceName}** tạo điểm bận tâm lặp lại nếu không chủ động điều chỉnh cách ứng xử.`;
+    return `Nguyên nhân gốc rễ của vấn đề bạn gặp phải xuất phát từ 3 lớp tương tác ngay trên lá số: (1) khí chất cốt lõi của ${majorsDesc} tại **Cung ${primaryCtx.palaceName} (${primaryCtx.stem} ${primaryCtx.branch})**, (2) lực phá cản từ ${pressureList || 'sự lệch nhịp giữa kỳ vọng nội tâm và thực tế hoàn cảnh'}${primaryCtx.hasTuan || primaryCtx.hasTriet ? ` cùng ảnh hưởng của **${primaryCtx.hasTuan ? 'Tuần' : 'Triệt'}**` : ''}, và (3) mạch **Phi Hóa Kỵ (${flightKy.starName}) → Cung ${flightKy.targetPalaceName}** tạo điểm nghẽn lặp lại nếu không chủ động ngăn chặn từ gốc.`;
   }
 
   // 7. PROGRESSION / REMEDY (default)
+  if (primaryRisk.riskLevel === 'critical' || primaryRisk.riskLevel === 'high') {
+    const topFinding = primaryRisk.findings[0];
+    return `**Cảnh báo thẳng cho mảng ${route.topicLabelVi} (${RISK_LEVEL_LABELS_VI[primaryRisk.riskLevel]}):** ${primaryRisk.candidHeadlineVi}${topFinding ? ` Cụ thể: ${topFinding.detailVi}` : ''} Trong **${cm ? `Đại Hạn ${cm.startAge}–${cm.endAge} tuổi (Cung ${cm.palaceName})` : 'vận trình hiện tại'}** và **Lưu Niên ${yearLabel}**, tuyệt đối ưu tiên phòng thủ và kiểm soát thiệt hại trước mọi kế hoạch mở rộng.`;
+  }
+
   const hasMobility =
     primaryCtx.auxiliaryGroups.romanceAndMobility.some((s) => /Thiên Mã/i.test(s)) ||
     primaryCtx.majorStars.some((m) => m.name === 'Phá Quân' || m.name === 'Thiên Cơ') ||
@@ -718,7 +866,7 @@ function buildDirectAnswerBlock(
     return `Về diễn biến nhà cửa và điền trạch trong **năm ${yearLabel}**: Cung **${primaryCtx.palaceName} (${primaryCtx.stem} ${primaryCtx.branch})** có ${majorsDesc} cho thấy ${hasMobility ? '**có tín hiệu biến động rõ về sửa sang, sắp xếp lại không gian sống hoặc dịch chuyển chỗ ở**' : 'xu hướng nghiêng về **giữ ổn định nơi ở hiện tại**, chỉ phát sinh chỉnh sửa nhỏ hoặc hoàn thiện công năng/giấy tờ'}. Mức độ biến động phụ thuộc trực tiếp vào nhịp dòng tiền tại **Tài Bạch – Huynh Đệ** và các sao lưu kích hoạt trong năm.`;
   }
 
-  return `Trả lời trực diện cho câu hỏi về **${route.topicLabelVi}**: Cung trọng tâm **${primaryCtx.palaceName} (${primaryCtx.stem} ${primaryCtx.branch})** mang ${majorsDesc}, đặt trong **${cm ? `Đại Hạn ${cm.startAge}–${cm.endAge} tuổi (Cung ${cm.palaceName})` : 'vận trình hiện tại'}** và **Lưu Niên ${yearLabel}**, cho thấy xu hướng chung là ${primarySnap && primarySnap.opportunityScore >= primarySnap.cautionScore ? '**có điểm tựa thuận lợi để tiến bước vững chắc**' : '**đan xen giữa cơ hội và áp lực cần xử lý có phương pháp**'}.`;
+  return `Trả lời trực diện cho câu hỏi về **${route.topicLabelVi}**: Cung trọng tâm **${primaryCtx.palaceName} (${primaryCtx.stem} ${primaryCtx.branch})** mang ${majorsDesc}, đặt trong **${cm ? `Đại Hạn ${cm.startAge}–${cm.endAge} tuổi (Cung ${cm.palaceName})` : 'vận trình hiện tại'}** và **Lưu Niên ${yearLabel}**, cho thấy xu hướng chung là ${primarySnap && primarySnap.opportunityScore >= primarySnap.cautionScore ? '**có lực hỗ trợ tương đối thuận để tiến bước có kỷ luật**' : '**chịu áp lực thử thách nổi trội cần quản trị rủi ro chặt chẽ**'}.`;
 }
 
 function buildRootStarsBlock(
@@ -846,6 +994,7 @@ function buildRootStarsBlock(
 function buildTimelineAndFutureBlock(
   route: QuestionRouteResult,
   scan: FutureWindowScanResult,
+  dangerProfile?: ReturnType<typeof computeQaDangerProfile> | null,
 ): string[] {
   const lines: string[] = [];
   const targetYear = scan.primaryYearChart.annualLayer.targetYear;
@@ -855,6 +1004,32 @@ function buildTimelineAndFutureBlock(
   const primaryLm = primaryPalace.layeredMeta;
   const cm = scan.currentMajorCycle;
   const nm = scan.nextMajorCycle;
+
+  // CASE 0: Explicit Danger Periods Query (Giai đoạn nguy hiểm nhất / Mốc Năm Đỏ / Đại Vận nguy hiểm)
+  if (route.asksDangerPeriods && dangerProfile) {
+    const { severeReport, topDangerYears } = dangerProfile;
+    if (severeReport.dangerousDecades.length > 0) {
+      for (const dd of severeReport.dangerousDecades.slice(0, 3)) {
+        lines.push(
+          `- **Đại Vận nguy hiểm (${dd.startAge}–${dd.endAge} tuổi · ${dd.startYear}–${dd.endYear}) — Cung ${dd.palaceName} (${dd.stemBranch}) [${RISK_LEVEL_LABELS_VI[dd.riskLevel]}]:** ${dd.summaryVi}`,
+        );
+      }
+    } else if (cm) {
+      lines.push(
+        `- **Bối cảnh Đại Vận hiện tại (${cm.startAge}–${cm.endAge} tuổi · ${cm.startYear}–${cm.endYear}):** Cung **${cm.palaceName} (${cm.stem} ${cm.branch})** mang ${cm.majorStars.join(', ')}. Toàn bàn chưa có Đại Vận đại hung cố định, nhưng rủi ro bùng phát mạnh tại các năm Lưu Niên sát tinh trùng phùng bên dưới.`,
+      );
+    }
+    for (const ry of topDangerYears.slice(0, 5)) {
+      const triggerText = [
+        ...ry.triggeredFormations,
+        ...ry.convergedDoubleMalefics,
+      ].join('; ');
+      lines.push(
+        `- **Mốc Năm Đỏ ${ry.year} (${ry.yearPillarLabel} · ${ry.lunarAge} tuổi âm · ${RISK_LEVEL_LABELS_VI[ry.riskLevel]}):**\n  - *Hội tụ 3 tầng:* Đại Vận **${ry.activeMajorPeriodPalaceName}** (${ry.activeMajorPeriodRange}) × Lưu Thái Tuế **${ry.luuThaiTuePalaceName}** × Tiểu Hạn **${ry.tieuHanPalaceName}**.\n  - *Tổ hợp hung hạn kích hoạt:* ${triggerText || 'Trùng phùng sát tinh và áp lực đa tầng trên trục hạn'}.\n  - *Chiến lược co cụm phòng thủ:* ${ry.defensiveDirectiveVi}`,
+      );
+    }
+    return lines;
+  }
 
   // CASE A: Long-term / Hậu vận
   if (route.horizon.kind === 'long_term') {
@@ -950,9 +1125,23 @@ function buildActionableAdviceBlock(
   route: QuestionRouteResult,
   scan: FutureWindowScanResult,
   scoreReport?: OverallChartScoreReport,
+  dangerProfile?: ReturnType<typeof computeQaDangerProfile> | null,
 ): string[] {
   const primaryCtx = analytics.palaceContext[route.primaryPalaceKey];
   const targetYear = scan.primaryYearChart.annualLayer.targetYear;
+
+  if (route.asksDangerPeriods && dangerProfile) {
+    const topRed = dangerProfile.topDangerYears[0];
+    const topDec = dangerProfile.severeReport.dangerousDecades[0];
+    const topNatalFinding = dangerProfile.severeReport.severePalaces[0]?.findings[0];
+    return [
+      `1. **Co cụm phòng thủ trước mốc nguy hiểm nhất (${topRed ? `năm ${topRed.year} — ${topRed.yearPillarLabel}` : `năm ${targetYear}`}${topDec ? ` & Đại Vận ${topDec.startAge}–${topDec.endAge} tuổi` : ''}):** Cắt giảm toàn bộ đòn bẩy vay nợ, không tất tay đầu tư mạo hiểm, không đứng tên bảo lãnh và khóa ít nhất 50% tài sản vào kênh thanh khoản an toàn trước khi bước vào năm hạn.`,
+      `2. **Bảo vệ an toàn thân thể & sức khỏe nghiêm ngặt:** Khám tầm soát định kỳ 6 tháng/lần (tim mạch, huyết áp, tổng quát), tuyệt đối không lái xe tốc độ cao/uống rượu bia, tránh sông nước/địa hình mạo hiểm và tránh xung đột bạo lực ngoài xã hội.`,
+      `3. **Khóa chặt rủi ro gốc trên lá số:** ${topNatalFinding ? topNatalFinding.defensiveProtocolVi : 'Minh bạch hóa 100% hợp đồng, chứng từ pháp lý và chia nhỏ mọi quyết định lớn để giảm thiểu tối đa thương tổn khi gặp vận xấu.'}`,
+      ``,
+      `*Lưu ý: Mọi cảnh báo hạn nặng theo Tử Vi nhằm giúp bạn nhận diện sớm rủi ro để chủ động phòng tránh và giảm thiểu tối đa thiệt hại — không phải phán định mệnh tuyệt đối và không thay thế tư vấn y khoa hay pháp lý chuyên môn.*`,
+    ];
+  }
 
   if (route.topic === 'health') {
     const allTatNames = [
@@ -967,12 +1156,12 @@ function buildActionableAdviceBlock(
           .filter((x): x is string => Boolean(x)),
       ),
     ];
-    const hasKinhHinh = allTatNames.some((n) => ['Kình Dương', 'Thiên Hình', 'Thất Sát', 'Bạch Hổ'].includes(n));
+    const hasKinhHinh = allTatNames.some((n) => ['Kình Dương', 'Thiên Hình', 'Thất Sát', 'Bạch Hổ', 'Kiếp Sát', 'Lưu Hà'].includes(n));
 
     return [
       `1. **Tầm soát & khám sức khỏe định kỳ theo đúng nhóm cơ quan nhạy cảm:** Ưu tiên ${checkups.slice(0, 2).join('; ') || 'khám sức khỏe tổng quát 6–12 tháng/lần để theo dõi huyết áp, tiêu hóa và chỉ số máu'}.`,
       `2. **Điều chỉnh nhịp sinh hoạt & giải nhiệt căng thẳng:** Ăn đúng giờ để bảo vệ tỳ vị, ngủ trước 23 giờ, hạn chế đồ cay nóng/chất kích thích và duy trì 30 phút vận động nhẹ mỗi ngày để giải tỏa hỏa khí – áp lực thần kinh (đặc biệt trên đất **${primaryCtx.trangSinhStage.name}**).`,
-      `3. **Phòng ngừa rủi ro đột xuất trong năm ${targetYear}:** ${hasKinhHinh ? 'Do có sát tinh hành Kim/Hỏa sắc bén tại bản cung, cần tuân thủ chặt an toàn giao thông, khởi động kỹ khi chơi thể thao và tránh gắng sức lúc đang mệt hoặc nóng vội.' : 'Không chủ quan với các dấu hiệu mệt mỏi kéo dài hay mất ngủ nhiều ngày; chia nhịp nghỉ xen kẽ các đợt công việc cao điểm.'}`,
+      `3. **Phòng ngừa tai nạn & biến cố cấp tính trong năm ${targetYear}:** ${hasKinhHinh ? 'Do có sát tinh sắc bén/huyết quang tại bản cung, bắt buộc tuân thủ chặt an toàn giao thông, tránh di chuyển mạo hiểm hay sông nước nguy hiểm và tuyệt đối không gắng sức lúc đang mệt hoặc nóng vội.' : 'Không chủ quan với các dấu hiệu mệt mỏi kéo dài hay mất ngủ nhiều ngày; chia nhịp nghỉ xen kẽ các đợt công việc cao điểm.'}`,
       ``,
       `*Lưu ý: Các nhận định về cung Tật Ách theo Tử Vi chỉ mang tính tham khảo để định hướng lối sống lành mạnh và chủ động tầm soát sớm, hoàn toàn không thay thế việc thăm khám hay chẩn đoán của bác sĩ chuyên khoa.*`,
     ];
@@ -1007,7 +1196,7 @@ function buildActionableAdviceBlock(
       `3. **Bám đúng nhịp thời điểm chuyển vận:** ${
         oppYear
           ? sameYearMixed
-            ? `Chuẩn bị hồ sơ năng lực và kỹ năng mới từ bây giờ để nắm bắt cơ hội bứt phá của **năm ${oppYear.year} (${oppYear.yearPillarLabel})**, đồng thời giữ bước đi chắc chắn có kiểm chứng rủi ro vì năm này đan xen cả lực đẩy lẫn áp lực cạnh tranh`
+            ? `Chuẩn bị hồ sơ năng lực và kỹ năng mới từ bây giờ để nắm bắt cơ hội của **năm ${oppYear.year} (${oppYear.yearPillarLabel})**, đồng thời giữ bước đi chắc chắn có kiểm chứng rủi ro vì năm này đi kèm áp lực cạnh tranh nặng`
             : `Chuẩn bị hồ sơ năng lực và kỹ năng mới từ bây giờ để đón nhịp mở của **năm ${oppYear.year} (${oppYear.yearPillarLabel})**`
           : `Tận dụng năm ${targetYear} để nâng cấp chứng chỉ chuyên môn và mở rộng phạm vi ảnh hưởng`
       }${distinctCaut ? `; riêng **năm ${distinctCaut.year}** ưu tiên giữ vị thế chắc thay vì thay đổi nóng vội` : ''}.`,
@@ -1047,7 +1236,7 @@ function buildActionableAdviceBlock(
     return [
       `1. **Xây nền tảng theo đúng hướng chuyển của Cung An Thân (${lt.thanPalaceName}):** Chủ động đầu tư thời gian, kỹ năng và mối quan hệ vào lĩnh vực mà Cung An Thân đóng vai trò trọng tâm từ sau tuổi 30.`,
       `2. **Bồi đắp Phúc Đức & tích sản đều theo chu kỳ Đại Hạn:** Duy trì kỷ luật tích lũy tài sản cố định song song chăm sóc sức khỏe tinh thần để trung – hậu vận giữ được cả tài lực lẫn tâm an.`,
-      `3. **Chuẩn bị trước mốc chuyển vận ${nm ? `Đại Hạn ${nm.startAge}–${nm.endAge} tuổi (${nm.startYear})` : 'kế tiếp'}:** ${nm ? `Rèn trước năng lực tương ứng với bộ sao **${nm.majorStars.join(', ')}** tại Cung **${nm.palaceName}** để khi bước sang năm ${nm.startYear} có thể bật nhịp suôn sẻ.` : 'Giữ nhịp tích lũy đều đặn và chủ động chọn cộng sự tin cậy.'}`,
+      `3. **Chuẩn bị trước mốc chuyển vận ${nm ? `Đại Hạn ${nm.startAge}–${nm.endAge} tuổi (${nm.startYear})` : 'kế tiếp'}:** ${nm ? `Rèn trước năng lực tương ứng với bộ sao **${nm.majorStars.join(', ')}** tại Cung **${nm.palaceName}** để khi bước sang năm ${nm.startYear} có thể chủ động ứng phó.` : 'Giữ nhịp tích lũy đều đặn và chủ động chọn cộng sự tin cậy.'}`,
     ];
   }
 
@@ -1056,7 +1245,7 @@ function buildActionableAdviceBlock(
     const worst = scoreReport.palaces.worstPalaces[0];
     const best = scoreReport.palaces.bestPalaces[0];
     return [
-      `1. **Hóa giải trực diện cho Cung ${worst.palaceName} (${worst.score}/100):** ${worst.shortAdvice}`,
+      `1. **Phòng thủ trực diện cho Cung ${worst.palaceName} (${worst.score}/100 · ${worst.tier}):** ${worst.shortAdvice}`,
       `2. **Dùng đòn bẩy Cung ${best.palaceName} (${best.score}/100) để nâng đỡ mắt xích yếu:** Lấy nguồn lực và thế mạnh rõ nhất tại **Cung ${best.palaceName}** làm hậu thuẫn ổn định tâm thế và dòng lực thay vì dồn hết kỳ vọng vào điểm nhạy cảm.`,
       `3. **Kiểm soát nhịp năm ${targetYear}:** Khi Lưu Niên hoặc Lưu Nguyệt đi qua trục **${worst.palaceName}**, ưu tiên giảm tốc, kiểm chứng thông tin hai chiều và tránh quyết định cảm tính trong lúc chịu áp lực.`,
     ];
@@ -1074,7 +1263,7 @@ function buildActionableAdviceBlock(
 
 /**
  * Generates the complete, structured 4-Part Answer-First Q&A Markdown deterministically
- * from the chart's SSOT, 3D intent router, Scoring Engine, multi-turn history, and future scanner.
+ * from the chart's SSOT, 3D intent router, Scoring Engine, Severe Risk Engine, multi-turn history, and future scanner.
  */
 export function buildStructuredQaFallbackMarkdown(
   chart: ZiWeiChart,
@@ -1107,6 +1296,9 @@ export function buildStructuredQaFallbackMarkdown(
       : scoreOverallChart(targetChart);
   const analytics = targetChart.deepAnalytics ?? computeZiWeiDeepAnalytics(targetChart);
   const primaryCtx = analytics.palaceContext[route.primaryPalaceKey];
+  const dangerProfile = route.asksDangerPeriods
+    ? computeQaDangerProfile(targetChart)
+    : null;
 
   const directAnswer = buildDirectAnswerBlock(
     targetChart,
@@ -1115,10 +1307,17 @@ export function buildStructuredQaFallbackMarkdown(
     scan,
     primaryCtx,
     scoreReport,
+    dangerProfile,
   );
   const rootStarLines = buildRootStarsBlock(targetChart, analytics, route);
-  const timelineLines = buildTimelineAndFutureBlock(route, scan);
-  const adviceLines = buildActionableAdviceBlock(analytics, route, scan, scoreReport);
+  const timelineLines = buildTimelineAndFutureBlock(route, scan, dangerProfile);
+  const adviceLines = buildActionableAdviceBlock(
+    analytics,
+    route,
+    scan,
+    scoreReport,
+    dangerProfile,
+  );
   const ragSection = formatStrictZiWeiRagSection(strictZiWeiRagChunks);
 
   return [

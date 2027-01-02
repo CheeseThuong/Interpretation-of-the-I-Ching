@@ -42,6 +42,7 @@ import {
   getChangShengPalaceMatrixEntry,
   getDoubleStarInPalaceMeaning,
   getMajorStarInPalaceInterpretation,
+  getSevereStarRiskRecord,
   getVcdInPalaceInterpretation,
   type DetectedPalaceFormation,
 } from './kb/index.js';
@@ -50,6 +51,13 @@ import {
   computePalaceConnections,
   computeTuanTrietAnalysis,
 } from './foundationEngine.js';
+import {
+  evaluatePalaceSevereRisk,
+  evaluateSevereRisks,
+  evaluateTransitDanger,
+  RISK_LEVEL_LABELS_VI,
+  type PalaceRiskAssessment,
+} from './riskEngine.js';
 import { scoreOverallChart } from './scoringEngine.js';
 import {
   buildPalaceThreeEraSummary,
@@ -200,6 +208,7 @@ function buildPalaceQuickSummary(
   ctx: PalaceExtendedContext,
   formations: DetectedPalaceFormation[],
   flight: PalaceFlyingStars,
+  palaceRisk: PalaceRiskAssessment,
 ): string[] {
   const activeMajorLabel = formatPalaceActiveMajors(ctx);
   const firstMajor = ctx.majorStars[0];
@@ -208,6 +217,7 @@ function buildPalaceQuickSummary(
     : null;
 
   const vcdKb = ctx.isVoChinhDieu ? resolveVcdStateForPalace(palaceKey, ctx) : null;
+  const isSevere = palaceRisk.riskLevel === 'critical' || palaceRisk.riskLevel === 'high';
 
   const palaceSubjectOpening: Record<PalaceKey, string> = {
     menh: `Cung **Mệnh** (${ctx.stem} ${ctx.branch}, hành **${ctx.element}**) khắc họa cốt cách bẩm sinh, lối tư duy gốc và cách bạn đối diện thử thách cuộc đời`,
@@ -234,7 +244,11 @@ function buildPalaceQuickSummary(
   const topCatForm = formations.find((f) => f.polarity === 'cat' && !f.isBroken);
   const topRescue = ctx.scope.rescueStarsDetailed[0];
   let brightestPoint: string;
-  if (topCatForm) {
+  if (isSevere && palaceRisk.unmitigatedDanger) {
+    brightestPoint = `**Thực tế lực cứu giải rất yếu:** Chưa có cát tinh hay phúc tinh đủ mạnh tọa thủ để tự triệt tiêu hung cách gốc tại cung này — mức độ an toàn phụ thuộc hoàn toàn vào kỷ luật phòng thủ chủ động, không thể trông chờ may mắn hay cát hóa tự nhiên.`;
+  } else if (isSevere && !palaceRisk.unmitigatedDanger) {
+    brightestPoint = `**Cơ chế cứu giải thực tế ("Hung trung hữu cứu"):** ${palaceRisk.mitigationNoteVi}`;
+  } else if (topCatForm) {
     brightestPoint = `Hội cách **${topCatForm.name}** (${topCatForm.starsWithSource.slice(0, 3).join(', ')}): ${topCatForm.adaptedExplanation}`;
   } else if (topRescue) {
     const resKb = getAuxiliaryStarInPalaceMeaning(topRescue.name, palaceKey);
@@ -242,16 +256,19 @@ function buildPalaceQuickSummary(
   } else if (ctx.hasTuan || ctx.hasTriet) {
     brightestPoint = `Có **${ctx.hasTuan && ctx.hasTriet ? 'Tuần – Triệt' : ctx.hasTuan ? 'Tuần' : 'Triệt'}** điều tiết giúp sàng lọc bớt xung phá sát tinh và rèn sự chín chắn theo thời gian.`;
   } else {
-    brightestPoint = `Nền đất **${ctx.trangSinhStage.name}** (${ctx.trangSinhStage.meaningVi}) cùng dòng **Phi Hóa Lộc** (${flight.locTo.starName}) sang cung **${flight.locTo.targetPalaceName}** mở ra đòn bẩy thuận lợi rõ rệt.`;
+    brightestPoint = `Nền đất **${ctx.trangSinhStage.name}** (${ctx.trangSinhStage.meaningVi}) cùng dòng **Phi Hóa Lộc** (${flight.locTo.starName}) sang cung **${flight.locTo.targetPalaceName}** mở ra điểm tựa nhất định.`;
   }
 
-  // Pick 1 key concrete watchout from THIS palace's actual pressure stars or Phi Hóa Kỵ
+  // Pick 1 key concrete watchout from THIS palace's severe findings, pressure stars, or Phi Hóa Kỵ
+  const topFinding = palaceRisk.findings[0];
   const topPressure = ctx.scope.pressureStarsDetailed[0];
   const brokenForm = formations.find((f) => f.polarity === 'hung' || f.isBroken);
   let keyWatchout: string;
-  if (topPressure) {
+  if (topFinding) {
+    keyWatchout = `**[${topFinding.categoryLabelVi}]** ${topFinding.detailVi} *Chiến lược phòng thủ bắt buộc:* ${topFinding.defensiveProtocolVi}`;
+  } else if (topPressure) {
     const prKb = getAuxiliaryStarInPalaceMeaning(topPressure.name, palaceKey);
-    keyWatchout = `Cần kiểm soát tác động từ ${formatScopedStarWithOrigin(topPressure, true)}: ${prKb.meaning || 'dễ gây áp lực hoặc sai nhịp nếu xử lý vội vàng.'}`;
+    keyWatchout = `Cần kiểm soát tác động từ ${formatScopedStarWithOrigin(topPressure, true)}: ${prKb.severeShadowAndRisk || prKb.meaning || 'dễ gây áp lực hoặc tổn thất nếu xử lý chủ quan.'}`;
   } else if (brokenForm && brokenForm.breakReasons.length > 0) {
     keyWatchout = `${brokenForm.breakReasons[0]}`;
   } else {
@@ -259,6 +276,25 @@ function buildPalaceQuickSummary(
   }
 
   const lines: string[] = [];
+
+  // NO SILVER-LINING LEAD: High & Critical palaces MUST open immediately with candid risk alert
+  if (isSevere) {
+    lines.push(
+      `> **CẢNH BÁO RỦI RO NGHIÊM TRỌNG — ${RISK_LEVEL_LABELS_VI[palaceRisk.riskLevel].toUpperCase()} (${palaceRisk.unmitigatedDanger ? 'CHƯA CÓ CỨU GIẢI ĐỦ MẠNH' : 'HUNG TRUNG HỮU CỨU'}):** ${palaceRisk.candidHeadlineVi}`,
+      '',
+    );
+    for (const finding of palaceRisk.findings) {
+      lines.push(
+        `- **Nguy cơ ${finding.categoryLabelVi}:** ${finding.detailVi} *Biện pháp phòng thủ bắt buộc:* ${finding.defensiveProtocolVi}`,
+      );
+    }
+    lines.push(`- **Đánh giá lực cứu giải:** ${palaceRisk.mitigationNoteVi}`);
+    lines.push(
+      `- **Nguyên tắc nhìn nhận rủi ro:** Chỉ ra tổ hợp hung hiểm trước là để chủ động né họa, chuẩn bị biện pháp bảo vệ an toàn và giảm thiểu tối đa thiệt hại — tuyệt đối không xem nhẹ hay tô hồng sát tinh.`,
+    );
+    lines.push('');
+  }
+
   if (ctx.isBodyPalace && ctx.bodyPalaceFocus) {
     lines.push(
       `> **Trọng tâm Hậu vận (An Thân) — ${ctx.bodyPalaceFocus.headline}:** ${ctx.bodyPalaceFocus.midLifeShift} ${ctx.bodyPalaceFocus.strategicMeaning}`,
@@ -267,8 +303,13 @@ function buildPalaceQuickSummary(
   }
   lines.push(`${palaceSubjectOpening[palaceKey]}. ${coreEssenceSentence}`);
   lines.push('');
-  lines.push(`- **Điểm sáng nhất:** ${brightestPoint}`);
-  lines.push(`- **Điểm cần lưu ý nhất:** ${keyWatchout}`);
+  if (isSevere) {
+    lines.push(`- **Rủi ro lớn nhất cần phòng thủ:** ${keyWatchout}`);
+    lines.push(`- **Điểm cứu giải / nâng đỡ thực tế:** ${brightestPoint}`);
+  } else {
+    lines.push(`- **Điểm sáng nhất:** ${brightestPoint}`);
+    lines.push(`- **Điểm cần lưu ý nhất:** ${keyWatchout}`);
+  }
 
   return lines;
 }
@@ -283,9 +324,11 @@ function buildPerStarResidentBreakdown(
   ctx: PalaceExtendedContext,
   analytics: ZiWeiDeepAnalytics,
   elemDyn: ZiWeiDeepAnalytics['palaceElementDynamics'][PalaceKey],
+  palaceRisk: PalaceRiskAssessment,
 ): string[] {
   const lines: string[] = [];
   const lm = palace.layeredMeta;
+  const isSevere = palaceRisk.riskLevel === 'critical' || palaceRisk.riskLevel === 'high';
 
   // 2.1 Trục chính, Ngũ hành, Nhóm đất 12 Con Giáp & Vòng Trường Sinh
   lines.push(`### Trục chính, Ngũ hành & Nội lực`);
@@ -297,9 +340,12 @@ function buildPerStarResidentBreakdown(
         m.tuHoaDecade ? `**${m.tuHoaDecade}** (Đại Hạn)` : '',
         m.tuHoaAnnual ? `**Lưu ${m.tuHoaAnnual}** (năm ${analytics.targetYear})` : '',
       ].filter(Boolean);
-      const bodyText = mKb
-        ? `${mKb.fullText} *Lưu ý thực tế:* ${mKb.watchout}`
-        : `Định hình trục khí chất chủ đạo của cung **${ctx.palaceName}**.`;
+      const severeRec = m.brightness === 'H' ? getSevereStarRiskRecord(m.name) : null;
+      const bodyText = severeRec
+        ? `**Trạng thái Hãm địa (cần cảnh giác cao):** ${severeRec.severeShadowAndRisk}${mKb ? ` *Diễn giải tại cung ${ctx.palaceName}:* ${mKb.watchout}` : ''} *Phòng thủ:* ${severeRec.defensiveProtocol}`
+        : mKb
+          ? `${mKb.fullText} *Lưu ý thực tế:* ${mKb.watchout}`
+          : `Định hình trục khí chất chủ đạo của cung **${ctx.palaceName}**.`;
       lines.push(
         `- **${m.name}** (**${m.brightnessLabel}**, hành **${m.element}**${tuHoaTags.length ? `, gắn ${tuHoaTags.join(', ')}` : ''}): ${bodyText}`,
       );
@@ -351,7 +397,43 @@ function buildPerStarResidentBreakdown(
     `- **Nhóm đất Con Giáp (${lm.zodiacLabel} · ${lm.branchGroupLabel}) × Đất ${ctx.trangSinhStage.name} (Vòng Trường Sinh — ${lm.changShengStage.energyGroup}):** ${zodiacCsSynergy} *Ý nghĩa đất ${ctx.trangSinhStage.name} tại cung ${ctx.palaceName}:* ${ctx.trangSinhStage.meaningVi}${ctx.trangSinhStage.contrastWarning ? ` *Lưu ý nội lực:* ${ctx.trangSinhStage.contrastWarning}` : ''}`,
   );
 
-  // 2.2 Từng Cát tinh / Phúc tinh & Đào hoa / Dịch chuyển cát bản cung (1 bullet per star!)
+  // 2.2 Sát tinh & Bại tinh bản cung — placed BEFORE Cát tinh when palace is High/Critical!
+  const badResidentLabels = Array.from(
+    new Map(
+      ctx.auxiliaryGroups.maleficAndChallenging.map((raw) => [
+        stripBrightnessFromStarLabel(raw),
+        raw,
+      ]),
+    ).entries(),
+  );
+
+  const buildMaleficLines = (): string[] => {
+    const out: string[] = ['', `### Sát tinh & Bại tinh bản cung`];
+    if (badResidentLabels.length === 0) {
+      out.push(
+        `- Bản cung khá sạch bóng Sát tinh và Bại tinh tọa thủ trực tiếp, giúp phương diện **${ctx.palaceName}** ít phải chịu ma sát bất ngờ từ nội tại.`,
+      );
+    } else {
+      for (const [cleanName, rawLabel] of badResidentLabels) {
+        const kb = getAuxiliaryStarInPalaceMeaning(cleanName, palaceKey);
+        const severeRec = getSevereStarRiskRecord(cleanName);
+        const isHamLabel = /\(H\)/.test(rawLabel);
+        if (severeRec && (isSevere || isHamLabel || palaceRisk.severeResidentMalefics.some((m) => m.name === cleanName))) {
+          out.push(
+            `- **${rawLabel}:** *Mặt tàn phá & rủi ro thực tế:* ${severeRec.severeShadowAndRisk}${kb.meaning ? ` *Biểu hiện tại ${ctx.palaceName}:* ${kb.meaning}` : ''} *Phòng thủ:* ${severeRec.defensiveProtocol}`,
+          );
+        } else {
+          const explain =
+            kb.meaning ||
+            `Tạo áp lực thử thách nhất định, đòi hỏi sự thận trọng và kỷ luật trong phương diện **${ctx.palaceName}**.`;
+          out.push(`- **${rawLabel}:** ${explain}`);
+        }
+      }
+    }
+    return out;
+  };
+
+  // 2.3 Từng Cát tinh / Phúc tinh & Đào hoa / Dịch chuyển cát bản cung (1 bullet per star!)
   const goodResidentLabels = Array.from(
     new Map(
       [
@@ -363,46 +445,30 @@ function buildPerStarResidentBreakdown(
     ).entries(),
   );
 
-  lines.push('');
-  lines.push(`### Cát tinh & Phúc tinh bản cung`);
-  if (goodResidentLabels.length === 0) {
-    lines.push(
-      `- Bản cung không có nhiều Cát tinh hoặc Phúc tinh đứng trực tiếp nên chủ yếu nhận lực nâng đỡ từ các sao chiếu trong Tam Phương Tứ Chính (xem mục 3 bên dưới).`,
-    );
-  } else {
-    for (const [cleanName, rawLabel] of goodResidentLabels) {
-      const kb = getAuxiliaryStarInPalaceMeaning(cleanName, palaceKey);
-      const explain =
-        kb.meaning ||
-        `Bổ trợ sắc thái tích cực và tăng thêm thuận lợi thực tế cho phương diện **${ctx.palaceName}**.`;
-      lines.push(`- **${rawLabel}:** ${explain}`);
+  const buildAuspiciousLines = (): string[] => {
+    const out: string[] = ['', `### Cát tinh & Phúc tinh bản cung`];
+    if (goodResidentLabels.length === 0) {
+      out.push(
+        isSevere
+          ? `- Bản cung **không có Cát tinh hay Phúc thiện tinh mạnh tọa thủ trực tiếp** để giảm xóc cho cụm sát tinh đang đóng tại đây; cần kiểm tra kỹ lực cứu giải (nếu có) ở Tam Phương Tứ Chính.`
+          : `- Bản cung không có nhiều Cát tinh hoặc Phúc tinh đứng trực tiếp nên chủ yếu nhận lực nâng đỡ từ các sao chiếu trong Tam Phương Tứ Chính (xem mục 4 bên dưới).`,
+      );
+    } else {
+      for (const [cleanName, rawLabel] of goodResidentLabels) {
+        const kb = getAuxiliaryStarInPalaceMeaning(cleanName, palaceKey);
+        const explain =
+          kb.meaning ||
+          `Bổ trợ sắc thái tích cực và tăng thêm thuận lợi thực tế cho phương diện **${ctx.palaceName}**.`;
+        out.push(`- **${rawLabel}:** ${explain}`);
+      }
     }
-  }
+    return out;
+  };
 
-  // 2.3 Từng Sát tinh / Bại tinh bản cung (1 bullet per star!)
-  const badResidentLabels = Array.from(
-    new Map(
-      ctx.auxiliaryGroups.maleficAndChallenging.map((raw) => [
-        stripBrightnessFromStarLabel(raw),
-        raw,
-      ]),
-    ).entries(),
-  );
-
-  lines.push('');
-  lines.push(`### Sát tinh & Bại tinh bản cung`);
-  if (badResidentLabels.length === 0) {
-    lines.push(
-      `- Bản cung khá sạch bóng Sát tinh và Bại tinh tọa thủ trực tiếp, giúp phương diện **${ctx.palaceName}** ít phải chịu ma sát bất ngờ từ nội tại.`,
-    );
+  if (isSevere) {
+    lines.push(...buildMaleficLines(), ...buildAuspiciousLines());
   } else {
-    for (const [cleanName, rawLabel] of badResidentLabels) {
-      const kb = getAuxiliaryStarInPalaceMeaning(cleanName, palaceKey);
-      const explain =
-        kb.meaning ||
-        `Tạo áp lực thử thách nhất định, đòi hỏi sự thận trọng và kỷ luật trong phương diện **${ctx.palaceName}**.`;
-      lines.push(`- **${rawLabel}:** ${explain}`);
-    }
+    lines.push(...buildAuspiciousLines(), ...buildMaleficLines());
   }
 
   return lines;
@@ -849,7 +915,7 @@ function buildDomainSpecificMitigations(
       const qlFire = pickCorePressure(['Địa Không', 'Địa Kiếp', 'Hỏa Tinh', 'Linh Tinh', 'Phá Toái', 'Hóa Kỵ']);
       if (qlFire) {
         actions.push(
-          `**Ứng tượng ${qlFire} trong công việc:** Dồn sức đột phá vào cải tiến quy trình cũ, học chứng chỉ nâng bậc hoặc triển khai dự án sáng tạo chia nhỏ theo từng cột mốc kiểm soát tiến độ.`,
+          `**Phòng rủi ro gãy đổ công việc do ${qlFire}:** Tránh đốt cháy giai đoạn hay đánh cược tất tay vào một dự án chưa kiểm chứng; chia nhỏ kế hoạch có ngưỡng dừng lỗ rõ ràng và luôn giữ phương án dự phòng.`,
         );
       }
       if (maRef) {
@@ -1116,6 +1182,7 @@ function buildRealLifeDomainFocusBlock(
   palaceKey: PalaceKey,
   ctx: PalaceExtendedContext,
   palaceDoubleStars: DoubleStarResonance[],
+  palaceRisk: PalaceRiskAssessment,
 ): string[] {
   // STRICT INVARIANT: career inference & real-life checks read ONLY from `coreScopeStars`!
   const coreStars = ctx.scope.coreScopeStars;
@@ -1130,6 +1197,8 @@ function buildRealLifeDomainFocusBlock(
     ? getMajorStarInPalaceInterpretation(firstMajor.name, palaceKey, firstMajor.brightness)
     : null;
   const activeMajorLabel = formatPalaceActiveMajors(ctx);
+  const isSevere = palaceRisk.riskLevel === 'critical' || palaceRisk.riskLevel === 'high';
+  const primaryFinding = palaceRisk.findings[0];
 
   const residentAll = [
     ...ctx.majorStars.map((m) => m.name),
@@ -1149,10 +1218,15 @@ function buildRealLifeDomainFocusBlock(
       const innerContrast =
         ctx.trangSinhStage.contrastWarning ||
         `Bên dưới lớp biểu hiện hằng ngày là nhịp nội lực của đất **${ctx.trangSinhStage.name}**: ${ctx.trangSinhStage.meaningVi}`;
+      const maleficRiskLine = isSevere
+        ? ` Sự tụ hội của ${boldList(ctx.auxiliaryGroups.maleficAndChallenging, 5)} tạo áp lực phá cách và rủi ro thực tế nghiêm trọng${primaryFinding ? ` (${primaryFinding.categoryLabelVi}: ${primaryFinding.headlineVi})` : ''}; tuyệt đối không xem nhẹ như thử thách thông thường.`
+        : ctx.auxiliaryGroups.maleficAndChallenging.length > 0
+          ? ` Sự góp mặt của ${boldList(ctx.auxiliaryGroups.maleficAndChallenging, 4)} tạo lực cản và áp lực va chạm thực tế rõ rệt, nhắc bạn tránh ôm việc quá tải hoặc phản ứng nóng nảy khi bất đồng.`
+          : '';
       lines.push(
         `- **Cốt cách bề ngoài vs Nội tâm bên dưới:** ${activeMajorLabel} tạo nên cốt cách gốc: ${firstMajorKb?.coreInPalace ?? 'tự chủ và nhạy bén với hoàn cảnh.'} ${innerContrast}`,
-        `- **Tư duy ra quyết định & ưu điểm nổi trội:** ${firstMajorKb ? firstMajorKb.brightnessNuance : 'Điểm mạnh nằm ở khả năng quan sát thời thế linh hoạt và học hỏi nhanh.'} Phối hợp trục Mệnh – Tài – Quan, sở trường nghề nghiệp rõ nhất nằm ở nhóm ngành ${careerStr}.`,
-        `- **Điểm yếu dễ vấp & bản lĩnh chịu áp lực:** ${firstMajorKb ? firstMajorKb.watchout : 'Cần tránh chủ quan hoặc ngại bước ra khỏi vùng quen thuộc.'}${ctx.auxiliaryGroups.maleficAndChallenging.length > 0 ? ` Sự góp mặt của ${boldList(ctx.auxiliaryGroups.maleficAndChallenging, 4)} tôi luyện bản lĩnh chịu va chạm thực tế nhưng cũng nhắc bạn tránh ôm việc quá tải hoặc phản ứng nóng khi bất đồng.` : ''}`,
+        `- **Tư duy ra quyết định & sở trường:** ${firstMajorKb ? firstMajorKb.brightnessNuance : 'Điểm mạnh nằm ở khả năng quan sát thời thế linh hoạt và học hỏi nhanh.'} Phối hợp trục Mệnh – Tài – Quan, sở trường nghề nghiệp rõ nhất nằm ở nhóm ngành ${careerStr}.`,
+        `- **Điểm yếu chí mạng & rủi ro thực tế:** ${firstMajorKb ? firstMajorKb.watchout : 'Cần tránh chủ quan hoặc hành động thiếu kiểm soát.'}${maleficRiskLine}`,
       );
       break;
     }
@@ -1215,7 +1289,7 @@ function buildRealLifeDomainFocusBlock(
         );
       }
       lines.push(
-        `- **Mức độ hợp lập nghiệp xa quê, công tác & đối ngoại:** ${ctx.isBodyPalace ? 'Vì **Thân cư Thiên Di**, càng mạnh dạn đi xa, mở rộng địa bàn công tác và va chạm môi trường văn minh thì nửa đời sau càng bứt phá mạnh mẽ.' : 'Chủ động bước ra khỏi vùng quen thuộc, mở rộng đối ngoại có chuẩn bị kỹ sẽ mang lại lực đẩy rất tốt ngược về cung **Mệnh**.'}`,
+        `- **Mức độ hợp lập nghiệp xa quê, công tác & đối ngoại:** ${isSevere && primaryFinding ? `Cần đặc biệt cẩn trọng khi đi xa và giao tế ngoại cảnh vì ${primaryFinding.detailVi}` : ctx.isBodyPalace ? 'Vì **Thân cư Thiên Di**, càng mạnh dạn đi xa, mở rộng địa bàn công tác và va chạm môi trường văn minh thì nửa đời sau càng bứt phá mạnh mẽ.' : 'Chủ động bước ra khỏi vùng quen thuộc, mở rộng đối ngoại có chuẩn bị kỹ sẽ mang lại lực đẩy rất tốt ngược về cung **Mệnh**.'}`,
       );
       break;
     }
@@ -1229,7 +1303,7 @@ function buildRealLifeDomainFocusBlock(
           : '';
       lines.push(
         `- **Thể trạng tổng quan & nhóm hệ cơ quan dễ nhạy cảm (tham khảo dưỡng sinh lối sống, không thay thế chẩn đoán y khoa):** Địa Chi cung thuộc hành **${ctx.element}** trên đất **${ctx.trangSinhStage.name}**, kết hợp ${activeMajorLabel}. Theo dưỡng sinh ngũ hành truyền thống, vùng cần quan tâm sớm là **${wellnessFocus}**.${extraElNote}`,
-        `- **Áp lực tâm lý ẩn giấu & thói quen phòng ngừa:** ${firstMajorKb ? firstMajorKb.coreInPalace : 'Cung Tật Ách hé lộ thế giới nội tâm kín đáo ít khi chia sẻ ra ngoài.'} ${ctx.auxiliaryGroups.maleficAndChallenging.length > 0 ? `Sự có mặt của ${boldList(ctx.auxiliaryGroups.maleficAndChallenging, 4)} nhắc bạn không tự nén stress quá lâu; hãy duy trì ngủ đủ giấc, vận động điều độ và kiểm tra sức khỏe định kỳ.` : 'Khả năng hồi phục thể lực khá ổn khi bạn duy trì nhịp sinh hoạt khoa học.'}`,
+        `- **Rủi ro sức khỏe cấp tính, tai nạn & thói quen phòng ngừa:** ${isSevere && primaryFinding ? `${primaryFinding.detailVi} *Bắt buộc thực hiện:* ${primaryFinding.defensiveProtocolVi}` : `${firstMajorKb ? firstMajorKb.coreInPalace : 'Cung Tật Ách hé lộ thế giới nội tâm kín đáo ít khi chia sẻ ra ngoài.'} ${ctx.auxiliaryGroups.maleficAndChallenging.length > 0 ? `Sự có mặt của ${boldList(ctx.auxiliaryGroups.maleficAndChallenging, 4)} cảnh báo không được chủ quan trước các dấu hiệu quá tải, bệnh cấp tính hoặc va chạm thân thể; cần duy trì tầm soát định kỳ.` : 'Khả năng hồi phục thể lực khá ổn khi bạn duy trì nhịp sinh hoạt khoa học.'}`}`,
       );
       break;
     }
@@ -1237,7 +1311,7 @@ function buildRealLifeDomainFocusBlock(
     case 'tai_bach': {
       lines.push(
         `- **Nguồn tạo thu nhập chính & năng lực giữ tiền:** ${firstMajorKb ? firstMajorKb.coreInPalace : `${activeMajorLabel} cho thấy dòng tiền đến chủ yếu từ năng lực xoay xở thực tế và uy tín chuyên môn ở tam hợp **Quan Lộc**.`} ${ctx.trangSinhStage.meaningVi}`,
-        `- **Thói quen chi tiêu, rủi ro thất thoát & liên kết Huynh Đệ – Phúc Đức:** Dòng tiền tại Tài Bạch đi liền với **Huynh Đệ** (kho tiền mặt thực giữ được) và đối cung **Phúc Đức** (sự tỉnh táo khi ra quyết định tiền bạc). ${ctx.auxiliaryGroups.maleficAndChallenging.length > 0 ? `Các sao ${boldList(ctx.auxiliaryGroups.maleficAndChallenging, 4)} nhắc tránh đầu tư mạo hiểm cảm tính hoặc chi tiêu bộc phát; luôn khóa trước khoản tích lũy định kỳ.` : 'Kỷ luật tài chính tương đối thuận lợi để xây dựng nền tảng tích lũy bền bỉ qua từng năm.'}`,
+        `- **Rủi ro thất thoát, mất vốn & liên kết Huynh Đệ – Phúc Đức:** Dòng tiền tại Tài Bạch đi liền với **Huynh Đệ** (kho tiền mặt thực giữ được) và đối cung **Phúc Đức** (sự tỉnh táo khi ra quyết định tiền bạc). ${isSevere && primaryFinding ? `**Cảnh báo nghiêm trọng:** ${primaryFinding.detailVi} *Chiến lược bắt buộc:* ${primaryFinding.defensiveProtocolVi}` : ctx.auxiliaryGroups.maleficAndChallenging.length > 0 ? `Các sao ${boldList(ctx.auxiliaryGroups.maleficAndChallenging, 4)} cảnh báo nguy cơ hao hụt tài sản nếu đầu cơ, vay đòn bẩy hoặc góp vốn cảm tính; buộc phải khóa trước quỹ dự phòng thanh khoản.` : 'Kỷ luật tài chính tương đối thuận lợi để xây dựng nền tảng tích lũy bền bỉ qua từng năm.'}`,
       );
       break;
     }
@@ -1260,9 +1334,9 @@ function buildRealLifeDomainFocusBlock(
         `- **Khí chất & phong thái:** ${firstMajorKb ? firstMajorKb.coreInPalace : `Người phối ngẫu mang sắc thái chủ đạo từ ${activeMajorLabel}, chững chạc và có cá tính riêng rõ nét.`}`,
         `- **Nhóm ngành nghề dễ gặp:** Từ đúng tổ hợp sao trên trục Phu Thê – Quan Lộc – Phúc Đức – Thiên Di, người phối ngẫu thường gắn với các nhóm nghề như ${careerStr}.`,
         `### (b) Cơ duyên gặp gỡ & Diễn biến đời sống hôn nhân`,
-        `- **Cơ duyên & độ hòa hợp với Cung Mệnh:** Dễ bén duyên thông qua môi trường công việc (đối cung **Quan Lộc**) hoặc vòng giao tế – dịch chuyển bên ngoài (tam hợp **Thiên Di – Phúc Đức**). Đặt cạnh ${menhToneDesc}, điểm mấu chốt để hai cá tính ăn khớp là giữ đối thoại ấm áp, tôn trọng khác biệt nhịp sống và tránh tranh phần đúng – sai lúc mệt mỏi.`,
+        `- **Cơ duyên & độ hòa hợp với Cung Mệnh:** ${isSevere && primaryFinding ? `**Cảnh báo hình khắc hôn nhân:** ${primaryFinding.detailVi} Đặt cạnh ${menhToneDesc}, hôn nhân rất dễ rơi vào rạn nứt sâu, lạnh nhạt kéo dài hoặc đổ vỡ nếu kết hôn vội vàng hay thiếu nguyên tắc đối thoại rõ ràng.` : `Dễ bén duyên thông qua môi trường công việc (đối cung **Quan Lộc**) hoặc vòng giao tế – dịch chuyển bên ngoài (tam hợp **Thiên Di – Phúc Đức**). Đặt cạnh ${menhToneDesc}, điểm mấu chốt để hai cá tính ăn khớp là giữ đối thoại ấm áp, tôn trọng khác biệt nhịp sống và tránh tranh phần đúng – sai lúc mệt mỏi.`}`,
         `#### Nếu đang độc thân`,
-        `- Dành đủ thời gian tìm hiểu cách đối phương ứng xử dưới áp lực và sự tương hợp về mục tiêu sống thay vì vội cam kết theo rung động nhất thời; chín chắn trong lựa chọn sẽ giúp duyên bền lâu.`,
+        `- Dành đủ thời gian tìm hiểu cách đối phương ứng xử dưới áp lực và sự tương hợp về mục tiêu sống thay vì vội cam kết theo rung động nhất thời; chín chắn trong lựa chọn sẽ giúp giảm thiểu rủi ro đổ vỡ.`,
         `#### Nếu đã có người yêu hoặc đã lập gia đình`,
         `- Tách bạch áp lực công việc (đối cung Quan Lộc) khỏi thời gian dành cho nhau, thống nhất nguyên tắc tài chính – việc nhà minh bạch và tôn trọng khoảng không gian riêng lành mạnh của mỗi người.`,
       );
@@ -1272,7 +1346,7 @@ function buildRealLifeDomainFocusBlock(
     case 'huynh_de': {
       lines.push(
         `- **Quan hệ anh chị em ruột & đồng đội ngang hàng:** ${firstMajorKb ? firstMajorKb.coreInPalace : `${activeMajorLabel} tạo nên cách gắn kết tôn trọng tính độc lập của mỗi người.`}`,
-        `- **Vai trò Điền Tài chi khố (Kho tiền mặt & thanh khoản thực tế):** Trong luận giải thực chiến, Huynh Đệ là cung Điền Trạch của Tài Bạch — đo chính xác lượng tiền mặt còn đọng lại sau chi tiêu. Với đất **${ctx.trangSinhStage.name}** (${ctx.trangSinhStage.meaningVi}) và đối cung **Nô Bộc**, bạn nên khóa cố định một quỹ thanh khoản dự phòng tách riêng khỏi chi tiêu giao tế để giữ nền tài chính luôn chủ động.`,
+        `- **Vai trò Điền Tài chi khố (Kho tiền mặt & thanh khoản thực tế):** Trong luận giải thực chiến, Huynh Đệ là cung Điền Trạch của Tài Bạch — đo chính xác lượng tiền mặt còn đọng lại sau chi tiêu. ${isSevere && primaryFinding ? `**Cảnh báo kho tiền mặt:** ${primaryFinding.detailVi}` : `Với đất **${ctx.trangSinhStage.name}** (${ctx.trangSinhStage.meaningVi}) và đối cung **Nô Bộc**, bạn nên khóa cố định một quỹ thanh khoản dự phòng tách riêng khỏi chi tiêu giao tế để giữ nền tài chính luôn chủ động.`}`,
       );
       break;
     }
@@ -1296,6 +1370,7 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
   const tuanTriet = computeTuanTrietAnalysis(chart);
   const connections = computePalaceConnections(chart);
   const palaceThreeEras = buildPalaceThreeEraSummary(chart, palaceKey, analytics.targetYear);
+  const palaceRisk = evaluatePalaceSevereRisk(chart, palaceKey);
 
   const palaceLand = foundation.elementOnLandAnalysis.byPalace[palaceKey];
   const palaceTT = tuanTriet.byPalace[palaceKey];
@@ -1312,7 +1387,7 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
   );
 
   // Step 1: Tóm tắt trực diện & Định vị Đất của Cung (Ngũ hành Bản Mệnh trên Đất + Con Giáp + 144-cell ChangSheng)
-  const part1Base = buildPalaceQuickSummary(palaceKey, ctx, formations, flight);
+  const part1Base = buildPalaceQuickSummary(palaceKey, ctx, formations, flight, palaceRisk);
   const part1Lines: string[] = [
     ...(isLaiNhan
       ? [
@@ -1326,12 +1401,20 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
   ];
 
   // Step 2: Giải mã chi tiết từng sao trong bản cung
-  const part2StarLines = buildPerStarResidentBreakdown(palaceKey, palace, ctx, analytics, elemDyn);
+  const part2StarLines = buildPerStarResidentBreakdown(
+    palaceKey,
+    palace,
+    ctx,
+    analytics,
+    elemDyn,
+    palaceRisk,
+  );
   const part2DomainLines = buildRealLifeDomainFocusBlock(
     analytics,
     palaceKey,
     ctx,
     palaceDoubleStars,
+    palaceRisk,
   );
 
   // Step 3: Phân tích Tuần – Triệt tại cung (4 states + strictly resident star interactions)
@@ -1398,19 +1481,42 @@ export function buildDeepPalaceFallbackMarkdown(chart: ZiWeiChart, palaceKey: Pa
     flight,
     palaceDoubleStars,
   );
+  const isSevere = palaceRisk.riskLevel === 'critical' || palaceRisk.riskLevel === 'high';
+  const severeProtocols = palaceRisk.findings.map(
+    (f) => `**Phòng thủ bắt buộc (${f.categoryLabelVi}):** ${f.defensiveProtocolVi}`,
+  );
+  const finalActions = isSevere
+    ? [...severeProtocols, ...mitigationActions].slice(0, 4)
+    : mitigationActions.slice(0, 3);
+
+  const rescueHeaderLine = isSevere
+    ? palaceRisk.unmitigatedDanger
+      ? `- **Đánh giá cứu giải thực tế:** ${palaceRisk.mitigationNoteVi}${rescueDetailed.length > 0 ? ` Các sao hỗ trợ hiện có (${formatScopedOriginList(rescueDetailed, 4)}) vẫn chưa đủ lực hóa giải triệt để hung cách nặng gốc.` : ''} Chiến lược sống còn bắt buộc phải dựa vào kỷ luật phòng thủ chủ động dưới đây.`
+      : `- **Cơ chế cứu giải thực tế ("Hung trung hữu cứu"):** ${palaceRisk.mitigationNoteVi}${rescueDetailed.length > 0 ? ` Các sao cứu giải hợp lệ trong phạm vi cung: ${formatScopedOriginList(rescueDetailed, 6)}.` : ''} Dù có phúc tinh đỡ đòn, rủi ro gốc của cụm sát tinh vẫn sẽ bùng phát nếu chủ quan khi gặp năm hạn xấu.`
+    : rescueDetailed.length > 0
+      ? `- **Các sao cứu giải thực có trong phạm vi cung:** ${formatScopedOriginList(rescueDetailed, 6)}. Nhóm sao này đóng vai trò điểm tựa giúp làm dịu áp lực sát tinh và mở ra hướng xử lý sáng suốt đúng lúc cần thiết.`
+      : `- **Điểm tựa tự cân bằng:** Tuy phạm vi cung không tập trung nhiều Phúc thiện tinh lớn, nhưng sự điều tiết từ ${ctx.hasTuan || ctx.hasTriet ? `**${ctx.hasTuan && ctx.hasTriet ? 'Tuần – Triệt' : ctx.hasTuan ? 'Tuần' : 'Triệt'}**` : `đất **${changShengCell.stage}**`} giúp bạn chủ động giữ nhịp ổn định bằng kỷ luật tự thân.`;
 
   const part6Lines: string[] = [
-    rescueDetailed.length > 0
-      ? `- **Các sao cứu giải thực có trong phạm vi cung:** ${formatScopedOriginList(rescueDetailed, 6)}. Nhóm sao này đóng vai trò điểm tựa giúp làm dịu áp lực sát tinh và mở ra hướng xử lý sáng suốt đúng lúc cần thiết.`
-      : `- **Điểm tựa tự cân bằng:** Tuy phạm vi cung không tập trung nhiều Phúc thiện tinh lớn, nhưng sự điều tiết từ ${ctx.hasTuan || ctx.hasTriet ? `**${ctx.hasTuan && ctx.hasTriet ? 'Tuần – Triệt' : ctx.hasTuan ? 'Tuần' : 'Triệt'}**` : `đất **${changShengCell.stage}**`} giúp bạn chủ động giữ nhịp ổn định bằng kỷ luật tự thân.`,
+    rescueHeaderLine,
     ...(elemDyn.hasConflictMediation
       ? [
-          `- **Lực thông quan Ngũ hành bản cung:** ${elemDyn.conflictMediations[0].mechanismLabel}, giúp chuyển hóa cọ xát nội tại thành bản lĩnh thực tế.`,
+          `- **Lực thông quan Ngũ hành bản cung:** ${elemDyn.conflictMediations[0].mechanismLabel}, giúp giảm nhẹ cọ xát ngũ hành nội tại.`,
         ]
       : []),
     '',
-    ...mitigationActions.slice(0, 3).map((act, idx) => `${idx + 1}. ${act}`),
-    `${Math.min(3, mitigationActions.length) + 1}. **Thuận theo đất Vòng Trường Sinh (${changShengCell.stage} tại ${ctx.palaceName}):** ${changShengCell.practicalAdvice}`,
+    ...finalActions.map((act, idx) => `${idx + 1}. ${act}`),
+    ...(isSevere
+      ? []
+      : [
+          `${finalActions.length + 1}. **Thuận theo đất Vòng Trường Sinh (${changShengCell.stage} tại ${ctx.palaceName}):** ${changShengCell.practicalAdvice}`,
+        ]),
+    ...(palaceKey === 'tat_ach' || palaceRisk.categories.includes('life_safety_hazard')
+      ? [
+          '',
+          '*Lưu ý: Các cảnh báo rủi ro sức khỏe và an toàn theo Tử Vi Đẩu Số chỉ mang tính phòng ngừa sớm, giúp chủ động né họa và tầm soát y khoa kịp thời — không thay thế chẩn đoán chuyên môn của bác sĩ.*',
+        ]
+      : []),
   ];
 
   const output = [
@@ -1455,6 +1561,7 @@ export function buildFullChartSynthesisFallbackMarkdown(chart: ZiWeiChart): stri
   const foundation = computeFoundationProfile(chart, overall.overallScore);
   const tuanTriet = computeTuanTrietAnalysis(chart);
   const threeEras = buildThreeEraTimeline(chart, analytics.targetYear);
+  const severeRisks = evaluateSevereRisks(chart, { targetYear: analytics.targetYear });
 
   const menhPalace = chart.palaces.find((p) => p.isMenh) ?? chart.palaces[0];
   const menhLm = menhPalace.layeredMeta;
@@ -1495,19 +1602,63 @@ export function buildFullChartSynthesisFallbackMarkdown(chart: ZiWeiChart): stri
   const cl = foundation.canLuongProfile;
   const elLand = foundation.elementOnLandAnalysis;
 
-  const priorities: string[] = [
+  const priorities: string[] = [];
+  if (severeRisks.severePalaces.length > 0) {
+    const topRiskPalace = severeRisks.severePalaces[0];
+    const topFinding = topRiskPalace.findings[0];
+    priorities.push(
+      `**Ưu tiên phòng thủ sống còn tại Cung ${topRiskPalace.palaceName} (${RISK_LEVEL_LABELS_VI[topRiskPalace.riskLevel]}):** ${topFinding ? topFinding.defensiveProtocolVi : topRiskPalace.candidHeadlineVi}`,
+    );
+  }
+  priorities.push(
     `**Kích hoạt đúng trục Lai Nhân Cung (${ln.palaceName} · ${ln.stemBranch}):** ${ln.practicalGuidanceVi}`,
     `**Tận dụng đòn bẩy tại Cung Đẹp Nhất — ${bestScorePalace.palaceName} (${bestScorePalace.score}/100 · ${bestScorePalace.tier}):** ${bestScorePalace.positiveFactors.slice(0, 2).join('; ') || bestScorePalace.shortAdvice}.`,
-    `**Gia cố mắt xích cần lưu tâm nhất — ${worstScorePalace.palaceName} (${worstScorePalace.score}/100 · ${worstScorePalace.tier}):** ${worstScorePalace.shortAdvice}`,
+    `**Gia cố mắt xích yếu nhất — ${worstScorePalace.palaceName} (${worstScorePalace.score}/100 · ${worstScorePalace.tier}):** ${worstScorePalace.shortAdvice}`,
     `**Thuận theo bước chuyển Hậu vận tại Cung An Thân (${f.bodyPalace.palaceName}):** ${f.bodyPalace.strategicMeaning}`,
-  ];
+  );
   if (topBottleneck) {
     priorities.push(
       `**Tháo gỡ điểm tụ Hóa Kỵ toàn bàn tại Cung ${topBottleneck.palaceName}:** Có **${topBottleneck.count} mũi tên Hóa Kỵ** từ ${topBottleneck.incomingDetails.slice(0, 3).map((d) => d.sourcePalaceName).join(', ')} hội về — hãy thiết lập nguyên tắc quản trị rủi ro rõ ràng tại đây.`,
     );
   }
 
+  const severeAlertLeadBlock: string[] =
+    severeRisks.overallRiskLevel === 'critical' || severeRisks.overallRiskLevel === 'high'
+      ? [
+          `> **CẢNH BÁO HUNG CÁCH & RỦI RO NGHIÊM TRỌNG (${RISK_LEVEL_LABELS_VI[severeRisks.overallRiskLevel].toUpperCase()}):** ${severeRisks.executiveWarningVi}`,
+          '',
+        ]
+      : [];
+
+  const severePalaceOverviewLines: string[] =
+    severeRisks.severePalaces.length > 0
+      ? [
+          '',
+          `### Cảnh Báo Hung Cách Bản Mệnh (Nói Thẳng — Không Tẩy Trắng)`,
+          ...severeRisks.severePalaces.slice(0, 4).map((sp) => {
+            const detail = sp.findings[0]
+              ? `${sp.findings[0].categoryLabelVi}: ${sp.findings[0].detailVi} *Phòng thủ:* ${sp.findings[0].defensiveProtocolVi}`
+              : sp.candidHeadlineVi;
+            return `- **Cung ${sp.palaceName} (${sp.stemBranch} · ${RISK_LEVEL_LABELS_VI[sp.riskLevel]}):** ${detail} *(${sp.mitigationNoteVi})*`;
+          }),
+        ]
+      : [];
+
+  const redYearsOverviewLines: string[] =
+    severeRisks.criticalYears.length > 0 || severeRisks.dangerousDecades.length > 0
+      ? [
+          ...severeRisks.criticalYears.slice(0, 3).map(
+            (ry) =>
+              `- **Mốc Năm Đỏ ${ry.year} (${ry.yearPillarLabel} · ${ry.lunarAge} tuổi · ${RISK_LEVEL_LABELS_VI[ry.riskLevel]}):** ${ry.warningHeadlineVi} *Phòng thủ:* ${ry.defensiveDirectiveVi}`,
+          ),
+          ...severeRisks.dangerousDecades.slice(0, 2).map(
+            (dd) => `- **Đại Vận nguy hiểm (${dd.startAge}–${dd.endAge} tuổi · ${dd.startYear}–${dd.endYear}):** ${dd.summaryVi}`,
+          ),
+        ]
+      : [];
+
   const output = [
+    ...severeAlertLeadBlock,
     `## 1. Khung Nền Bản Mệnh (Âm Dương · Mệnh – Cục · Mệnh trên Đất)`,
     '',
     `Lá số của **${chart.input.fullName || 'Mệnh chủ'}** (${chart.yinYangGender}, năm sinh **${chart.pillars.year.label}**, Bản Mệnh **${chart.banMenh.name}** hành **${chart.banMenh.element}**, Cục **${chart.cuc.name}** hành **${chart.cuc.element}**) được định hình trên 3 lớp nền tảng:`,
@@ -1555,6 +1706,7 @@ export function buildFullChartSynthesisFallbackMarkdown(chart: ZiWeiChart): stri
     `- **Điểm Tổng Thể Lá Số:** **${overall.overallScore}/100 (${overall.tier})** — ${overall.pillars.map((pl) => `${pl.shortLabel}: **${pl.score}đ**`).join(' · ')}.`,
     `- **Cung Đẹp Nhất (Đòn bẩy cuộc đời):** **${bestScorePalace.palaceName} (${bestScorePalace.score}/100 · ${bestScorePalace.tier})**${secondBestScorePalace ? ` và **${secondBestScorePalace.palaceName} (${secondBestScorePalace.score}/100)**` : ''} — ${bestScorePalace.positiveFactors.slice(0, 2).join('; ') || 'nội lực vững sáng'}.`,
     `- **Cung Cần Lưu Tâm Nhất:** **${worstScorePalace.palaceName} (${worstScorePalace.score}/100 · ${worstScorePalace.tier})**${secondWorstScorePalace ? ` và **${secondWorstScorePalace.palaceName} (${secondWorstScorePalace.score}/100)**` : ''} — ${worstScorePalace.negativeFactors.slice(0, 2).join('; ') || worstScorePalace.shortAdvice}.`,
+    ...severePalaceOverviewLines,
     '',
     `### Liên kết 6 Trục Đối Cung & 4 Cụm Tam Hợp Lớn`,
     `- **Cụm Mệnh – Tài – Quan (Bản lĩnh · Tiền bạc · Sự nghiệp):** ${axQuanPhu.title} (*${axQuanPhu.dynamicLabel}*) — ${axQuanPhu.axisNarrativeVi}`,
@@ -1587,8 +1739,9 @@ export function buildFullChartSynthesisFallbackMarkdown(chart: ZiWeiChart): stri
     `- ${threeEras.presentEra.focusSummaryVi}`,
     ...annualFourPillarsLines,
     '',
-    `### Vị Lai (5–10 Năm Tới, Đại Vận Kế Tiếp & Hậu Vận)`,
+    `### Vị Lai (5–10 Năm Tới, Mốc Năm Đỏ, Đại Vận Kế Tiếp & Hậu Vận)`,
     `- ${threeEras.futureEras.summaryVi}`,
+    ...redYearsOverviewLines,
     ...threeEras.futureEras.topOpportunityYears.slice(0, 2).map(
       (op) => `- **Năm cơ hội ${op.year} (${op.yearPillarLabel} · ${op.overallScore}/100):** ${op.guidanceVi}`,
     ),
@@ -1788,10 +1941,22 @@ export function buildAnnualPillarFallbackMarkdown(
 
   const eventLines = buildAnnualEventScenarios(analytics, pack);
   const { brightSpot, doActions, tabooActions } = buildAnnualAdviceAndTaboos(pack, mitigationList);
+  const yearDanger = evaluateTransitDanger(chart, {
+    targetYear: pack.targetYear,
+    scanStartYear: pack.targetYear,
+    scanEndYear: pack.targetYear,
+  }).targetYearDanger;
+  const isDangerYear = yearDanger.riskLevel === 'high' || yearDanger.riskLevel === 'critical';
 
   const output = [
     `## ${pack.domainTitle} (${pack.headlineTag})`,
     '',
+    ...(isDangerYear
+      ? [
+          `> **CẢNH BÁO HUNG HẠN ĐA TẦNG NĂM ${pack.targetYear} (${RISK_LEVEL_LABELS_VI[yearDanger.riskLevel].toUpperCase()}):** ${yearDanger.warningHeadlineVi} *Chiến lược phòng thủ bắt buộc:* ${yearDanger.defensiveDirectiveVi}`,
+          '',
+        ]
+      : []),
     `### 1. Căn cứ đa tầng`,
     '',
     `- **Trục cung gốc & cung liên đới:** Trọng tâm tại **Cung ${primarySnap.palaceName} (${primarySnap.stem} ${primarySnap.branch}, hành ${primarySnap.element})** có ${boldList(primarySnap.majorStars, 2)}, đất **${primarySnap.trangSinh}**${primarySnap.hasTuan ? ', gặp **Tuần**' : ''}${primarySnap.hasTriet ? ', gặp **Triệt**' : ''}${primarySnap.auspiciousStars.length ? `; cát tinh ${boldList(primarySnap.auspiciousStars, 4)}` : ''}${primarySnap.maleficStars.length ? `; sát/bại tinh ${boldList(primarySnap.maleficStars, 4)}` : ''}. Phối chiếu chặt với các cung liên đới: ${secondarySnaps.map((s) => `**${s.palaceName}** (${s.roleInDomain.toLowerCase()}: ${boldList(s.majorStars, 2)})`).join('; ')}.`,
@@ -1805,7 +1970,9 @@ export function buildAnnualPillarFallbackMarkdown(
     '',
     `### 3. Xu hướng kết quả & Lời khuyên Chế hóa / Kiêng kỵ`,
     '',
-    `- **Điểm sáng & cơ hội trong thách thức:** ${brightSpot}`,
+    isDangerYear
+      ? `- **Đánh giá rủi ro & điểm giảm xóc thực tế:** Năm **${pack.targetYear}** nghiêng mạnh về thế phòng thủ sinh tồn – bảo toàn vốn (mức ${RISK_LEVEL_LABELS_VI[yearDanger.riskLevel]}). ${pack.opportunityFlags.length > 0 ? `Điểm đỡ hiếm hoi từ ${pack.opportunityFlags.slice(0, 2).map((o) => `**${o}**`).join(', ')} chỉ giúp giảm nhẹ thiệt hại nếu bạn chủ động co cụm sớm.` : 'Không có lực cát hóa đột biến để đánh cược mạo hiểm; ưu tiên giữ an toàn tuyệt đối.'}`
+      : `- **Điểm sáng & cơ hội trong thách thức:** ${brightSpot}`,
     `- **Việc nên chủ động làm (Chế hóa ứng tượng):**`,
     ...doActions.map((a, idx) => `  ${idx + 1}. ${a}`),
     `- **Điều cần tuyệt đối kiêng kỵ trong năm ${pack.targetYear}:**`,

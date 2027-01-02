@@ -31,3 +31,4 @@ export * from './foundationEngine.js';
 export * from './threeEraTimeline.js';
 export * from './lifeEventJournalEngine.js';
 export * from './dailyAlmanacEngine.js';
+export * from './riskEngine.js';

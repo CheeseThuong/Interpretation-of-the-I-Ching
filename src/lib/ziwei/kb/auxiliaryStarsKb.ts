@@ -15,6 +15,7 @@ import { getPalaceDomainGroup, type PalaceDomainGroup } from './domainGroups.js'
 import { AUX_STARS_CORE_KB, type AuxStarCategory, type AuxStarPalaceRecord } from './auxStarsCore.js';
 import { AUX_STARS_RINGS_KB } from './auxStarsRings.js';
 import { AUX_STARS_SPECIAL_KB } from './auxStarsSpecial.js';
+import { getSevereStarRiskRecord } from './severeRiskStarKb.js';
 
 export type { AuxStarCategory, AuxStarPalaceRecord };
 
@@ -27,6 +28,8 @@ export const STAR_IN_PALACE_KB: Readonly<Record<string, AuxStarPalaceRecord>> = 
 /**
  * Resolves the real-life meaning of an auxiliary/ring/void star inside a specific palace `palaceKey`,
  * respecting exact `palaceOverrides` first and falling back to its specialized 6-domain-group text.
+ * Also attaches candid `severeShadowAndRisk`, `activationCondition`, and `defensiveProtocol`
+ * whenever the star is a malefic / hung / bại tinh.
  */
 export function getAuxiliaryStarInPalaceMeaning(
   starName: string,
@@ -35,19 +38,33 @@ export function getAuxiliaryStarInPalaceMeaning(
   record: AuxStarPalaceRecord | null;
   domainGroup: PalaceDomainGroup;
   meaning: string;
+  severeShadowAndRisk?: string;
+  activationCondition?: string;
+  defensiveProtocol?: string;
 } {
   const cleanName = starName.replace(/\s*\([^)]*\)/g, '').trim();
   const domainGroup = getPalaceDomainGroup(palaceKey);
   const record = STAR_IN_PALACE_KB[cleanName] ?? null;
+  const severeRisk = getSevereStarRiskRecord(cleanName);
   if (!record) {
     return {
       record: null,
       domainGroup,
       meaning: '',
+      severeShadowAndRisk: severeRisk?.severeShadowAndRisk,
+      activationCondition: severeRisk?.activationCondition,
+      defensiveProtocol: severeRisk?.defensiveProtocol,
     };
   }
   const meaning = record.palaceOverrides?.[palaceKey] ?? record.byGroup[domainGroup];
-  return { record, domainGroup, meaning };
+  return {
+    record,
+    domainGroup,
+    meaning,
+    severeShadowAndRisk: severeRisk?.severeShadowAndRisk,
+    activationCondition: severeRisk?.activationCondition,
+    defensiveProtocol: severeRisk?.defensiveProtocol,
+  };
 }
 
 import { getChangShengPalaceMatrixEntry } from './changShengPalaceMatrix.js';

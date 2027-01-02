@@ -84,7 +84,7 @@ export const AUX_STARS_CORE_KB: Record<string, AuxStarPalaceRecord> = {
       tai_dien_huynh:
         'Kiếm tiền bằng chuyên môn trí óc, hợp đồng rõ ràng và sổ sách minh bạch; chuyện mua bán nhà đất thường chú trọng pháp lý đầy đủ, sổ đỏ rõ ràng.',
       phu_the:
-        'Người phối ngẫu có học thức, ăn nói chừng mực, đề cao sự đồng điệu về tri thức và cách ứng xử lịch sự; chú ý nếu đi cùng Hóa Kỵ thì tránh tranh luận câu chữ nhỏ nhặt.',
+        'Người phối ngẫu có học thức, ăn nói chừng mực, đề cao sự đồng điệu về tri thức và cách ứng xử lịch sự; chú ý nếu đi cùng khí kỵ thì tránh tranh luận câu chữ nhỏ nhặt.',
       phu_tu_no:
         'Cha mẹ trọng nề nếp học hành, con cái ham học hoặc có năng khiếu ngôn ngữ; cấp trên và cộng sự thường là giới trí thức, làm việc theo văn bản chuẩn chỉnh.',
       tat_ach:
@@ -104,7 +104,7 @@ export const AUX_STARS_CORE_KB: Record<string, AuxStarPalaceRecord> = {
       tai_dien_huynh:
         'Kiếm tiền nhờ tài lẻ, kỹ năng mềm, dịch vụ chất lượng cao hoặc sáng tạo nội dung; không gian sống thường được bày biện tinh tế, có gu thẩm mỹ riêng.',
       phu_the:
-        'Đời sống tình cảm lãng mạn, có sức hút tinh tế và coi trọng sự ngọt ngào trong giao tiếp; nếu gặp Văn Khúc Hóa Kỵ cần tránh đa nghi hoặc hiểu lầm vì lời nói bóng gió.',
+        'Đời sống tình cảm lãng mạn, có sức hút tinh tế và coi trọng sự ngọt ngào trong giao tiếp; nếu gặp khí kỵ cần tránh đa nghi hoặc hiểu lầm vì lời nói bóng gió.',
       phu_tu_no:
         'Bạn bè, khách hàng và con cái giàu năng khiếu, giao tiếp cởi mở; dễ gặp cấp trên hoặc đối tác đề cao sự sáng tạo và khả năng thuyết phục.',
       tat_ach:
@@ -157,120 +157,120 @@ export const AUX_STARS_CORE_KB: Record<string, AuxStarPalaceRecord> = {
     name: 'Kình Dương',
     category: 'luc_sat',
     polarity: 'hung',
-    shortRole: 'Xung lực sắc bén, quyết liệt thẳng thừng và dễ va chạm trực diện',
+    shortRole: 'Sát khí hành Kim sắc bén (Dương Nhẫn), chủ thương tích đổ máu, va chạm và xung đột trực diện',
     byGroup: {
       menh_phuc:
-        'Tính cách bộc trực, quyết đoán nhanh và không chịu khuất phục; mặt trái là dễ nóng nảy, nói thẳng gây mất lòng và tự tạo căng thẳng tinh thần vì muốn mọi việc dứt điểm ngay.',
+        'Bản tính nóng nảy, cương liệt, dễ đẩy mâu thuẫn lên cực đoan và chịu áp lực tâm lý căng cứng; khi hãm địa không có cứu giải dễ tự rước họa vì bốc đồng hoặc vướng va chạm thân thể.',
       quan_di:
-        'Mạnh về kỹ thuật mũi nhọn, thực chiến, phẫu thuật, cơ khí hoặc xử lý việc khó cần quyết đoán; khi ra xã hội dễ gặp cạnh tranh trực diện nên cần giữ bình tĩnh để tránh va chạm.',
+        'Gặp nhiều cạnh tranh khốc liệt, xung đột nguyên tắc hoặc rủi ro tai nạn khi di chuyển; chỉ khi Đắc địa Tứ Mộ có cát tinh chế hóa mới tận dụng được vào nghề kỹ thuật mũi nhọn, cơ khí, phẫu thuật.',
       tai_dien_huynh:
-        'Kiếm tiền quyết liệt, dám xông pha việc khó nhưng dễ có khoản chi bất ngờ vì nóng vội; chuyện nhà đất hoặc tiền bạc với anh em cần giấy tờ rạch ròi để tránh sứt mẻ.',
+        'Dễ thất thoát tiền bạc vì quyết định nóng vội, tranh chấp hợp đồng hoặc chi phí đột xuất cho sự cố; chuyện nhà đất và tiền nong với anh em rất dễ nảy sinh tranh cãi gay gắt nếu thiếu giấy tờ chặt.',
       phu_the:
-        'Tình cảm mãnh liệt, yêu ghét rõ ràng nhưng rất dễ tranh cãi trực diện khi bất đồng; cần quy tắc hạ nhiệt kịp thời và tránh nói lời tổn thương lúc nóng giận.',
+        'Dễ xung đột gay gắt trực diện, lời nói sắc như dao gây tổn thương sâu sắc và rạn nứt hôn nhân nếu không kìm chế nóng giận.',
       phu_tu_no:
-        'Quan hệ với cha mẹ, cấp trên hoặc cộng sự dễ phát sinh tranh luận thẳng thắn về nguyên tắc; cần tách biệt góp ý công việc khỏi cái tôi cá nhân.',
+        'Quan hệ với cha mẹ, cấp trên hoặc cộng sự dễ đổ vỡ vì va chạm cái tôi, tranh chấp quyền lợi hoặc bất hòa kéo dài.',
       tat_ach:
-        'Cảnh báo chú ý an toàn khi di chuyển, dùng dụng cụ sắc nhọn, chấn thương thể thao nhỏ, vùng đầu mặt – xương khớp hoặc tình trạng viêm nhiễm cấp tính (nên kiểm tra sức khỏe định kỳ).',
+        'Cảnh báo trực diện về tai nạn giao thông, chấn thương đổ máu, dao kéo phẫu thuật cấp cứu, gãy xương vùng đầu–mặt–chi và các đợt viêm cấp tính.',
     },
   },
   'Đà La': {
     name: 'Đà La',
     category: 'luc_sat',
     polarity: 'hung',
-    shortRole: 'Sức ì kéo dài, trì hoãn âm thầm và độ bền chịu đựng cao',
+    shortRole: 'Sát tinh ngấm ngầm, chủ trì trệ bế tắc, tiểu nhân chơi xấu và bệnh mạn tính kéo dài',
     byGroup: {
       menh_phuc:
-        'Làm việc kỹ lưỡng, có sức chịu đựng bền bỉ nhưng dễ suy nghĩ luẩn quẩn, ôm ấp chuyện cũ lâu nguôi; tinh thần hay tự tạo cảm giác vướng bận khó buông.',
+        'Nội tâm nặng nề, cố chấp, hay mắc kẹt trong chuyện cũ và dễ bị dồn ép vào thế bế tắc kéo dài; khi hãm địa không có cứu giải dễ suy kiệt tinh thần và gánh nhiều trắc trở dai dẳng.',
       quan_di:
-        'Tiến độ công việc hay bị kéo dài ở khâu phê duyệt hoặc phải sửa đi sửa lại mới xong; nếu hướng vào nghiên cứu sâu, kiểm định hay kỹ thuật tỉ mỉ lại biến thành lợi thế kiên trì.',
+        'Công việc hay bị cản trở ngầm, đình trệ phê duyệt, bị chơi xấu sau lưng hoặc kéo dài tranh chấp; chỉ khi Đắc địa có cát tinh mới hợp công việc nghiên cứu, kiểm định cần sức chịu đựng.',
       tai_dien_huynh:
-        'Dòng tiền hoặc giao dịch nhà đất dễ bị chậm thanh toán, vướng thủ tục kéo dài; kho tiền mặt cần tránh để tiền kẹt trong các khoản cho vay dây dưa khó thu hồi.',
+        'Dòng tiền dễ mắc kẹt nợ xấu, bị chiếm dụng vốn lâu ngày hoặc giao dịch bất động sản vướng tranh chấp pháp lý kéo dài làm hao kiệt vốn liếng.',
       phu_the:
-        'Tình cảm dễ rơi vào trạng thái chiến tranh lạnh, giận ngầm lâu ngày hoặc trục trặc cũ lặp đi lặp lại không chịu nói thẳng để giải quyết dứt điểm.',
+        'Hôn nhân dễ rơi vào chiến tranh lạnh dai dẳng, nghi kỵ ngấm ngầm hoặc rạn nứt âm ỉ không giải quyết dứt điểm dẫn đến chia ly.',
       phu_tu_no:
-        'Tương tác với gia đình gốc, đối tác hoặc cấp dưới dễ có sự chậm trễ tiến độ, hiểu lầm ngầm kéo dài; cần đặt mốc thời gian rõ ràng cho từng đầu việc.',
+        'Dễ gặp bạn xấu/đối tác chơi xấu sau lưng, đổ lỗi ngầm hoặc mâu thuẫn thế hệ âm ỉ kéo dài.',
       tat_ach:
-        'Lưu tâm các biểu hiện mỏi mệt kéo dài, răng miệng, xương khớp, vai gáy hoặc căng thẳng tích tụ âm ỉ vì hay nhịn và chịu đựng một mình.',
+        'Cảnh báo bệnh mạn tính khó dứt, u cục, răng miệng, xương khớp – cột sống hoặc vấp ngã chấn thương nặng nếu chủ quan kéo dài.',
     },
   },
   'Địa Không': {
     name: 'Địa Không',
     category: 'luc_sat',
     polarity: 'hung',
-    shortRole: 'Tư duy đột phá phi truyền thống, biến động bất ngờ và khoảng hẫng thực tế',
+    shortRole: 'Đại sát tinh phá tán cực nhanh, chủ biến cố sụp đổ bất ngờ và nguy cơ trắng tay',
     byGroup: {
       menh_phuc:
-        'Đầu óc sáng tạo táo bạo, nhìn vấn đề khác số đông và giàu trực giác triết lý/tâm linh; nhưng tâm lý dễ hụt hẫng bất chợt, hay chán lối mòn cũ và khó thấy đủ với hiện tại.',
+        'Đời sống dễ gặp biến cố hụt hẫng bất ngờ làm sụp đổ kế hoạch gây dựng lâu năm; khi hãm địa hội sát tinh dễ rơi vào khủng hoảng niềm tin, trống rỗng nặng nề và mất phương hướng.',
       quan_di:
-        'Hợp lĩnh vực sáng tạo, công nghệ mới, kiến trúc, nghiên cứu độc lập hoặc xử lý bài toán chưa có tiền lệ; ra ngoài dễ gặp cơ hội lẫn thử thách xoay chiều bất ngờ ngoài kịch bản.',
+        'Sự nghiệp thăng trầm dữ dội, dễ gãy đổ dự án đột ngột hoặc mất vị thế vì biến cố ngoài dự tính; chỉ khi Đắc địa Tứ Sinh gặp Chính tinh Miếu sáng và cát hóa mới chuyển hóa thành sức sáng tạo đặc thù.',
       tai_dien_huynh:
-        'Dòng tiền lên xuống biên độ lớn, kỵ đầu cơ dàn trải hoặc tin vào dự án thiếu nền tảng; chuyện nhà đất và tích lũy tiền mặt cần khóa vào kênh an toàn, tránh lỗ hổng ngân sách đột xuất.',
+        'Cảnh báo nặng về nguy cơ mất trắng tài sản, phá sản hoặc hao hụt vốn chớp nhoáng nếu đầu cơ, vay đòn bẩy hoặc tin dự án thiếu nền tảng; kho tiền mặt cực kỳ dễ thủng đáy.',
       phu_the:
-        'Tình cảm dễ gặp bước ngoặt bất ngờ (bén duyên nhanh hoặc thay đổi kế hoạch đột ngột); hợp với bạn đời cởi mở, cá tính độc lập và tôn trọng khoảng trời riêng.',
+        'Tình cảm dễ gặp biến cố đổ vỡ đột ngột, xa cách bất ngờ hoặc cảm giác trống rỗng lạnh nhạt khó hàn gắn trong hôn nhân.',
       phu_tu_no:
-        'Quan hệ bạn bè, đối tác hoặc hợp tác hùn hạp khó đoán định bền lâu theo kiểu truyền thống; nên ưu tiên cam kết rõ ràng, không đặt kỳ vọng tuyệt đối vào lời hứa miệng.',
+        'Cảnh báo rủi ro bị bạn bè, đối tác bỏ rơi đúng lúc khó khăn hoặc hùn hạp thất bại gây mất sạch vốn liếng chung.',
       tat_ach:
-        'Lưu tâm tình trạng suy nhược đột ngột, chóng mặt, rối loạn giấc ngủ, căng thẳng thần kinh hoặc cảm giác trống rỗng nội tâm khi mất cân bằng nhịp sống.',
+        'Cảnh báo suy sụp sức khỏe đột ngột, rối loạn thần kinh nặng, tụt huyết áp/tuần hoàn kém hoặc bệnh khó chẩn đoán khi sức đề kháng giảm sâu.',
     },
   },
   'Địa Kiếp': {
     name: 'Địa Kiếp',
     category: 'luc_sat',
     polarity: 'hung',
-    shortRole: 'Bùng nổ hành động, hao tổn đột biến và bản lĩnh tái thiết từ thử thách',
+    shortRole: 'Đại sát tinh cướp phá trực diện, chủ lừa đảo mất sạch vốn, vỡ nợ và tai họa bất ngờ',
     byGroup: {
       menh_phuc:
-        'Hành động nhanh, dám chấp nhận rủi ro và có sức bật mạnh sau va vấp; song cần kiểm soát sự bốc đồng cảm xúc để không tự phá vỡ thành quả đang xây.',
+        'Dễ chịu tổn thất nặng nề do biến cố cướp phá bất ngờ hoặc quyết định liều lĩnh bốc đồng làm tan vỡ thành quả tích lũy nhiều năm; tinh thần hay bất an trước sóng gió.',
       quan_di:
-        'Mạnh trong vai trò khởi nghiệp, mở thị trường mới, chuyển đổi số hoặc cứu dự án khủng hoảng; nhưng khi bước ra xã hội cần đề phòng cạnh tranh khốc liệt và biến cố tiến độ bất ngờ.',
+        'Đối mặt cạnh tranh khốc liệt, bị tranh công/cướp mất cơ hội hoặc sự cố bất ngờ làm gãy đổ dự án; ra ngoài dễ gặp tai bay vạ gió nếu chủ quan.',
       tai_dien_huynh:
-        'Cảnh báo lớn về hao hụt tài sản đột xuất nếu đầu tư nóng vội hoặc thiếu quỹ dự phòng; nhà cửa/tài sản lớn cần bảo hiểm và kiểm tra kỹ chất lượng lẫn pháp lý trước khi xuống tiền.',
+        'Cảnh báo đỏ về hao tài cực mạnh, bị lừa đảo chiếm đoạt, vỡ nợ dây chuyền hoặc phải bán tháo nhà đất để bù lỗ nếu dùng đòn bẩy hay góp vốn thiếu kiểm soát.',
       phu_the:
-        'Đời sống tình cảm nhiều cung bậc thăng trầm, dễ tranh cãi bộc phát vì khác biệt nhịp sống; kết hôn muộn hoặc chọn người từng trải, biết nhường nhịn sẽ hóa giải rất tốt.',
+        'Đời sống hôn nhân sóng gió dữ dội, dễ cãi vã bộc phát, phản bội niềm tin hoặc đứt gánh giữa đường nếu kết hôn vội và thiếu ranh giới rõ ràng.',
       phu_tu_no:
-        'Dễ chịu thiệt thòi khi quá tin bạn bè, đối tác hoặc góp vốn chung thiếu kiểm soát; trong quan hệ cấp trên/gia đình nên tránh phản ứng nóng nảy nhất thời.',
+        'Rủi ro cao bị đối tác, cấp dưới hoặc người quen lợi dụng lừa tiền, gánh nợ hộ hoặc đâm sau lưng khi hợp tác.',
       tat_ach:
-        'Nhắc nhở phòng ngừa tai nạn nhỏ do vội vàng, kiệt sức vì làm việc quá đà và các vấn đề tuần hoàn, hô hấp hoặc đau nhức bất chợt khi bỏ bê nghỉ ngơi.',
+        'Cảnh báo tai nạn bất ngờ gây thương tích nặng, kiệt sức cấp tính, sự cố hô hấp/tim mạch hoặc biến cố thân thể đột xuất không báo trước.',
     },
   },
   'Hỏa Tinh': {
     name: 'Hỏa Tinh',
     category: 'luc_sat',
     polarity: 'hung',
-    shortRole: 'Nhiệt huyết bùng phát, tốc độ cao và áp lực nóng nảy',
+    shortRole: 'Sát tinh bạo phát hành Hỏa, chủ cháy nổ, bạo bệnh cấp tính và xung đột bốc đồng',
     byGroup: {
       menh_phuc:
-        'Phản ứng nhanh, giàu nhiệt huyết và dám làm ngay khi thấy cơ hội; tuy nhiên dễ nóng ruột, mất kiên nhẫn và khó ngồi yên thư giãn khi tâm trí đang bị kích thích.',
+        'Tính khí nóng nảy, dễ bốc đồng phá hỏng việc lớn trong phút chốc và chịu áp lực căng thẳng thần kinh cao; khi hãm địa dễ dẫn tới hành động liều lĩnh gây hậu quả nặng.',
       quan_di:
-        'Rất hiệu quả với công việc cần tốc độ, bán hàng bùng nổ, kỹ thuật điện – nhiệt – công nghệ hoặc chiến dịch ngắn hạn; ra ngoài cần kiềm chế tính vội vàng để không vướng va chạm.',
+        'Áp lực gấp gáp, dễ xảy ra va chạm nảy lửa tại công sở hoặc tai nạn giao thông do vội vàng; chỉ khi Đắc địa gặp chính tinh Miếu vượng hợp cách mới hóa thành thế bứt phá có kiểm soát.',
       tai_dien_huynh:
-        'Có khả năng tạo khoản thu bứt phá nhanh (nhất là khi đi cùng Tham Lang), nhưng cũng dễ chi tiêu bốc đồng; trong nhà cần chú ý an toàn điện – nhiệt và giữ hòa khí tránh cãi vã nóng nảy.',
+        'Dễ cháy túi vì quyết định đầu tư/chi tiêu bốc đồng, hư hại tài sản do hỏa hoạn/điện nhiệt và cãi vã gay gắt làm mất hòa khí gia đạo.',
       phu_the:
-        'Tình cảm bùng cháy nhanh, thẳng thắn nhưng dễ bùng nổ tranh cãi vì thiếu kiên nhẫn lắng nghe; cần hạ nhiệt ngay trước khi tranh luận chuyện lớn.',
+        'Tranh cãi bùng nổ dữ dội, dễ nói lời cắt đứt trong cơn nóng giận khiến hôn nhân rạn nứt sâu sắc.',
       phu_tu_no:
-        'Dễ có sự nóng tính giữa các thế hệ hoặc áp lực tiến độ gấp từ cấp trên và đối tác; giao tiếp mềm mỏng sẽ tránh sứt mẻ không đáng có.',
+        'Xung đột nóng nảy với bậc trên hoặc đối tác khiến hợp tác tan vỡ đột ngột.',
       tat_ach:
-        'Chú ý biểu hiện nóng trong, huyết áp, tim mạch, mất ngủ, viêm da hoặc bốc hỏa do stress; nên uống đủ nước, hạn chế chất kích thích và tập thở chậm.',
+        'Cảnh báo trực diện về bệnh cấp tính tim mạch, tăng huyết áp đột ngột, đột quỵ, viêm cấp, bỏng hoặc tai nạn liên quan lửa/điện.',
     },
   },
   'Linh Tinh': {
     name: 'Linh Tinh',
     category: 'luc_sat',
     polarity: 'hung',
-    shortRole: 'Sắc sảo ngầm, tính toán sâu và căng thẳng dồn nén bên trong',
+    shortRole: 'Ám hỏa sát tinh bùng nổ bất ngờ, chủ khủng hoảng đột xuất, sốc tâm lý và sự cố điện nhiệt',
     byGroup: {
       menh_phuc:
-        'Nội tâm sâu sắc, quan sát tinh tường và nhớ lâu; nhưng dễ giữ bức xúc âm ỉ bên trong rồi bùng lên bất ngờ, khiến tinh thần hay căng thẳng kéo dài.',
+        'Tâm lý dồn nén bất an kéo dài rồi bùng phát cực đoan; khi hãm địa hội sát tinh dễ rơi vào khủng hoảng tinh thần nặng hoặc hành xử cực đoan khó lường.',
       quan_di:
-        'Giỏi xử lý chiến lược ngầm, phân tích dữ liệu, kỹ thuật tinh vi và làm việc độc lập cường độ cao; khi ra xã hội nên cởi mở chia sẻ thông tin để tránh bị hiểu nhầm là khó gần.',
+        'Dễ gặp biến cố bất ngờ từ mâu thuẫn âm ỉ trong tập thể hoặc sự cố kỹ thuật đột xuất gây tổn thất lớn.',
       tai_dien_huynh:
-        'Nhạy bén nắm bắt cơ hội tài chính kín đáo và biết tích lũy theo mục tiêu; nhưng cần cẩn trọng các khoản chi phát sinh lặt vặt kéo dài hoặc bất đồng ngầm về tài sản chung.',
+        'Tiền bạc dễ thất thoát vì sự cố khẩn cấp ngoài dự toán, hỏng hóc điện nhiệt nhà cửa hoặc tranh chấp ngầm tài sản chung.',
       phu_the:
-        'Cảm xúc sâu đậm nhưng dễ để bụng tiểu tiết và hay suy diễn ý tứ của đối phương; đối thoại chân thành, thẳng thắn là chìa khóa gỡ căng thẳng.',
+        'Căng thẳng dồn nén lâu ngày bùng nổ thành đổ vỡ sâu sắc vì đa nghi, để bụng và thiếu đối thoại thẳng thắn.',
       phu_tu_no:
-        'Quan hệ với cha mẹ, cấp trên hoặc đồng đội dễ có khoảng cách cảm xúc ngầm nếu hai bên không chịu nói rõ kỳ vọng của mình.',
+        'Bất mãn âm ỉ dẫn đến rạn nứt bất ngờ với gia đình gốc, cấp trên hoặc cộng sự.',
       tat_ach:
-        'Chú ý căng thẳng thần kinh kéo dài, đau đầu, tim mạch, tai – họng hoặc rối loạn giấc ngủ vì hay suy tư ban đêm.',
+        'Cảnh báo đột phát tim mạch – huyết áp, suy nhược thần kinh nặng, mất ngủ kéo dài, tai nạn điện/nhiệt hoặc biến chứng bất ngờ.',
     },
   },
 

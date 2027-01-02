@@ -19,6 +19,7 @@ import {
   type ZiWeiChart,
 } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
+import { SevereRiskAlertCard } from './SevereRiskAlertCard';
 
 interface ChartScoreOverviewProps {
   chart: ZiWeiChart;
@@ -28,18 +29,18 @@ interface ChartScoreOverviewProps {
 
 const TIER_BADGE_STYLE: Record<PalaceScoreTier, string> = {
   'Đại Cát': 'border-gold bg-accent text-gold-soft',
-  'Khá Đẹp': 'border-border-gold bg-accent/55 text-foreground',
-  'Trung Bình Khá': 'border-border bg-card-soft text-foreground',
-  'Cần Tôi Luyện': 'border-cinnabar/35 bg-cinnabar-soft/45 text-cinnabar-text',
-  'Cần Lưu Tâm': 'border-cinnabar/60 bg-cinnabar-soft text-cinnabar-text',
+  'Khá Vững': 'border-border-gold bg-accent/55 text-foreground',
+  'Trung Bình': 'border-border bg-card-soft text-foreground',
+  'Áp Lực / Hung Tượng': 'border-cinnabar/45 bg-cinnabar-soft/60 text-cinnabar-text',
+  'Đại Hung / Rủi Ro Cao': 'border-red-800/75 bg-red-950/15 text-red-800 dark:border-red-400/60 dark:bg-red-950/50 dark:text-red-300',
 };
 
 const TIER_BAR_COLOR: Record<PalaceScoreTier, string> = {
   'Đại Cát': 'bg-gold',
-  'Khá Đẹp': 'bg-primary',
-  'Trung Bình Khá': 'bg-gold/70',
-  'Cần Tôi Luyện': 'bg-cinnabar/70',
-  'Cần Lưu Tâm': 'bg-cinnabar',
+  'Khá Vững': 'bg-primary',
+  'Trung Bình': 'bg-gold/70',
+  'Áp Lực / Hung Tượng': 'bg-cinnabar/80',
+  'Đại Hung / Rủi Ro Cao': 'bg-red-800 dark:bg-red-500',
 };
 
 export const ChartScoreOverview: React.FC<ChartScoreOverviewProps> = ({
@@ -217,6 +218,9 @@ export const ChartScoreOverview: React.FC<ChartScoreOverviewProps> = ({
       aria-label="Hệ thống chấm điểm lá số tổng thể và xếp hạng 12 cung"
       className="space-y-5 text-xs"
     >
+      {/* Severe Risk & Dangerous Transit Alert Card (Candid — Never Whitewashed) */}
+      <SevereRiskAlertCard chart={chart} onSelectPalace={onSelectPalace} />
+
       {/* Top Card: Overall Chart Score + 5-Pillar SVG Radar Chart */}
       <div className="oriental-card-gold grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-[1.15fr_0.85fr]">
         <div className="space-y-4">

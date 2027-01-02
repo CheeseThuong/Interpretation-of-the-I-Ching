@@ -20,6 +20,7 @@ import {
   type ZiWeiChart,
 } from '@/lib/ziwei';
 import { cn } from '@/lib/utils';
+import { SevereRiskAlertCard } from './SevereRiskAlertCard';
 
 export interface ThreeEraTimelineViewProps {
   chart: ZiWeiChart;
@@ -55,6 +56,14 @@ export const ThreeEraTimelineView: React.FC<ThreeEraTimelineViewProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* CẢNH BÁO HUNG CÁCH & CÁC MỐC NĂM ĐỎ */}
+      <SevereRiskAlertCard
+        chart={chart}
+        onSelectPalace={onJumpToPalace}
+        onSelectYear={onSelectYear}
+        compact
+      />
+
       {/* NỀN TẢNG BẢN MỆNH & CÂN LƯỢNG BANNER */}
       <section
         aria-label="Khung nền tảng bản mệnh và Tuần Triệt"

@@ -17,6 +17,7 @@ export * from './flyingStarsKb.js';
 export * from './annualAndDoubleStarsKb.js';
 export * from './changShengPalaceMatrix.js';
 export * from './foundationDictionaries.js';
+export * from './severeRiskStarKb.js';
 
 import { MAJOR_STAR_IN_PALACE_KB, VCD_IN_PALACE_KB } from './majorStarsMatrix.js';
 import { STAR_IN_PALACE_KB } from './auxiliaryStarsKb.js';

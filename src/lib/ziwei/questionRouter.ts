@@ -75,6 +75,7 @@ export interface QuestionRouteResult {
   asksWorstPalace: boolean;
   asksBestPalace: boolean;
   asksOverallScore: boolean;
+  asksDangerPeriods: boolean;
   inheritedFromHistory: boolean;
 }
 
@@ -451,6 +452,10 @@ export function routeZiWeiQuestion(
     /mấy\s+điểm|bao\s+nhiêu\s+điểm|chấm\s+điểm|tổng\s+điểm|hạng\s+cách|xếp\s+hạng\s+(?:lá\s+số|12\s+cung)/i.test(
       lower,
     );
+  const asksDangerPeriods =
+    /nguy\s*hiểm\s*nhất|hạn\s+(?:nặng|xấu|nguy\s*hiểm|đáng\s*sợ)\s+nhất|năm\s+nào\s+(?:xấu|nguy\s*hiểm|nặng|dễ\s*mất\s*trắng|dễ\s*tai\s*nạn|dễ\s*phá\s*sản)|giai\s*đoạn\s+nào[^?.\n]{0,60}(?:nguy\s*hiểm|mất\s*trắng|phá\s*sản|tai\s*nạn|biến\s*cố|xấu\s*nhất)|dễ\s*(?:mất\s*trắng|phá\s*sản|vỡ\s*nợ|tai\s*nạn\s*nặng|gặp\s*tai\s*nạn)|đại\s*hung|đại\s*họa|năm\s+đỏ|vận\s+hạn\s+nguy\s*hiểm/i.test(
+      lower,
+    );
 
   // 1. Score all 6 domain topics strictly from rawQuestion
   const topicMatchers: Array<{ topic: QaTopic; re: RegExp; weight: number }> = [
@@ -505,7 +510,7 @@ export function routeZiWeiQuestion(
     topic = rankedTopics[0][0];
     secondaryTopics = rankedTopics.slice(1, 3).map((x) => x[0]);
     palaceSource = 'topic_inferred';
-  } else if (asksWorstPalace || asksBestPalace || asksOverallScore) {
+  } else if (asksWorstPalace || asksBestPalace || asksOverallScore || asksDangerPeriods) {
     topic = 'general_fortune';
     palaceSource = 'topic_inferred';
   } else if (
@@ -563,7 +568,8 @@ export function routeZiWeiQuestion(
   // 2. Classify Question Type (Dimension 2)
   let questionType: QaQuestionType = 'progression';
   if (
-    /khi\s+nào|bao\s+giờ|năm\s+nào|tháng\s+nào|tuổi\s+nào|lúc\s+nào|thời\s+điểm\s+nào|bao\s+lâu/i.test(
+    asksDangerPeriods ||
+    /khi\s+nào|bao\s+giờ|năm\s+nào|tháng\s+nào|tuổi\s+nào|lúc\s+nào|thời\s+điểm\s+nào|bao\s+lâu|giai\s+đoạn\s+nào/i.test(
       lower,
     )
   ) {
@@ -665,6 +671,7 @@ export function routeZiWeiQuestion(
     asksWorstPalace,
     asksBestPalace,
     asksOverallScore,
+    asksDangerPeriods,
     inheritedFromHistory,
   };
 }

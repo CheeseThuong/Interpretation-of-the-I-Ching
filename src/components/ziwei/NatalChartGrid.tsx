@@ -369,14 +369,28 @@ const PalaceCell = memo<PalaceCellProps>(
                     ★ {scoreInfo.rank === 1 ? 'Đẹp nhất' : 'Top sáng'} · {scoreInfo.score}đ
                   </span>
                 )}
-                {scoreInfo?.isBottomCaution && (
+                {scoreInfo?.riskLevel === 'critical' ? (
+                  <span
+                    title={`Nguy cơ đặc biệt (${scoreInfo.score}/100 · ${scoreInfo.tier}): ${scoreInfo.riskHeadlineVi || 'Đại hung cách cần phòng thủ nghiêm ngặt'}`}
+                    className="rounded border border-red-800/80 bg-red-900/15 px-1 py-[1px] text-[0.52rem] leading-tight font-bold text-red-900 dark:border-red-400/70 dark:bg-red-950/60 dark:text-red-200"
+                  >
+                    ⚠ Nguy cơ đỏ · {scoreInfo.score}đ
+                  </span>
+                ) : scoreInfo?.riskLevel === 'high' ? (
+                  <span
+                    title={`Cảnh báo cao (${scoreInfo.score}/100 · ${scoreInfo.tier}): ${scoreInfo.riskHeadlineVi || 'Rủi ro nặng cần phòng thủ'}`}
+                    className="rounded border border-cinnabar/70 bg-cinnabar-soft px-1 py-[1px] text-[0.52rem] leading-tight font-bold text-cinnabar-text"
+                  >
+                    ⚠ Cảnh báo cao · {scoreInfo.score}đ
+                  </span>
+                ) : scoreInfo?.isBottomCaution ? (
                   <span
                     title={`Cung cần lưu tâm (${scoreInfo.score}/100 · ${scoreInfo.tier})`}
                     className="rounded border border-cinnabar/45 bg-cinnabar-soft px-1 py-[1px] text-[0.52rem] leading-tight font-bold text-cinnabar-text"
                   >
                     ▲ Lưu tâm · {scoreInfo.score}đ
                   </span>
-                )}
+                ) : null}
                 {isTrine && !isSelected && !isHovered && (
                   <span className="rounded bg-gold/25 px-1 text-[0.55rem] font-bold text-gold-soft">
                     Tam hợp

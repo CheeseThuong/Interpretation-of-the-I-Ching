@@ -27,6 +27,7 @@ import {
   LAI_NHAN_PALACE_KB,
   MAJOR_STAR_IN_PALACE_KB,
   PHI_TINH_SOURCE_DRIVER,
+  SEVERE_RISK_STAR_KB,
   STAR_IN_PALACE_KB,
   TUAN_TRIET_PALACE_KB,
   VCD_IN_PALACE_KB,
@@ -874,6 +875,32 @@ function compileExpandedZiWeiRagCorpus(): ZiWeiDeepRagEntry[] {
       ],
     },
   );
+
+  // Layer 7: Candid Severe Shadow, Activation Condition & Defensive Protocol for Malefics & Hãm Majors
+  for (const [starName, rec] of Object.entries(SEVERE_RISK_STAR_KB)) {
+    const slug = starName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/gi, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    chunks.push({
+      id: `zw-kb-severe-risk-${slug}`,
+      topic: `Cảnh báo thẳng mặt trái & rủi ro nghiêm trọng của ${starName}`,
+      stars: [starName],
+      palace: 'all',
+      palaceKey: 'all',
+      brightness: rec.group === 'chinh_tinh_ham' ? 'dim' : 'all',
+      category: 'formation',
+      domain_group: 'all',
+      domain: 'general',
+      type: 'formation',
+      title: `Rủi Ro Nghiêm Trọng & Phòng Thủ — ${starName}`,
+      content: `[Mặt tàn phá/Rủi ro nặng] ${rec.severeShadowAndRisk} [Điều kiện kích hoạt] ${rec.activationCondition}`,
+      practicalScenarios: [rec.severeShadowAndRisk],
+      mitigationActions: [rec.defensiveProtocol],
+    });
+  }
 
   return chunks;
 }

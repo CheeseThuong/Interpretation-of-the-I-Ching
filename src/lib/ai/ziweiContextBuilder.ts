@@ -21,6 +21,9 @@ import {
   computeZiWeiDeepAnalytics,
   describeZodiacChangShengSynergy,
   detectPalaceFormations,
+  evaluatePalaceSevereRisk,
+  evaluateSevereRisks,
+  evaluateTransitDanger,
   extractPalaceSubgraph,
   formatScopedStarWithOrigin,
   getAuxiliaryStarInPalaceMeaning,
@@ -29,6 +32,8 @@ import {
   getMajorStarInPalaceInterpretation,
   getVcdInPalaceInterpretation,
   queryZiWeiDeepRag,
+  RISK_CATEGORY_LABELS_VI,
+  RISK_LEVEL_LABELS_VI,
   scoreOverallChart,
   type AnnualDomainKey,
   type PalaceData,
@@ -110,6 +115,7 @@ export function buildChartOverviewContext(chart: ZiWeiChart): string {
   const analytics = chart.deepAnalytics ?? computeZiWeiDeepAnalytics(chart);
   const syn = analytics.chartSynthesisGraph;
   const overall = scoreOverallChart(chart);
+  const severeRisks = evaluateSevereRisks(chart, { targetYear: analytics.targetYear });
   const foundation = computeFoundationProfile(chart, overall.overallScore);
   const tuanTriet = computeTuanTrietAnalysis(chart);
   const threeEras = buildThreeEraTimeline(chart, analytics.targetYear);
@@ -117,8 +123,38 @@ export function buildChartOverviewContext(chart: ZiWeiChart): string {
   const cl = foundation.canLuongProfile;
   const elLand = foundation.elementOnLandAnalysis;
 
+  const severeOverviewLines: string[] = [
+    '',
+    'CẢNH BÁO HUNG CÁCH BẢN MỆNH & MỐC NĂM ĐỎ (BẮT BUỘC NÓI THẲNG, CẤM TẨY TRẮNG):',
+    `- Mức rủi ro tổng thể: ${RISK_LEVEL_LABELS_VI[severeRisks.overallRiskLevel]} | Chưa có cứu giải đủ mạnh: ${severeRisks.hasUnmitigatedCritical ? 'CÓ' : 'Không'}`,
+    `- Tóm lược thẳng thắn: ${severeRisks.executiveWarningVi}`,
+    ...(severeRisks.severePalaces.length > 0
+      ? severeRisks.severePalaces.map(
+          (sp) =>
+            `- [CUNG RỦI RO ${sp.riskLevel.toUpperCase()}] Cung ${sp.palaceName} (${sp.stemBranch}): ${sp.findings.map((f) => `${f.categoryLabelVi}: ${f.detailVi} → Phòng thủ: ${f.defensiveProtocolVi}`).join(' | ') || sp.candidHeadlineVi} (${sp.mitigationNoteVi})`,
+        )
+      : ['- Không ghi nhận đại hung cách bản mệnh cấp cao/đỏ.']),
+    ...(severeRisks.criticalYears.length > 0
+      ? [
+          `- CÁC MỐC NĂM ĐỎ CẦN CO CỤM PHÒNG THỦ: ${severeRisks.criticalYears
+            .slice(0, 5)
+            .map((y) => `${y.warningHeadlineVi} (${y.defensiveDirectiveVi})`)
+            .join(' ; ')}`,
+        ]
+      : []),
+    ...(severeRisks.dangerousDecades.length > 0
+      ? [
+          `- ĐẠI VẬN NGUY HIỂM: ${severeRisks.dangerousDecades
+            .slice(0, 3)
+            .map((d) => d.summaryVi)
+            .join(' ; ')}`,
+        ]
+      : []),
+  ];
+
   const lines: string[] = [
     formatChartHeader(chart),
+    ...severeOverviewLines,
     '',
     '1. KHUNG NỀN BẢN MỆNH CHUYÊN SÂU:',
     `- Âm Dương: ${foundation.amDuongAnalysis.label} — ${foundation.amDuongAnalysis.explanationVi}`,
@@ -284,11 +320,46 @@ export function buildPalaceDeepContext(chart: ZiWeiChart, palaceKey: PalaceKey):
         )
       : ['- Không có mũi tên Phi Hóa nào từ 12 Thiên Can bay nhập trực tiếp vào các sao tại cung này.'];
 
+  const palaceRisk = evaluatePalaceSevereRisk(chart, palaceKey);
+  const toneRatioLabel =
+    palaceRisk.toneProportionDirective === '75_risk_25_defense'
+      ? '75% phân tích thẳng nguy cơ/cạm bẫy/hậu quả & biện pháp phòng thủ sống còn, 25% cứu giải (nếu thực có) hoặc giảm nhẹ thiệt hại'
+      : palaceRisk.toneProportionDirective === '75_cat_25_caution'
+        ? '75% phân tích điểm mạnh/cơ hội, 25% lưu ý tránh chủ quan'
+        : 'cân bằng khách quan 50% điểm mạnh – 50% rủi ro';
+
+  const palaceRiskLines: string[] = [
+    '',
+    `[CẢNH BÁO HUNG CÁCH & RỦI RO NGHIÊM TRỌNG — CUNG ${sub.target.palaceName.toUpperCase()}]`,
+    `- Cấp độ rủi ro: ${palaceRisk.riskLevel.toUpperCase()} (${RISK_LEVEL_LABELS_VI[palaceRisk.riskLevel]}) | Chưa có cứu giải đủ mạnh (unmitigatedDanger): ${palaceRisk.unmitigatedDanger ? 'CÓ — CẤM khen cát tinh mơ hồ' : 'Không'}`,
+    `- Chỉ đạo tỷ trọng giọng văn: ${toneRatioLabel}`,
+    `- Đánh giá lực cứu giải thực tế (${palaceRisk.mitigationScore}/100): ${palaceRisk.mitigationNoteVi}`,
+    `- Nhận định mở đầu thẳng thắn: ${palaceRisk.candidHeadlineVi}`,
+    ...(palaceRisk.categories.length > 0
+      ? [
+          `- Nhóm rủi ro bắt buộc gọi thẳng tên: ${palaceRisk.categories.map((c) => RISK_CATEGORY_LABELS_VI[c]).join(' ; ')}`,
+        ]
+      : []),
+    ...(palaceRisk.findings.length > 0
+      ? palaceRisk.findings.map(
+          (f) =>
+            `- [TỔ HỢP NGUY HIỂM · ${f.categoryLabelVi}] ${f.headlineVi}: ${f.detailVi} | Chiến lược phòng thủ bắt buộc: ${f.defensiveProtocolVi}`,
+        )
+      : []),
+    ...(palaceRisk.severeResidentMalefics.length > 0
+      ? palaceRisk.severeResidentMalefics.slice(0, 6).map(
+          (m) =>
+            `- [SÁT/HÃM BẢN CUNG] ${m.name}${m.brightness ? ` (${m.brightness})` : ''}: Mặt tàn phá: ${m.severeShadowAndRisk} | Kích hoạt: ${m.activationCondition} | Phòng thủ: ${m.defensiveProtocol}`,
+        )
+      : []),
+  ];
+
   const lines: string[] = [
     formatChartHeader(chart),
     '',
     `CUNG TRỌNG TÂM CẦN LUẬN CHUYÊN SÂU: CUNG ${sub.target.palaceName.toUpperCase()}`,
     formatPalaceLine(sub.target),
+    ...palaceRiskLines,
     ...(isLaiNhan
       ? [
           `- LAI NHÂN CUNG CỦA TOÀN LÁ SỐ: ${foundation.laiNhanPalace.categoryLabelVi} — ${foundation.laiNhanPalace.karmaDynamicsVi}`,
@@ -430,8 +501,26 @@ export function buildAnnualPillarContext(
     limit: 4,
   });
 
+  const yearDanger = evaluateTransitDanger(chart, {
+    targetYear: pack.targetYear,
+    scanStartYear: pack.targetYear,
+    scanEndYear: pack.targetYear,
+  }).targetYearDanger;
+
+  const yearDangerLines: string[] =
+    yearDanger.riskLevel === 'high' || yearDanger.riskLevel === 'critical'
+      ? [
+          '',
+          `[CẢNH BÁO HUNG HẠN ĐA TẦNG NĂM ${pack.targetYear} — ${RISK_LEVEL_LABELS_VI[yearDanger.riskLevel].toUpperCase()}]`,
+          `- Nhận định thẳng: ${yearDanger.warningHeadlineVi}`,
+          `- Tổ hợp hung hạn kích hoạt: ${[...yearDanger.triggeredFormations, ...yearDanger.convergedDoubleMalefics].join(' ; ') || 'Trùng phùng sát tinh đa tầng'}`,
+          `- Chiến lược phòng thủ bắt buộc: ${yearDanger.defensiveDirectiveVi}`,
+        ]
+      : [];
+
   const lines: string[] = [
     formatChartHeader(chart),
+    ...yearDangerLines,
     '',
     `TRỤ CỘT VẬN HẠN NĂM ${pack.targetYear} (${pack.yearPillarLabel} · ${pack.lunarAge} TUỔI ÂM): ${pack.domainTitle.toUpperCase()}`,
     `- Nhãn tóm tắt định hướng: ${pack.headlineTag}`,
