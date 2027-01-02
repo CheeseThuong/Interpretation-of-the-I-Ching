@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   zenAudioManager,
+  type AudioSourceMode,
   type SfxKind,
   type SleepTimerMinutes,
   type ZenAmbienceId,
@@ -10,6 +11,11 @@ import {
 interface AudioContextValue {
   audio: ZenAudioState;
   setBgmEnabled: (enabled: boolean) => void;
+  setSourceMode: (mode: AudioSourceMode) => void;
+  nextTrack: () => void;
+  previousTrack: () => void;
+  toggleShuffle: () => void;
+  clearFallbackNotice: () => void;
   setSfxEnabled: (enabled: boolean) => void;
   setAmbience: (id: ZenAmbienceId) => void;
   setBgmVolume: (vol: number) => void;
@@ -21,9 +27,9 @@ interface AudioContextValue {
 const AudioContext = createContext<AudioContextValue | null>(null);
 
 /**
- * Mounted once at App Root (`App.tsx`) so Buddhist Zen meditation audio never interrupts
- * or reloads when users navigate between pages/tabs, while strictly honoring
- * Chrome & iOS Safari Autoplay Policies.
+ * Mounted once at App Root (`App.tsx`) so Buddhist Zen meditation audio (YouTube Playlist
+ * + BuddhistZenSynth fallback) never interrupts or reloads when users navigate between pages/tabs,
+ * while strictly honoring Chrome & iOS Safari Autoplay Policies.
  */
 export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [audio, setAudio] = useState<ZenAudioState>(() => zenAudioManager.getState());
@@ -41,6 +47,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     () => ({
       audio,
       setBgmEnabled: (enabled) => zenAudioManager.setBgmEnabled(enabled),
+      setSourceMode: (mode) => zenAudioManager.setSourceMode(mode),
+      nextTrack: () => zenAudioManager.nextTrack(),
+      previousTrack: () => zenAudioManager.previousTrack(),
+      toggleShuffle: () => zenAudioManager.toggleShuffle(),
+      clearFallbackNotice: () => zenAudioManager.clearFallbackNotice(),
       setSfxEnabled: (enabled) => zenAudioManager.setSfxEnabled(enabled),
       setAmbience: (id) => zenAudioManager.setAmbience(id),
       setBgmVolume: (vol) => zenAudioManager.setBgmVolume(vol),
@@ -62,6 +73,11 @@ export function useZenAudio(): AudioContextValue {
   return {
     audio: zenAudioManager.getState(),
     setBgmEnabled: (enabled) => zenAudioManager.setBgmEnabled(enabled),
+    setSourceMode: (mode) => zenAudioManager.setSourceMode(mode),
+    nextTrack: () => zenAudioManager.nextTrack(),
+    previousTrack: () => zenAudioManager.previousTrack(),
+    toggleShuffle: () => zenAudioManager.toggleShuffle(),
+    clearFallbackNotice: () => zenAudioManager.clearFallbackNotice(),
     setSfxEnabled: (enabled) => zenAudioManager.setSfxEnabled(enabled),
     setAmbience: (id) => zenAudioManager.setAmbience(id),
     setBgmVolume: (vol) => zenAudioManager.setBgmVolume(vol),

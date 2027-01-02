@@ -1,19 +1,27 @@
 /**
  * App-Root Singleton Buddhist Zen Meditation Audio & Interactive SFX Manager.
  *
- * 2-LAYER ARCHITECTURE · 0 CORS / 404 ERRORS · 100% PC / iOS SAFARI / ANDROID / SSR SAFE:
- * - 4 curated Buddhist Zen meditation spaces:
- *     1) `chuong_chua`     — Chuông Chùa & Thiền Trà (deep Đại Hồng Chung temple bell + warm pentatonic drone)
- *     2) `chuong_xoay`     — Chuông Xoay Tĩnh Tâm (Tibetan singing bowl harmonics + Om warm beating resonance)
- *     3) `hoi_tho_hoa_sen` — Hơi Thở Hoa Sen (crystalline khánh chimes + soft filtered zen breeze)
- *     4) `co_cam_thien`    — Cổ Cầm Thiền Định (slow contemplative guqin pentatonic phrasing)
- * - Layer 1 (Optional Local Audio Files): supports drop-in `.opus` / `.mp3` assets in `public/audio/`
- *   with `preload="none"`, seamless loop, and 1.2s fade-in/fade-out when enabled; falls back instantaneously
- *   to Layer 2 if any file is absent or blocked.
- * - Layer 2 (`BuddhistZenSynth` — Pure Web Audio API): default zero-dependency, warm, non-clipping engine
- *   with 1.2s fade-in, 0.5s fade-out, Autoplay-policy-compliant `AudioContext.resume()` after user gesture,
- *   Sleep Timer (`15p / 30p / 60p / Tắt`), and complete `localStorage` persistence.
+ * 3-LAYER HYBRID ARCHITECTURE · 0 KB INITIAL LOAD · 100% PC / iOS SAFARI / ANDROID / SSR SAFE:
+ * - Primary Source (`youtube`): Lazy-loaded YouTube IFrame Player API streaming the curated
+ *   Buddhist Zen Playlist (`PLwonzR5OvCnoiImKO9TPhwGnk3qf0TNPG`). Loads 0 KB of YouTube script
+ *   until the user first taps Play; provides Play/Pause, Prev/Next, Shuffle, Track Title, Volume & Sleep Timer.
+ * - Fallback & Local Source (`local_synth` — `BuddhistZenSynth` pure Web Audio API):
+ *   4 curated Buddhist Zen meditation spaces (Chuông Chùa, Chuông Xoay, Hơi Thở Hoa Sen, Cổ Cầm Thiền Định).
+ *   Activates instantaneously if the user selects local mode or if YouTube is offline/blocked/errors.
  */
+
+import {
+  YOUTUBE_ZEN_PLAYLIST_ID,
+  YOUTUBE_ZEN_PLAYLIST_URL,
+  YouTubeAudioEngine,
+  canMountYouTubeIframe,
+  hasYouTubeApiScript,
+  type YouTubeFallbackReason,
+} from './youtubeAudioEngine';
+
+export { YOUTUBE_ZEN_PLAYLIST_ID, YOUTUBE_ZEN_PLAYLIST_URL, hasYouTubeApiScript };
+
+export type AudioSourceMode = 'youtube' | 'local_synth';
 
 export type ZenAmbienceId =
   | 'chuong_chua'
@@ -37,7 +45,13 @@ export interface ZenAudioState {
   pendingResume: boolean;
   audioSupported: boolean;
   preloadMode: 'none';
-  activeLayer: 'synth' | 'local';
+  sourceMode: AudioSourceMode;
+  activeLayer: 'youtube' | 'synth' | 'local';
+  playlistId: string;
+  currentTrackTitle: string;
+  shuffle: boolean;
+  youtubeLoading: boolean;
+  fallbackNotice: string | null;
   sfxEnabled: boolean;
   ambience: ZenAmbienceId;
   bgmVolume: number; // 0..1
@@ -86,6 +100,7 @@ export const SLEEP_TIMER_OPTIONS: ReadonlyArray<{
 
 export const AUDIO_STORAGE_KEY = 'chudich_audio_prefs_v9';
 const LEGACY_STORAGE_KEYS = ['chudich_audio_prefs_v8', 'chudich_audio_prefs_v7'] as const;
+const DEFAULT_YOUTUBE_TITLE = 'Danh sách Nhạc Thiền Tĩnh Tâm';
 
 const FADE_IN_SEC = 1.2;
 const FADE_OUT_SEC = 0.5;
@@ -116,6 +131,10 @@ export function normalizeSleepTimerMinutes(raw: unknown): SleepTimerMinutes {
   return 0;
 }
 
+export function normalizeSourceMode(raw: unknown): AudioSourceMode {
+  return raw === 'local_synth' ? 'local_synth' : 'youtube';
+}
+
 function getAudioContextCtor(): (new () => AudioContext) | null {
   if (typeof window === 'undefined') return null;
   const ctor =
@@ -125,12 +144,19 @@ function getAudioContextCtor(): (new () => AudioContext) | null {
 }
 
 function detectAudioSupport(): boolean {
-  return getAudioContextCtor() !== null;
+  return getAudioContextCtor() !== null || canMountYouTubeIframe();
 }
 
 function loadAudioPrefs(): Pick<
   ZenAudioState,
-  'bgmEnabled' | 'sfxEnabled' | 'ambience' | 'bgmVolume' | 'sfxVolume' | 'sleepTimerMinutes'
+  | 'bgmEnabled'
+  | 'sfxEnabled'
+  | 'ambience'
+  | 'bgmVolume'
+  | 'sfxVolume'
+  | 'sleepTimerMinutes'
+  | 'sourceMode'
+  | 'shuffle'
 > {
   const defaults = {
     bgmEnabled: false,
@@ -139,6 +165,8 @@ function loadAudioPrefs(): Pick<
     bgmVolume: 0.36,
     sfxVolume: 0.45,
     sleepTimerMinutes: 0 as SleepTimerMinutes,
+    sourceMode: 'youtube' as AudioSourceMode,
+    shuffle: false,
   };
   if (typeof window === 'undefined') return defaults;
   try {
@@ -164,6 +192,8 @@ function loadAudioPrefs(): Pick<
           ? Math.max(0, Math.min(1, p.sfxVolume))
           : defaults.sfxVolume,
       sleepTimerMinutes: normalizeSleepTimerMinutes(p.sleepTimerMinutes),
+      sourceMode: normalizeSourceMode(p.sourceMode),
+      shuffle: typeof p.shuffle === 'boolean' ? p.shuffle : defaults.shuffle,
     };
   } catch {
     return defaults;
@@ -612,25 +642,44 @@ export class BuddhistZenSynth {
   }
 }
 
+function formatFallbackNotice(reason: YouTubeFallbackReason): string | null {
+  if (reason === 'unsupported_env') return null;
+  if (reason === 'offline') {
+    return 'Thiết bị đang ngoại tuyến — đã tự động chuyển sang nhạc thiền tĩnh tâm cục bộ.';
+  }
+  return 'Không thể kết nối danh sách YouTube — đã chuyển êm sang nhạc thiền tĩnh tâm cục bộ.';
+}
+
 export class ZenAudioManager {
   private state: ZenAudioState;
   private listeners = new Set<(s: ZenAudioState) => void>();
   private synth = new BuddhistZenSynth();
+  private youtube: YouTubeAudioEngine;
   private localAudioEl: HTMLAudioElement | null = null;
   private localFadeInterval: ReturnType<typeof setInterval> | null = null;
   private sleepTimerHandle: ReturnType<typeof setTimeout> | null = null;
   private gestureBound = false;
   private preferLocalFiles = false;
 
-  constructor(options?: { preferLocalFiles?: boolean }) {
+  constructor(options?: {
+    preferLocalFiles?: boolean;
+    youtubeReadyTimeoutMs?: number;
+    playlistId?: string;
+  }) {
     this.preferLocalFiles = Boolean(options?.preferLocalFiles);
     const prefs = loadAudioPrefs();
     const supported = detectAudioSupport();
+    const playlistId = options?.playlistId || YOUTUBE_ZEN_PLAYLIST_ID;
+
     this.state = {
       ...prefs,
       audioSupported: supported,
       preloadMode: 'none',
-      activeLayer: 'synth',
+      activeLayer: prefs.sourceMode === 'youtube' ? 'youtube' : 'synth',
+      playlistId,
+      currentTrackTitle: DEFAULT_YOUTUBE_TITLE,
+      youtubeLoading: false,
+      fallbackNotice: null,
       isPlaying: false,
       // Respect Autoplay Policy: if user previously enabled BGM, wait silently for first user gesture
       pendingResume: supported && prefs.bgmEnabled,
@@ -638,19 +687,56 @@ export class ZenAudioManager {
       unlocked: false,
     };
 
+    this.youtube = new YouTubeAudioEngine({
+      playlistId,
+      initialVolume: prefs.bgmVolume,
+      initialShuffle: prefs.shuffle,
+      readyTimeoutMs: options?.youtubeReadyTimeoutMs,
+      callbacks: {
+        onPlaybackStateChange: ({ isPlaying, isLoading }) => {
+          if (this.state.activeLayer !== 'youtube' && this.state.sourceMode !== 'youtube') return;
+          if (!this.state.bgmEnabled && isPlaying) return;
+          this.state = {
+            ...this.state,
+            activeLayer: 'youtube',
+            isPlaying,
+            youtubeLoading: isLoading,
+            pendingResume: false,
+            unlocked: this.state.unlocked || isPlaying,
+          };
+          this.notifyListeners();
+        },
+        onTrackTitleChange: (title) => {
+          if (!title || title === this.state.currentTrackTitle) return;
+          this.state = {
+            ...this.state,
+            currentTrackTitle: title,
+          };
+          this.notifyListeners();
+        },
+        onFallbackRequired: (reason) => {
+          if (!this.state.bgmEnabled || this.state.sourceMode !== 'youtube') return;
+          const notice = formatFallbackNotice(reason);
+          this.startSynthFallback(notice);
+        },
+      },
+    });
+
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-          this.synth.suspendIfRunning();
+          if (this.state.activeLayer === 'synth') {
+            this.synth.suspendIfRunning();
+          }
           if (this.localAudioEl && !this.localAudioEl.paused) {
             this.localAudioEl.pause();
           }
         } else if (this.state.bgmEnabled && this.state.isPlaying && this.state.unlocked) {
           if (this.state.activeLayer === 'local' && this.localAudioEl) {
             void this.localAudioEl.play().catch(() => {
-              this.startSynthFallback();
+              this.startSynthFallback(null);
             });
-          } else {
+          } else if (this.state.activeLayer === 'synth') {
             this.synth.resumeIfSuspended();
           }
         }
@@ -700,11 +786,23 @@ export class ZenAudioManager {
     };
   }
 
+  private notifyListeners() {
+    for (const fn of this.listeners) fn(this.state);
+  }
+
   private persistAndNotify() {
     if (typeof window !== 'undefined') {
       try {
-        const { bgmEnabled, sfxEnabled, ambience, bgmVolume, sfxVolume, sleepTimerMinutes } =
-          this.state;
+        const {
+          bgmEnabled,
+          sfxEnabled,
+          ambience,
+          bgmVolume,
+          sfxVolume,
+          sleepTimerMinutes,
+          sourceMode,
+          shuffle,
+        } = this.state;
         localStorage.setItem(
           AUDIO_STORAGE_KEY,
           JSON.stringify({
@@ -714,13 +812,15 @@ export class ZenAudioManager {
             bgmVolume,
             sfxVolume,
             sleepTimerMinutes,
+            sourceMode,
+            shuffle,
           }),
         );
       } catch {
         // ignore quota/private mode errors
       }
     }
-    for (const fn of this.listeners) fn(this.state);
+    this.notifyListeners();
   }
 
   private stopLocalAudio(smooth = true) {
@@ -762,6 +862,7 @@ export class ZenAudioManager {
   private startLocalAudioLayer(track: ZenAmbienceTrack): boolean {
     if (typeof window === 'undefined' || typeof Audio === 'undefined') return false;
     try {
+      this.youtube.pause();
       this.stopLocalAudio(false);
       this.synth.stop(true);
       const audio = new Audio();
@@ -774,7 +875,7 @@ export class ZenAudioManager {
       const onError = () => {
         if (this.localAudioEl === audio && this.state.bgmEnabled) {
           this.stopLocalAudio(false);
-          this.startSynthFallback();
+          this.startSynthFallback(null);
         }
       };
       audio.addEventListener('error', onError, { once: true });
@@ -805,6 +906,7 @@ export class ZenAudioManager {
         ...this.state,
         activeLayer: 'local',
         isPlaying: true,
+        youtubeLoading: false,
         pendingResume: false,
         unlocked: true,
       };
@@ -816,14 +918,18 @@ export class ZenAudioManager {
     }
   }
 
-  private startSynthFallback() {
+  private startSynthFallback(notice: string | null = null) {
+    this.youtube.pause();
+    this.stopLocalAudio(false);
     const started = this.synth.start(this.state.ambience, this.state.bgmVolume);
     if (!started) {
       this.state = {
         ...this.state,
         audioSupported: detectAudioSupport(),
         isPlaying: false,
+        youtubeLoading: false,
         pendingResume: false,
+        fallbackNotice: notice,
       };
       this.persistAndNotify();
       return;
@@ -833,20 +939,53 @@ export class ZenAudioManager {
       audioSupported: true,
       activeLayer: 'synth',
       isPlaying: true,
+      youtubeLoading: false,
       pendingResume: false,
+      fallbackNotice: notice,
       unlocked: true,
     };
     this.armSleepTimerIfConfigured();
     this.persistAndNotify();
   }
 
+  private startYouTubeLayer() {
+    this.stopLocalAudio(true);
+    this.synth.stop(true);
+    this.youtube.setVolume(this.state.bgmVolume);
+    this.youtube.setShuffle(this.state.shuffle);
+
+    if (!canMountYouTubeIframe()) {
+      this.startSynthFallback(null);
+      return;
+    }
+
+    this.state = {
+      ...this.state,
+      audioSupported: true,
+      activeLayer: 'youtube',
+      youtubeLoading: !this.youtube.isLoaded(),
+      fallbackNotice: null,
+      pendingResume: false,
+      unlocked: true,
+    };
+    this.armSleepTimerIfConfigured();
+    this.persistAndNotify();
+
+    // Invokes lazy-load of YouTube IFrame API on first play (0 KB loaded beforehand)
+    this.youtube.play();
+  }
+
   private startPlayback() {
+    if (this.state.sourceMode === 'youtube') {
+      this.startYouTubeLayer();
+      return;
+    }
     if (this.preferLocalFiles) {
       const track =
         ZEN_AMBIENCE_LIST.find((t) => t.id === this.state.ambience) ?? ZEN_AMBIENCE_LIST[0];
       if (this.startLocalAudioLayer(track)) return;
     }
-    this.startSynthFallback();
+    this.startSynthFallback(null);
   }
 
   private clearSleepTimerHandle() {
@@ -869,12 +1008,14 @@ export class ZenAudioManager {
     this.state = { ...this.state, sleepTimerEndsAt: Date.now() + ms };
     this.sleepTimerHandle = setTimeout(() => {
       this.sleepTimerHandle = null;
+      this.youtube.pause();
       this.stopLocalAudio(true);
       this.synth.stop(true);
       this.state = {
         ...this.state,
         bgmEnabled: false,
         isPlaying: false,
+        youtubeLoading: false,
         pendingResume: false,
         sleepTimerMinutes: 0,
         sleepTimerEndsAt: null,
@@ -884,7 +1025,6 @@ export class ZenAudioManager {
   }
 
   setBgmEnabled(enabled: boolean) {
-    // Re-check support dynamically (helpful in tests or browsers enabling Web Audio)
     const supported = detectAudioSupport();
     if (!supported && enabled) {
       this.state = {
@@ -892,6 +1032,7 @@ export class ZenAudioManager {
         audioSupported: false,
         bgmEnabled: false,
         isPlaying: false,
+        youtubeLoading: false,
         pendingResume: false,
       };
       this.persistAndNotify();
@@ -904,16 +1045,76 @@ export class ZenAudioManager {
       bgmEnabled: enabled,
       pendingResume: false,
       isPlaying: enabled ? this.state.isPlaying : false,
+      youtubeLoading: enabled ? this.state.youtubeLoading : false,
     };
 
     if (enabled) {
       this.startPlayback();
     } else {
       this.clearSleepTimerHandle();
+      this.youtube.pause();
       this.stopLocalAudio(true);
       this.synth.stop(true);
       this.state = { ...this.state, sleepTimerEndsAt: null };
       this.persistAndNotify();
+    }
+  }
+
+  setSourceMode(mode: AudioSourceMode) {
+    const normalized = normalizeSourceMode(mode);
+    const wasEnabled = this.state.bgmEnabled;
+    this.state = {
+      ...this.state,
+      sourceMode: normalized,
+      fallbackNotice: null,
+      activeLayer: normalized === 'youtube' ? 'youtube' : 'synth',
+    };
+    if (wasEnabled && detectAudioSupport()) {
+      this.startPlayback();
+    } else {
+      this.persistAndNotify();
+    }
+  }
+
+  nextTrack() {
+    if (this.state.activeLayer === 'youtube' && this.state.sourceMode === 'youtube') {
+      if (!this.state.bgmEnabled) {
+        this.setBgmEnabled(true);
+        return;
+      }
+      this.youtube.nextTrack();
+      return;
+    }
+    const curIdx = ZEN_AMBIENCE_LIST.findIndex((t) => t.id === this.state.ambience);
+    const nextIdx = (curIdx + 1) % ZEN_AMBIENCE_LIST.length;
+    this.setAmbience(ZEN_AMBIENCE_LIST[nextIdx].id);
+  }
+
+  previousTrack() {
+    if (this.state.activeLayer === 'youtube' && this.state.sourceMode === 'youtube') {
+      if (!this.state.bgmEnabled) {
+        this.setBgmEnabled(true);
+        return;
+      }
+      this.youtube.previousTrack();
+      return;
+    }
+    const curIdx = ZEN_AMBIENCE_LIST.findIndex((t) => t.id === this.state.ambience);
+    const prevIdx = (curIdx - 1 + ZEN_AMBIENCE_LIST.length) % ZEN_AMBIENCE_LIST.length;
+    this.setAmbience(ZEN_AMBIENCE_LIST[prevIdx].id);
+  }
+
+  toggleShuffle() {
+    const next = !this.state.shuffle;
+    this.state = { ...this.state, shuffle: next };
+    this.youtube.setShuffle(next);
+    this.persistAndNotify();
+  }
+
+  clearFallbackNotice() {
+    if (this.state.fallbackNotice !== null) {
+      this.state = { ...this.state, fallbackNotice: null };
+      this.notifyListeners();
     }
   }
 
@@ -925,7 +1126,12 @@ export class ZenAudioManager {
 
   setAmbience(ambience: ZenAmbienceId) {
     const normalized = normalizeAmbienceId(ambience);
-    this.state = { ...this.state, ambience: normalized };
+    this.state = {
+      ...this.state,
+      ambience: normalized,
+      sourceMode: 'local_synth',
+      fallbackNotice: null,
+    };
     if (this.state.bgmEnabled && detectAudioSupport()) {
       this.startPlayback();
     } else {
@@ -936,10 +1142,11 @@ export class ZenAudioManager {
   setBgmVolume(vol: number) {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.36));
     this.state = { ...this.state, bgmVolume: clamped };
+    this.youtube.setVolume(clamped);
     if (this.state.bgmEnabled && this.state.isPlaying) {
       if (this.state.activeLayer === 'local' && this.localAudioEl) {
         this.localAudioEl.volume = clamped;
-      } else {
+      } else if (this.state.activeLayer === 'synth') {
         this.synth.setVolume(clamped);
       }
     }
@@ -964,8 +1171,15 @@ export class ZenAudioManager {
   }
 
   playSfx(kind: SfxKind) {
-    if (!this.state.sfxEnabled || !detectAudioSupport()) return;
+    if (!this.state.sfxEnabled || getAudioContextCtor() === null) return;
     this.synth.playSfx(kind, this.state.sfxVolume);
+  }
+
+  destroy() {
+    this.clearSleepTimerHandle();
+    this.youtube.destroy();
+    this.stopLocalAudio(false);
+    this.synth.stop(false);
   }
 }
 
