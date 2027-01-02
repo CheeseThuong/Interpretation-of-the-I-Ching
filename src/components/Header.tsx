@@ -8,7 +8,6 @@ import {
   Landmark,
   Menu,
   Moon,
-  Sparkles,
   Sun,
   Type,
 } from 'lucide-react';
@@ -54,6 +53,24 @@ const COMPACT_NAV_LABELS: Partial<Record<TabType, string>> = {
   tarot: 'Tarot',
 };
 
+/** Traditional I-Ching Trigram (Quẻ Ly ☲) icon for Kinh Dịch tab */
+const KinhDichTrigramIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    aria-hidden="true"
+    className={className}
+  >
+    <line x1="4" y1="6.5" x2="20" y2="6.5" />
+    <line x1="4" y1="12" x2="10" y2="12" />
+    <line x1="14" y1="12" x2="20" y2="12" />
+    <line x1="4" y1="17.5" x2="20" y2="17.5" />
+  </svg>
+);
+
 const MOBILE_BOTTOM_TABS: ReadonlyArray<{
   id: TabType;
   label: string;
@@ -61,8 +78,8 @@ const MOBILE_BOTTOM_TABS: ReadonlyArray<{
 }> = [
   { id: 'home', label: 'Trang chủ', Icon: Home },
   { id: 'tuvi', label: 'Tử Vi', Icon: Landmark },
-  { id: 'kinhdich', label: 'Kinh Dịch', Icon: Compass },
-  { id: 'tienich', label: 'Phong Thủy', Icon: Sparkles },
+  { id: 'kinhdich', label: 'Kinh Dịch', Icon: KinhDichTrigramIcon },
+  { id: 'tienich', label: 'Phong Thủy', Icon: Compass },
   { id: 'library', label: 'Cổ Thư', Icon: BookOpen },
 ];
 

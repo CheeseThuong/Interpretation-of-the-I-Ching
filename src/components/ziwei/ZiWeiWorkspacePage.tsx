@@ -808,15 +808,18 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 </button>
               </div>
 
-              {/* Center: Single Unified Temporal Control (Year + Lunar Month + Today) */}
-              <div className="toolbar-scroll-x order-3 w-full items-center gap-1.5 sm:order-2 sm:w-auto sm:justify-center">
-                <div className="inline-flex shrink-0 items-center rounded-lg border border-border bg-card">
+              {/* Center: Single Unified Temporal Control (2 spacious rows on narrow Mobile to prevent clipping; 1 row on sm+) */}
+              <div
+                data-testid="ziwei-temporal-controls"
+                className="order-3 flex w-full flex-col gap-1.5 sm:order-2 sm:w-auto sm:flex-row sm:flex-nowrap sm:items-center sm:justify-center"
+              >
+                <div className="flex w-full items-center justify-between rounded-lg border border-border bg-card sm:inline-flex sm:w-auto sm:shrink-0">
                   <button
                     type="button"
                     onClick={() => updateTargetYear(-1)}
                     aria-label="Lùi 1 năm xem hạn"
                     title="Lùi 1 năm ([)"
-                    className="inline-flex min-h-[38px] min-w-[36px] items-center justify-center rounded-l-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
+                    className="inline-flex min-h-[38px] min-w-[40px] shrink-0 items-center justify-center rounded-l-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
                   >
                     ←
                   </button>
@@ -824,7 +827,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                     aria-label="Chọn bất kỳ năm xem hạn"
                     value={activeChart.annualLayer.targetYear}
                     onChange={(e) => setExactTargetYear(Number(e.target.value))}
-                    className="min-h-[38px] w-auto cursor-pointer border-0 bg-transparent px-1.5 py-0 text-base font-bold text-primary outline-none sm:min-h-[34px] sm:text-xs"
+                    className="min-h-[38px] min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-1.5 py-0 text-center text-base font-bold text-primary outline-none sm:min-h-[34px] sm:flex-initial sm:text-left sm:text-xs"
                   >
                     {Array.from(
                       { length: lifespanBounds.maxYear - lifespanBounds.minYear + 1 },
@@ -843,42 +846,44 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                     onClick={() => updateTargetYear(1)}
                     aria-label="Tiến 1 năm xem hạn"
                     title="Tiến 1 năm (])"
-                    className="inline-flex min-h-[38px] min-w-[36px] items-center justify-center rounded-r-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
+                    className="inline-flex min-h-[38px] min-w-[40px] shrink-0 items-center justify-center rounded-r-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
                   >
                     →
                   </button>
                 </div>
 
-                <select
-                  aria-label="Chọn Tháng Âm lịch xem hạn"
-                  value={activeChart.annualLayer.targetLunarMonth}
-                  onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
-                  className="min-h-[38px] w-auto shrink-0 cursor-pointer rounded-lg border border-border bg-card px-2 py-0 text-base font-semibold text-foreground sm:min-h-[34px] sm:text-xs"
-                >
-                  {Array.from({ length: 12 }, (_, idx) => {
-                    const m = idx + 1;
-                    const branchIdx = (m + 1) % 12;
-                    const pillar = getMonthPillarFromBranch(
-                      activeChart.annualLayer.yearPillar.stemIdx,
-                      branchIdx,
-                    );
-                    return (
-                      <option key={m} value={m} className="bg-card text-foreground">
-                        Th{m} ÂL · {pillar.label}
-                      </option>
-                    );
-                  })}
-                </select>
+                <div className="flex w-full items-center gap-1.5 sm:w-auto sm:shrink-0">
+                  <select
+                    aria-label="Chọn Tháng Âm lịch xem hạn"
+                    value={activeChart.annualLayer.targetLunarMonth}
+                    onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
+                    className="min-h-[38px] min-w-0 flex-1 cursor-pointer rounded-lg border border-border bg-card px-2 py-0 text-base font-semibold text-foreground sm:min-h-[34px] sm:w-auto sm:flex-initial sm:text-xs"
+                  >
+                    {Array.from({ length: 12 }, (_, idx) => {
+                      const m = idx + 1;
+                      const branchIdx = (m + 1) % 12;
+                      const pillar = getMonthPillarFromBranch(
+                        activeChart.annualLayer.yearPillar.stemIdx,
+                        branchIdx,
+                      );
+                      return (
+                        <option key={m} value={m} className="bg-card text-foreground">
+                          Th{m} ÂL · {pillar.label}
+                        </option>
+                      );
+                    })}
+                  </select>
 
-                <button
-                  type="button"
-                  onClick={jumpToToday}
-                  title="Quay về Năm & Tháng hiện tại (T)"
-                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent/65 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground sm:min-h-[34px]"
-                >
-                  <RotateCcw className="size-3" />
-                  <span>Hôm nay</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={jumpToToday}
+                    title="Quay về Năm & Tháng hiện tại (T)"
+                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent/65 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground sm:min-h-[34px]"
+                  >
+                    <RotateCcw className="size-3" />
+                    <span>Hôm nay</span>
+                  </button>
+                </div>
               </div>
 
               {/* Right: Consolidated [Hiển thị & Tùy chọn] Popover + [Xuất & In] Dropdown + Desktop Expand */}
