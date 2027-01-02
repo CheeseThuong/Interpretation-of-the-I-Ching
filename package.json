@@ -20,7 +20,8 @@
     "rag:ingest": "node scripts/rag-cli.mjs ingest --all",
     "rag:validate": "node scripts/rag-cli.mjs validate",
     "rag:coverage": "node scripts/rag-cli.mjs coverage",
-    "rag:benchmark": "node scripts/rag-benchmark.mjs"
+    "rag:benchmark": "node scripts/rag-benchmark.mjs",
+    "admin:reset-password": "node scripts/admin-reset-password.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

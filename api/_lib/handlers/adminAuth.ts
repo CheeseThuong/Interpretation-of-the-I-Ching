@@ -17,8 +17,7 @@ import {
 
 const SESSION_COOKIE = 'cdtv_admin_session';
 const SESSION_TTL_SEC = 60 * 60 * 8; // 8 hours
-// Pre-computed SHA-256 hash of server-side bootstrap default (never stored in client bundle)
-const BOOTSTRAP_PASS_SHA256 = '6349788b263051031e53c07213e5d752748b116f98ef7f86441c1374ef129150';
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
 
 function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value, 'utf-8').digest('hex');
@@ -32,8 +31,7 @@ function isHttpsRequest(req: IncomingMessage): boolean {
 
 async function getAuthConfig(): Promise<{
   username: string;
-  passwordHashOrPlain: string;
-  isHashed: boolean;
+  passwordHash: string | null;
   hmacSecret: string;
 }> {
   let gcUser: string | undefined;
@@ -48,7 +46,7 @@ async function getAuthConfig(): Promise<{
         client.get<string>('admin_password', { consistentRead: true }).catch(() => undefined),
       ]);
       if (typeof u === 'string' && u.trim()) gcUser = u.trim();
-      if (typeof p === 'string' && p.length >= 6) gcPass = p;
+      if (typeof p === 'string' && p.trim().length >= 6) gcPass = p.trim();
     } catch {
       // Fallback cleanly to server env
     }
@@ -60,25 +58,30 @@ async function getAuthConfig(): Promise<{
 
   if (configuredPass) {
     if (configuredPass.startsWith('sha256:')) {
+      const digest = configuredPass.slice('sha256:'.length).trim().toLowerCase();
+      if (SHA256_HEX_RE.test(digest)) {
+        return {
+          username,
+          passwordHash: digest,
+          hmacSecret,
+        };
+      }
       return {
         username,
-        passwordHashOrPlain: configuredPass.slice('sha256:'.length).trim().toLowerCase(),
-        isHashed: true,
+        passwordHash: null,
         hmacSecret,
       };
     }
     return {
       username,
-      passwordHashOrPlain: sha256Hex(configuredPass),
-      isHashed: true,
+      passwordHash: sha256Hex(configuredPass),
       hmacSecret,
     };
   }
 
   return {
     username,
-    passwordHashOrPlain: BOOTSTRAP_PASS_SHA256,
-    isHashed: true,
+    passwordHash: null,
     hmacSecret,
   };
 }
@@ -202,10 +205,20 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
     const inputUser = typeof body.username === 'string' ? body.username.trim().slice(0, 80) : '';
     const inputPass = typeof body.password === 'string' ? body.password.slice(0, 160) : '';
-    const { username, passwordHashOrPlain, hmacSecret } = await getAuthConfig();
+    const { username, passwordHash, hmacSecret } = await getAuthConfig();
+
+    if (!passwordHash) {
+      sendSecureJson(res, 503, {
+        ok: false,
+        authenticated: false,
+        error:
+          'Mật khẩu quản trị chưa được cấu hình trên máy chủ. Hãy cài biến môi trường ADMIN_PASSWORD trên Vercel Dashboard (hoặc chạy npm run admin:reset-password ở máy cục bộ).',
+      });
+      return;
+    }
 
     const userMatches = safeTimingEqual(inputUser, username);
-    const passMatches = safeTimingEqual(sha256Hex(inputPass), passwordHashOrPlain);
+    const passMatches = safeTimingEqual(sha256Hex(inputPass), passwordHash);
 
     if (!userMatches || !passMatches) {
       const failState = await checkSlidingWindowLimit({

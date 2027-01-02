@@ -577,8 +577,11 @@ export async function verifyTurnstileToken(
   }
 }
 
+const EPHEMERAL_RUNTIME_SECRET = crypto.randomBytes(32).toString('hex');
+
 /**
- * Resolves the server-side HMAC / Encryption key exclusively from server env variables.
+ * Resolves the server-side HMAC / Encryption key exclusively from server env variables
+ * (never a hardcoded static literal in source code).
  */
 export function getServerSigningSecret(): string {
   const envSecret = (
@@ -588,13 +591,14 @@ export function getServerSigningSecret(): string {
   ).trim();
   if (envSecret.length >= 16) return envSecret;
 
-  // Deterministic fallback derived from private server-only Vercel/Global Config env when
-  // user hasn't explicitly configured ADMIN_SESSION_SECRET yet (never exposed to client).
+  // Derive deterministically from private server-only env when configured so cookies survive
+  // stateless cold starts; otherwise fall back to a per-process CSPRNG ephemeral secret.
   const fallbackSeed =
     process.env.GLOBAL_CONFIG ||
     process.env.EDGE_CONFIG ||
+    process.env.ADMIN_PASSWORD ||
     process.env.VERCEL_PROJECT_ID ||
-    'chudich-thuvien-server-only-key-v2';
+    EPHEMERAL_RUNTIME_SECRET;
   return crypto.createHash('sha256').update(fallbackSeed, 'utf-8').digest('hex');
 }
 
