@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   zenAudioManager,
   type SfxKind,
+  type SleepTimerMinutes,
   type ZenAmbienceId,
   type ZenAudioState,
 } from '@/lib/audio/zenAudioManager';
@@ -13,13 +14,14 @@ interface AudioContextValue {
   setAmbience: (id: ZenAmbienceId) => void;
   setBgmVolume: (vol: number) => void;
   setSfxVolume: (vol: number) => void;
+  setSleepTimer: (minutes: SleepTimerMinutes) => void;
   playSfx: (kind: SfxKind) => void;
 }
 
 const AudioContext = createContext<AudioContextValue | null>(null);
 
 /**
- * Mounted once at App Root (`App.tsx`) so ambient music never interrupts
+ * Mounted once at App Root (`App.tsx`) so Buddhist Zen meditation audio never interrupts
  * or reloads when users navigate between pages/tabs, while strictly honoring
  * Chrome & iOS Safari Autoplay Policies.
  */
@@ -35,15 +37,19 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
-  const value: AudioContextValue = {
-    audio,
-    setBgmEnabled: (enabled) => zenAudioManager.setBgmEnabled(enabled),
-    setSfxEnabled: (enabled) => zenAudioManager.setSfxEnabled(enabled),
-    setAmbience: (id) => zenAudioManager.setAmbience(id),
-    setBgmVolume: (vol) => zenAudioManager.setBgmVolume(vol),
-    setSfxVolume: (vol) => zenAudioManager.setSfxVolume(vol),
-    playSfx: (kind) => zenAudioManager.playSfx(kind),
-  };
+  const value = useMemo<AudioContextValue>(
+    () => ({
+      audio,
+      setBgmEnabled: (enabled) => zenAudioManager.setBgmEnabled(enabled),
+      setSfxEnabled: (enabled) => zenAudioManager.setSfxEnabled(enabled),
+      setAmbience: (id) => zenAudioManager.setAmbience(id),
+      setBgmVolume: (vol) => zenAudioManager.setBgmVolume(vol),
+      setSfxVolume: (vol) => zenAudioManager.setSfxVolume(vol),
+      setSleepTimer: (minutes) => zenAudioManager.setSleepTimer(minutes),
+      playSfx: (kind) => zenAudioManager.playSfx(kind),
+    }),
+    [audio],
+  );
 
   return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
 };
@@ -60,6 +66,7 @@ export function useZenAudio(): AudioContextValue {
     setAmbience: (id) => zenAudioManager.setAmbience(id),
     setBgmVolume: (vol) => zenAudioManager.setBgmVolume(vol),
     setSfxVolume: (vol) => zenAudioManager.setSfxVolume(vol),
+    setSleepTimer: (minutes) => zenAudioManager.setSleepTimer(minutes),
     playSfx: (kind) => zenAudioManager.playSfx(kind),
   };
 }

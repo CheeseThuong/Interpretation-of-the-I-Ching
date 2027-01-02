@@ -214,7 +214,7 @@ interface FlyingStarSvgOverlayProps {
   className?: string;
 }
 
-export const FlyingStarSvgOverlay: React.FC<FlyingStarSvgOverlayProps> = ({
+export const FlyingStarSvgOverlay: React.FC<FlyingStarSvgOverlayProps> = React.memo(({
   chart,
   sourcePalaceKey,
   className,
@@ -396,7 +396,8 @@ export const FlyingStarSvgOverlay: React.FC<FlyingStarSvgOverlayProps> = ({
       })}
     </svg>
   );
-};
+});
+FlyingStarSvgOverlay.displayName = 'FlyingStarSvgOverlay';
 
 interface FlyingStarLegendBarProps {
   chart: ZiWeiChart;
@@ -404,7 +405,7 @@ interface FlyingStarLegendBarProps {
   onSelectPalace?: (key: PalaceKey) => void;
 }
 
-export const FlyingStarLegendBar: React.FC<FlyingStarLegendBarProps> = ({
+export const FlyingStarLegendBar: React.FC<FlyingStarLegendBarProps> = React.memo(({
   chart,
   sourcePalaceKey,
   onSelectPalace,
@@ -442,7 +443,7 @@ export const FlyingStarLegendBar: React.FC<FlyingStarLegendBarProps> = ({
             type="button"
             onClick={() => onSelectPalace?.(arrow.targetPalaceKey)}
             className={cn(
-              'group flex flex-col items-start rounded-lg border px-2.5 py-2 text-left transition-all hover:shadow-xs',
+              'group flex min-h-[44px] flex-col items-start rounded-lg border px-2.5 py-2 text-left transition-[transform,opacity] duration-150 hover:-translate-y-0.5 motion-reduce:transform-none',
               arrow.badgeClass,
             )}
           >
@@ -476,6 +477,8 @@ export const FlyingStarLegendBar: React.FC<FlyingStarLegendBarProps> = ({
       </div>
     </div>
   );
-};
+});
+FlyingStarLegendBar.displayName = 'FlyingStarLegendBar';
 
 export default FlyingStarSvgOverlay;
+

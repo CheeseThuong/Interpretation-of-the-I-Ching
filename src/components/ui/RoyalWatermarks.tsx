@@ -2,60 +2,38 @@ import React, { memo, useId } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * South Asian Ancient Royal SVG Vector Watermarks (Mandala, Stylized Lotus, Filigree, Jali Lattice).
+ * Subtle Hidden Royal Heritage & Buddhist Zen SVG Vector Watermarks
+ * (Jali / Hồi Văn + Lotus Filigree Backdrop, 12-Petal Lotus Mandala, Tường Vân Auspicious Clouds, Card Corner Filigree).
  *
  * Design & Performance rules:
- * - Strict opacity 4%–6% so text legibility is never compromised in Light or Dark mode.
- * - Pure inline SVG using semantic `currentColor`, `pointer-events-none`, `aria-hidden="true"`, zero external assets.
- * - Reuses `<defs>` / `<use>` and isolates repaints with CSS `contain: layout paint` + `React.memo`.
+ * - Strict opacity 3.5%–6.5% so WCAG AA+ text contrast is never compromised in Light or Dark mode.
+ * - Page-level repeating pattern uses pure CSS data-URI SVG (`.royal-jali-lattice`) -> 0 extra SVG DOM nodes, 60fps scroll.
+ * - Focal watermarks reuse `<defs>` / `<use>` and isolate repaints via `contain: layout paint` + `React.memo`.
+ * - Print & PNG-export safe (`print:hidden`, `watermark-layer`, `data-export-ignore="true"`), honors `prefers-reduced-motion`.
  */
 
 const OUTER_PETAL_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330] as const;
 const INNER_PETAL_ANGLES = [15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345] as const;
 
-/** Page-level geometric Jali lattice backdrop mounted once at App Root. */
+/**
+ * Page-level geometric Jali / Hồi Văn + Stylized Lotus filigree backdrop mounted once at App Root.
+ * Rendered as a pure CSS data-URI SVG pattern (`.royal-jali-lattice`) for zero DOM overhead and 60fps scrolling.
+ */
 export const RoyalPageBackdropWatermark: React.FC = memo(() => (
   <div
     aria-hidden="true"
+    data-export-ignore="true"
     style={{ contain: 'layout paint' }}
-    className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none text-gold opacity-[0.045] dark:opacity-[0.055]"
-  >
-    <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <pattern
-          id="royal-jali-lattice"
-          width="96"
-          height="96"
-          patternUnits="userSpaceOnUse"
-        >
-          {/* Traditional octagonal Jali arch lattice */}
-          <path
-            d="M48 4 L64 20 L88 20 L88 44 L92 48 L88 52 L88 76 L64 76 L48 92 L32 76 L8 76 L8 52 L4 48 L8 44 L8 20 L32 20 Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="0.75"
-          />
-          <circle cx="48" cy="48" r="14" fill="none" stroke="currentColor" strokeWidth="0.65" />
-          <path
-            d="M48 34 C52 40 56 44 62 48 C56 52 52 56 48 62 C44 56 40 52 34 48 C40 44 44 40 48 34 Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="0.65"
-          />
-          <circle cx="0" cy="0" r="8" fill="none" stroke="currentColor" strokeWidth="0.55" />
-          <circle cx="96" cy="0" r="8" fill="none" stroke="currentColor" strokeWidth="0.55" />
-          <circle cx="0" cy="96" r="8" fill="none" stroke="currentColor" strokeWidth="0.55" />
-          <circle cx="96" cy="96" r="8" fill="none" stroke="currentColor" strokeWidth="0.55" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#royal-jali-lattice)" />
-    </svg>
-  </div>
+    className="watermark-layer royal-jali-lattice pointer-events-none fixed inset-0 z-0 overflow-hidden select-none print:hidden"
+  />
 ));
 RoyalPageBackdropWatermark.displayName = 'RoyalPageBackdropWatermark';
 
-/** Symmetric 12-petal Royal Mandala + Stylized Lotus centered behind the ZiWei Thiên Bàn panel. */
-export const ThienBanMandalaWatermark: React.FC<{ className?: string }> = memo(({ className }) => {
+/** Symmetric 12-petal Lotus Mandala centered behind the ZiWei Thiên Bàn panel or Hero focal zones. */
+export const ThienBanMandalaWatermark: React.FC<{
+  className?: string;
+  animate?: boolean;
+}> = memo(({ className, animate = true }) => {
   const uid = useId();
   const outerPetalId = `${uid}-outer-petal`;
   const innerPetalId = `${uid}-inner-petal`;
@@ -63,10 +41,12 @@ export const ThienBanMandalaWatermark: React.FC<{ className?: string }> = memo((
   return (
     <svg
       aria-hidden="true"
+      data-export-ignore="true"
       viewBox="0 0 320 320"
       style={{ contain: 'layout paint' }}
       className={cn(
-        'pointer-events-none absolute top-1/2 left-1/2 h-[88%] w-[88%] max-w-[340px] -translate-x-1/2 -translate-y-1/2 select-none text-gold opacity-[0.055] dark:opacity-[0.06]',
+        'watermark-layer pointer-events-none absolute top-1/2 left-1/2 h-[88%] w-[88%] max-w-[340px] -translate-x-1/2 -translate-y-1/2 select-none text-gold opacity-[0.055] dark:opacity-[0.065] print:hidden',
+        animate && 'mandala-zen-motion',
         className,
       )}
     >
@@ -122,7 +102,83 @@ export const ThienBanMandalaWatermark: React.FC<{ className?: string }> = memo((
 });
 ThienBanMandalaWatermark.displayName = 'ThienBanMandalaWatermark';
 
-/** Delicate corner Filigree + Lotus flourish for editorial cards (opacity 5%, pointer-events-none). */
+/**
+ * Tường Vân (Auspicious Clouds) & Zen Lotus corner watermark for Hero, Thiên Bàn and Reading Sections.
+ * Opacity 4.5%–6.5%, pointer-events-none, zero contrast interference.
+ */
+export const TuongVanCornerWatermark: React.FC<{
+  position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  className?: string;
+}> = memo(({ position = 'bottom-right', className }) => {
+  const posClass =
+    position === 'top-left'
+      ? 'top-0 left-0'
+      : position === 'top-right'
+        ? 'top-0 right-0 -scale-x-100'
+        : position === 'bottom-left'
+          ? 'bottom-0 left-0 -scale-y-100'
+          : 'bottom-0 right-0 -scale-x-100 -scale-y-100';
+
+  return (
+    <svg
+      aria-hidden="true"
+      data-export-ignore="true"
+      viewBox="0 0 220 140"
+      style={{ contain: 'layout paint' }}
+      className={cn(
+        'watermark-layer pointer-events-none absolute w-48 sm:w-56 select-none text-gold opacity-[0.05] dark:opacity-[0.065] print:hidden',
+        posClass,
+        className,
+      )}
+    >
+      {/* Flowing Tường Vân (Traditional Auspicious Cloud) ribbons */}
+      <path
+        d="M8 22 C36 22 44 6 68 12 C86 16 90 36 74 44 C60 51 44 41 48 29 C51 20 62 19 66 26"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16 48 C48 48 64 26 98 30 C124 33 136 56 116 68 C100 78 78 68 82 54 C85 43 99 42 104 51"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinecap="round"
+      />
+      <path
+        d="M126 42 C148 34 176 42 188 60 C197 74 188 94 170 96 C155 98 146 86 152 76 C157 68 168 69 170 77"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.05"
+        strokeLinecap="round"
+      />
+      {/* Accompanying subtle lotus blossom */}
+      <path
+        d="M42 74 C49 88 49 102 42 114 C35 102 35 88 42 74 Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
+      <path
+        d="M42 82 C54 90 60 100 62 112 C51 110 45 104 42 96 M42 82 C30 90 24 100 22 112 C33 110 39 104 42 96"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="0.9"
+      />
+      <path
+        d="M14 118 Q64 112 126 122 T208 112"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="0.8"
+        strokeDasharray="4 4"
+      />
+    </svg>
+  );
+});
+TuongVanCornerWatermark.displayName = 'TuongVanCornerWatermark';
+
+/** Delicate corner Filigree + Lotus flourish for editorial cards (opacity 5%–6%, pointer-events-none). */
 export const RoyalCornerFiligree: React.FC<{
   position?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left';
   className?: string;
@@ -139,10 +195,11 @@ export const RoyalCornerFiligree: React.FC<{
   return (
     <svg
       aria-hidden="true"
+      data-export-ignore="true"
       viewBox="0 0 120 120"
       style={{ contain: 'layout paint' }}
       className={cn(
-        'pointer-events-none absolute size-24 select-none text-gold opacity-[0.055] dark:opacity-[0.06]',
+        'watermark-layer pointer-events-none absolute size-24 select-none text-gold opacity-[0.055] dark:opacity-[0.065] print:hidden',
         posClass,
         className,
       )}

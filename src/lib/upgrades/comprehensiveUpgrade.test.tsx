@@ -143,12 +143,12 @@ describe('1. Multi-Device Server Interpretation Proxy (/api/interpretation/strea
     expect(res.statusCode).toBe(400);
   });
 
-  it('rejects oversized payload (>64KB) with 413', async () => {
+  it('rejects oversized payload (>128KB) with 413', async () => {
     const req = createMockReq({
       method: 'POST',
       ip: '198.51.100.13',
-      headers: { 'content-length': String(72 * 1024) },
-      body: { userPrompt: 'a'.repeat(72 * 1024) },
+      headers: { 'content-length': String(140 * 1024) },
+      body: { userPrompt: 'a'.repeat(140 * 1024) },
     });
     const res = createMockRes();
     await interpretationHandler(req as never, res as never);
@@ -228,9 +228,14 @@ describe('2. Daily Quotes (Thơ, Ca dao, Kinh kệ)', () => {
 });
 
 describe('3. Background Audio Singleton & Autoplay Safety', () => {
-  it('exposes 3 curated instrumental tracks and starts safely inactive without Autoplay error', () => {
-    expect(ZEN_AMBIENCE_LIST).toHaveLength(3);
-    expect(ZEN_AMBIENCE_LIST.map((t) => t.id)).toEqual(['co_cam', 'sao_truc', 'nhac_thien']);
+  it('exposes 4 curated Buddhist Zen meditation tracks and starts safely inactive without Autoplay error', () => {
+    expect(ZEN_AMBIENCE_LIST).toHaveLength(4);
+    expect(ZEN_AMBIENCE_LIST.map((t) => t.id)).toEqual([
+      'chuong_chua',
+      'chuong_xoay',
+      'hoi_tho_hoa_sen',
+      'co_cam_thien',
+    ]);
     const state = zenAudioManager.getState();
     expect(state.isPlaying).toBe(false);
     expect(state.pendingResume).toBe(false);

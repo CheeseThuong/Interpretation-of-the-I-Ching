@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -9,6 +9,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { RoyalCornerFiligree } from '@/components/ui/RoyalWatermarks';
 import {
   evaluateSevereRisks,
   RISK_CATEGORY_LABELS_VI,
@@ -48,7 +49,7 @@ const CATEGORY_META: Record<
   },
 };
 
-export const SevereRiskAlertCard: React.FC<SevereRiskAlertCardProps> = ({
+const SevereRiskAlertCardInner: React.FC<SevereRiskAlertCardProps> = ({
   chart,
   onSelectPalace,
   onSelectYear,
@@ -75,9 +76,10 @@ export const SevereRiskAlertCard: React.FC<SevereRiskAlertCardProps> = ({
     return (
       <section
         aria-label="Kiểm định hung cách và vận hạn nguy hiểm"
-        className="rounded-xl border border-border-gold/70 bg-card p-3.5 text-xs"
+        className="relative overflow-hidden rounded-xl border border-border-gold/70 bg-card p-3.5 text-xs"
       >
-        <div className="flex items-start gap-2.5">
+        <RoyalCornerFiligree position="top-right" className="size-16" />
+        <div className="relative z-[1] flex items-start gap-2.5">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-gold-soft" aria-hidden="true" />
           <div className="space-y-1">
             <div className="font-semibold text-foreground">
@@ -115,7 +117,7 @@ export const SevereRiskAlertCard: React.FC<SevereRiskAlertCardProps> = ({
     <section
       aria-label="Cảnh báo hung cách và vận hạn nguy hiểm"
       className={cn(
-        'rounded-2xl border-2 p-4 text-xs shadow-xs sm:p-5',
+        'relative overflow-hidden rounded-2xl border-2 p-4 text-xs shadow-xs sm:p-5',
         isCritical
           ? 'border-red-800/75 bg-red-950/[0.04] dark:border-red-500/60 dark:bg-red-950/25'
           : isHigh
@@ -123,8 +125,10 @@ export const SevereRiskAlertCard: React.FC<SevereRiskAlertCardProps> = ({
             : 'border-border-gold bg-card',
       )}
     >
+      <RoyalCornerFiligree position="top-right" />
+      <RoyalCornerFiligree position="bottom-left" />
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-cinnabar/25 pb-3">
+      <div className="relative z-[1] flex flex-wrap items-start justify-between gap-2.5 border-b border-cinnabar/25 pb-3">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-cinnabar-text uppercase">
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
@@ -327,3 +331,7 @@ export const SevereRiskAlertCard: React.FC<SevereRiskAlertCardProps> = ({
     </section>
   );
 };
+
+export const SevereRiskAlertCard = memo(SevereRiskAlertCardInner);
+SevereRiskAlertCard.displayName = 'SevereRiskAlertCard';
+

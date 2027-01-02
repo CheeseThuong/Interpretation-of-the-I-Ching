@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  RoyalCornerFiligree,
+  TuongVanCornerWatermark,
+} from '@/components/ui/RoyalWatermarks';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import { runUnifiedAiInterpretation } from '@/lib/ai/unifiedAiClient';
 import { runOfflineSmartRagSynthesis } from '@/lib/ai/offlineSmartRagEngine';
@@ -268,8 +272,10 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
   };
 
   return (
-    <section className={cn('oriental-card-gold space-y-4 p-4 sm:p-5', className)}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className={cn('oriental-card-gold relative overflow-hidden space-y-4 p-4 sm:p-5', className)}>
+      <TuongVanCornerWatermark position="top-right" className="opacity-[0.045] dark:opacity-[0.06]" />
+      <RoyalCornerFiligree position="bottom-left" />
+      <div className="relative z-[1] flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <ScrollText className="size-4 shrink-0 text-gold" aria-hidden="true" />
@@ -335,7 +341,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       </div>
 
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cinnabar/45 bg-cinnabar-soft p-3 text-xs text-cinnabar-text">
+        <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cinnabar/45 bg-cinnabar-soft p-3 text-xs text-cinnabar-text">
           <div className="flex items-center gap-2">
             <AlertCircle className="size-4 shrink-0" />
             <span>{error}</span>
@@ -345,7 +351,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
             size="sm"
             variant="outline"
             onClick={() => void handleRun(true)}
-            className="min-h-[38px] text-xs"
+            className="min-h-[44px] text-xs"
           >
             Thử lại
           </Button>
@@ -353,16 +359,29 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       )}
 
       {loading && (
-        <div className="ai-thinking-halo flex items-center gap-2 rounded-xl border border-gold/45 bg-card-soft/70 px-3.5 py-2.5 text-xs text-muted-foreground">
-          <Loader2 className="size-4 animate-spin text-primary" />
-          <span>Đang tổng hợp luận giải và đối chiếu cổ thư...</span>
+        <div className="relative z-[1] space-y-2.5">
+          <div className="ai-thinking-halo flex items-center gap-2 rounded-xl border border-gold/45 bg-card-soft/70 px-3.5 py-2.5 text-xs text-muted-foreground">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            <span>Đang tổng hợp luận giải và đối chiếu cổ thư...</span>
+          </div>
+          {!content && (
+            <div className="space-y-2.5 rounded-xl border border-border bg-card p-4">
+              <div className="royal-skeleton h-5 w-1/2 rounded-md" />
+              <div className="royal-skeleton h-3.5 w-full rounded-md" />
+              <div className="royal-skeleton h-3.5 w-10/12 rounded-md" />
+              <div className="royal-skeleton h-3.5 w-4/5 rounded-md" />
+            </div>
+          )}
         </div>
       )}
 
       {content ? (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-            <MarkdownRenderer content={content} streaming={loading} />
+        <div className="relative z-[1] space-y-4">
+          <div className="long-reading-section relative overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-6">
+            <RoyalCornerFiligree position="top-right" className="size-20" />
+            <div className="editorial-reading-prose relative z-[1]">
+              <MarkdownRenderer content={content} streaming={loading} />
+            </div>
           </div>
 
           {/* Contextual Follow-up Q&A Box */}
@@ -377,7 +396,9 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
                 {followUps.map((qa) => (
                   <div key={qa.id} className="space-y-2 rounded-xl border border-border bg-card p-3.5 text-xs">
                     <div className="font-semibold text-primary">Câu hỏi của bạn: “{qa.question}”</div>
-                    <MarkdownRenderer content={qa.answer} />
+                    <div className="editorial-reading-prose">
+                      <MarkdownRenderer content={qa.answer} />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -388,7 +409,7 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
                 value={followUpInput}
                 onChange={(e) => setFollowUpInput(e.target.value)}
                 placeholder="Gõ câu hỏi riêng của bạn (VD: Năm nay tôi nên tập trung sự nghiệp hay tài chính?)..."
-                className="min-h-[44px] flex-1 bg-background text-xs sm:text-sm"
+                className="min-h-[44px] flex-1 bg-background text-base sm:text-sm"
                 disabled={followUpLoading}
               />
               <Button
@@ -410,10 +431,10 @@ export const ModuleAiAdvisor: React.FC<ModuleAiAdvisorProps> = ({
       ) : (
         !loading &&
         !error && (
-          <div className="rounded-xl border border-dashed border-border-gold/70 bg-card-soft/40 p-4 text-xs leading-relaxed text-muted-foreground">
+          <div className="relative z-[1] rounded-xl border border-dashed border-border-gold/70 bg-card-soft/40 p-4 text-xs leading-relaxed text-muted-foreground">
             {emptyHint ?? (
               <>
-                Nhấn <strong>{buttonLabel}</strong> để biên soạn bài luận giải đa tầng (căn cứ sao gốc, Ngũ hành cung vị, Tam phương tứ chính, Phi Tinh Tứ Hóa, Sao Lưu & phương pháp chế hóa ứng tượng) và tự động lưu vào bộ nhớ thiết bị.
+                Nhấn <strong>{buttonLabel}</strong> để biên soạn bài luận giải đa tầng (căn cứ trọn 100% sao bản cung, Ngũ hành cung vị, Tam phương tứ chính, Phi Tinh Tứ Hóa, Sao Lưu & phương pháp chế hóa ứng tượng) và tự động lưu vào bộ nhớ thiết bị.
               </>
             )}
           </div>

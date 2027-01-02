@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -43,7 +43,7 @@ const TIER_BAR_COLOR: Record<PalaceScoreTier, string> = {
   'Đại Hung / Rủi Ro Cao': 'bg-red-800 dark:bg-red-500',
 };
 
-export const ChartScoreOverview: React.FC<ChartScoreOverviewProps> = ({
+const ChartScoreOverviewInner: React.FC<ChartScoreOverviewProps> = ({
   chart,
   selectedPalaceKey,
   onSelectPalace,
@@ -414,4 +414,8 @@ export const ChartScoreOverview: React.FC<ChartScoreOverviewProps> = ({
   );
 };
 
+export const ChartScoreOverview = memo(ChartScoreOverviewInner);
+ChartScoreOverview.displayName = 'ChartScoreOverview';
+
 export default ChartScoreOverview;
+

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -16,10 +16,12 @@ import {
   Square,
   Star,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { RoyalCornerFiligree } from '@/components/ui/RoyalWatermarks';
 import MarkdownRenderer from '@/components/iching/MarkdownRenderer';
 import {
   RISK_CATEGORY_LABELS_VI,
@@ -86,6 +88,7 @@ interface PalaceInspectorProps {
   onSelectPalace: (key: PalaceKey) => void;
   onSelectStar?: (star: PlacedStar | null) => void;
   focusChatSignal?: number;
+  onCloseDrawer?: () => void;
 }
 
 type InspectorTab = 'palace' | 'star' | 'patterns' | 'sources' | 'ai';
@@ -96,7 +99,7 @@ interface ActiveAiViewSpec {
   scopeTitle: string;
 }
 
-export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
+const PalaceInspectorInner: React.FC<PalaceInspectorProps> = ({
   chart,
   profileId,
   selectedPalaceKey,
@@ -104,6 +107,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
   onSelectPalace,
   onSelectStar,
   focusChatSignal,
+  onCloseDrawer,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('palace');
   const [lastAutoStarId, setLastAutoStarId] = useState<string | null>(null);
@@ -527,8 +531,8 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
         }
       }}
     >
-      {/* Inspector 5-Tab Studio Bar */}
-      <div className="flex flex-wrap gap-1 border-b border-border bg-card-soft/60 p-1.5">
+      {/* Inspector 5-Tab Studio Bar (horizontally scrollable on narrow mobile) */}
+      <div className="toolbar-scroll-x gap-1 border-b border-border bg-card-soft/60 p-1.5 sm:flex-wrap">
         {(
           [
             { id: 'palace', label: `Cung ${target.palaceName}` },
@@ -543,7 +547,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             type="button"
             onClick={() => setActiveTab(t.id)}
             className={cn(
-              'min-h-[38px] flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors',
+              'min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition-colors sm:min-h-[36px] sm:flex-1',
               activeTab === t.id
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'text-muted-foreground hover:bg-card hover:text-foreground',
@@ -552,6 +556,16 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             {t.label}
           </button>
         ))}
+        {onCloseDrawer && (
+          <button
+            type="button"
+            onClick={onCloseDrawer}
+            aria-label="Đóng khung chi tiết cung"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
+          >
+            <X className="size-4" />
+          </button>
+        )}
       </div>
 
       {/* Mobile & Quick 12-Palace Stepper Strip (44px tap targets) */}
@@ -1692,8 +1706,10 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
             )}
 
             {aiContent ? (
-              <div className="rounded-xl border border-border-gold/75 bg-card p-4 sm:p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-gold/60 pb-2.5">
+              <div className="long-reading-section relative overflow-hidden rounded-xl border border-border-gold/75 bg-card p-4 sm:p-5">
+                <RoyalCornerFiligree position="top-right" className="size-20" />
+                <RoyalCornerFiligree position="bottom-left" className="size-20" />
+                <div className="relative z-[1] mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-gold/60 pb-2.5">
                   <span className="font-heading text-base font-bold text-primary">
                     {activeAiSpec.scopeTitle}
                   </span>
@@ -1702,21 +1718,32 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   </span>
                 </div>
                 {activeAiSpec.mode === 'expert_chat' && lastQuestion && (
-                  <div className="mb-3 rounded-lg border border-border-gold/50 bg-card-soft/70 px-3 py-2 text-xs text-foreground">
+                  <div className="relative z-[1] mb-3 rounded-lg border border-border-gold/50 bg-card-soft/70 px-3 py-2 text-xs text-foreground">
                     <span className="font-semibold text-gold-soft">Câu hỏi của bạn:</span>{' '}
                     <span>“{lastQuestion}”</span>
                   </div>
                 )}
-                <div className="text-[13.5px] leading-relaxed">
+                <div className="editorial-reading-prose relative z-[1] text-[14px] leading-[1.72]">
                   <MarkdownRenderer content={aiContent} streaming={isStreaming} />
                 </div>
               </div>
+            ) : isStreaming ? (
+              <div
+                aria-busy="true"
+                aria-label="Đang tổng hợp bài luận giải"
+                className="space-y-3 rounded-xl border border-border-gold/70 bg-card p-4 sm:p-5"
+              >
+                <div className="royal-skeleton h-5 w-2/3 rounded-md" />
+                <div className="royal-skeleton h-3.5 w-full rounded-md" />
+                <div className="royal-skeleton h-3.5 w-11/12 rounded-md" />
+                <div className="royal-skeleton h-3.5 w-4/5 rounded-md" />
+                <div className="royal-skeleton h-16 w-full rounded-lg" />
+              </div>
             ) : (
-              !isStreaming &&
               !aiError && (
                 <div className="rounded-xl border border-dashed border-border-gold bg-card/50 p-4 text-xs leading-relaxed text-muted-foreground">
                   Chọn <strong>Luận cung {target.palaceName}</strong> (hoặc <strong>Luận cung Mệnh</strong> /{' '}
-                  <strong>Tổng quan lá số</strong>) để xem bài luận giải chuẩn 5 tầng: Khí chất &amp; Ngũ hành → Tam phương tứ chính &amp; Giáp cung → Biểu hiện đời thực → Điểm sáng cứu giải &amp; Chế hóa ứng tượng → Phi Tinh Tứ Hóa từ Can bản cung.
+                  <strong>Tổng quan lá số</strong>) để xem bài luận giải chuẩn 6 bước khai thác trọn 100% sao bản cung &amp; Tam Phương Tứ Chính.
                 </div>
               )
             )}
@@ -1761,7 +1788,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                           setChatQuestion('');
                           triggerExpertQuestion(suggestion, true);
                         }}
-                        className="rounded-lg border border-border-gold/70 bg-accent/45 px-2.5 py-1.5 text-left text-[11px] font-medium text-foreground transition-colors hover:border-primary hover:bg-accent disabled:opacity-50"
+                        className="min-h-[38px] rounded-lg border border-border-gold/70 bg-accent/45 px-2.5 py-1.5 text-left text-[11px] font-medium text-foreground transition-colors hover:border-primary hover:bg-accent disabled:opacity-50"
                       >
                         {suggestion}
                       </button>
@@ -1777,7 +1804,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                   placeholder={`VD: Cung nào xấu nhất trong lá số của tôi? Hoặc: Năm ${chart.annualLayer.targetYear + 1} sự nghiệp thế nào?`}
                   value={chatQuestion}
                   onChange={(e) => setChatQuestion(e.target.value)}
-                  className="min-h-[60px] text-xs"
+                  className="min-h-[60px] text-base sm:text-xs"
                 />
                 <Button
                   type="button"
@@ -1788,7 +1815,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
                     triggerExpertQuestion(q, true);
                   }}
                   aria-label="Gửi câu hỏi cho Cố vấn Tử Vi"
-                  className="h-auto shrink-0 bg-primary px-3 text-primary-foreground"
+                  className="h-auto min-w-[44px] shrink-0 bg-primary px-3 text-primary-foreground"
                 >
                   <Send className="size-4" />
                 </Button>
@@ -1800,3 +1827,7 @@ export const PalaceInspector: React.FC<PalaceInspectorProps> = ({
     </aside>
   );
 };
+
+export const PalaceInspector = memo(PalaceInspectorInner);
+PalaceInspector.displayName = 'PalaceInspector';
+

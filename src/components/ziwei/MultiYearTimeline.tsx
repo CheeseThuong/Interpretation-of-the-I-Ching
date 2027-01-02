@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import {
   Calendar,
   ChevronLeft,
@@ -55,7 +55,7 @@ const MILESTONE_COLOR: Record<
   },
 };
 
-export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
+const MultiYearTimelineInner: React.FC<MultiYearTimelineProps> = ({
   chart,
   selectedYear,
   selectedLunarMonth,
@@ -709,4 +709,8 @@ export const MultiYearTimeline: React.FC<MultiYearTimelineProps> = ({
   );
 };
 
+export const MultiYearTimeline = memo(MultiYearTimelineInner);
+MultiYearTimeline.displayName = 'MultiYearTimeline';
+
 export default MultiYearTimeline;
+

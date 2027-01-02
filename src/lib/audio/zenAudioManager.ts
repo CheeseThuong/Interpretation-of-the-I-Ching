@@ -1,22 +1,35 @@
 /**
- * App-Root Singleton Zen Background Music & Interactive SFX Manager.
+ * App-Root Singleton Buddhist Zen Meditation Audio & Interactive SFX Manager.
  *
- * ZERO EXTERNAL AUDIO URLS · ZERO CORS / 404 ERRORS · 100% OFFLINE & MOBILE SAFARI SAFE:
- * - Synthesizes 3 calm East-Asian instrumental ambient tracks via Web Audio API:
- *     1) `co_cam`     — Cổ Cầm Tĩnh Tâm (gentle plucked guqin D-pentatonic notes + warm harmonic)
- *     2) `sao_truc`   — Sáo Trúc Thiền Trà (soft bamboo flute legato phrasing + subtle airy breath)
- *     3) `nhac_thien` — Nhạc Thiền Nhẹ (warm singing bowl overtones + deep meditative drone)
- * - Autoplay Policy Compliant (Chrome & Safari iOS):
- *     - Never attempts audio playback before a user gesture (0 `NotAllowedError` in console).
- *     - Persists `bgmEnabled`, `ambience`, `bgmVolume`, `sfxEnabled`, `sfxVolume` in `localStorage`.
- *     - If user had music enabled in a prior session, enters `pendingResume` cleanly and smoothly
- *       fades in on the first user click/tap anywhere in the app.
- * - Smooth fade-in (0.9s) and fade-out (0.35s) on toggle and track transitions.
- * - Fails gracefully if Web Audio is blocked/unavailable (`audioSupported: false`).
+ * 2-LAYER ARCHITECTURE · 0 CORS / 404 ERRORS · 100% PC / iOS SAFARI / ANDROID / SSR SAFE:
+ * - 4 curated Buddhist Zen meditation spaces:
+ *     1) `chuong_chua`     — Chuông Chùa & Thiền Trà (deep Đại Hồng Chung temple bell + warm pentatonic drone)
+ *     2) `chuong_xoay`     — Chuông Xoay Tĩnh Tâm (Tibetan singing bowl harmonics + Om warm beating resonance)
+ *     3) `hoi_tho_hoa_sen` — Hơi Thở Hoa Sen (crystalline khánh chimes + soft filtered zen breeze)
+ *     4) `co_cam_thien`    — Cổ Cầm Thiền Định (slow contemplative guqin pentatonic phrasing)
+ * - Layer 1 (Optional Local Audio Files): supports drop-in `.opus` / `.mp3` assets in `public/audio/`
+ *   with `preload="none"`, seamless loop, and 1.2s fade-in/fade-out when enabled; falls back instantaneously
+ *   to Layer 2 if any file is absent or blocked.
+ * - Layer 2 (`BuddhistZenSynth` — Pure Web Audio API): default zero-dependency, warm, non-clipping engine
+ *   with 1.2s fade-in, 0.5s fade-out, Autoplay-policy-compliant `AudioContext.resume()` after user gesture,
+ *   Sleep Timer (`15p / 30p / 60p / Tắt`), and complete `localStorage` persistence.
  */
 
-export type ZenAmbienceId = 'co_cam' | 'sao_truc' | 'nhac_thien';
+export type ZenAmbienceId =
+  | 'chuong_chua'
+  | 'chuong_xoay'
+  | 'hoi_tho_hoa_sen'
+  | 'co_cam_thien';
+
+export type SleepTimerMinutes = 0 | 15 | 30 | 60;
 export type SfxKind = 'click' | 'cast' | 'complete';
+
+export interface ZenAmbienceTrack {
+  id: ZenAmbienceId;
+  label: string;
+  desc: string;
+  localFilePath: string;
+}
 
 export interface ZenAudioState {
   bgmEnabled: boolean;
@@ -24,69 +37,118 @@ export interface ZenAudioState {
   pendingResume: boolean;
   audioSupported: boolean;
   preloadMode: 'none';
+  activeLayer: 'synth' | 'local';
   sfxEnabled: boolean;
   ambience: ZenAmbienceId;
   bgmVolume: number; // 0..1
   sfxVolume: number; // 0..1
+  sleepTimerMinutes: SleepTimerMinutes;
+  sleepTimerEndsAt: number | null;
   unlocked: boolean;
 }
 
-export const ZEN_AMBIENCE_LIST: ReadonlyArray<{
-  id: ZenAmbienceId;
-  label: string;
-  desc: string;
-}> = [
+export const ZEN_AMBIENCE_LIST: ReadonlyArray<ZenAmbienceTrack> = [
   {
-    id: 'co_cam',
-    label: 'Cổ Cầm Tĩnh Tâm',
-    desc: 'Tiếng đàn cầm ngũ cung dịu dàng, sâu lắng',
+    id: 'chuong_chua',
+    label: 'Chuông Chùa & Thiền Trà',
+    desc: 'Tiếng chuông đại hồng chung ngân sâu êm dịu, âm nền ngũ cung tĩnh tại',
+    localFilePath: '/audio/chuong-chua-thien-tra.opus',
   },
   {
-    id: 'sao_truc',
-    label: 'Sáo Trúc Thiền Trà',
-    desc: 'Âm sáo trúc ngân êm, khoan thai như gió nhẹ',
+    id: 'chuong_xoay',
+    label: 'Chuông Xoay Tĩnh Tâm (Singing Bowl)',
+    desc: 'Âm tần chuông xoay Tây Tạng hòa âm ấm áp, thư giãn sâu',
+    localFilePath: '/audio/chuong-xoay-tinh-tam.opus',
   },
   {
-    id: 'nhac_thien',
-    label: 'Nhạc Thiền Nhẹ',
-    desc: 'Âm trầm thiền định kết hợp tiếng chuông xoay chậm rãi',
+    id: 'hoi_tho_hoa_sen',
+    label: 'Hơi Thở Hoa Sen (Tiếng Khánh & Gió Thiền)',
+    desc: 'Tiếng khánh thanh thoát hòa âm gió nhẹ & chuông nhỏ',
+    localFilePath: '/audio/hoi-tho-hoa-sen.opus',
+  },
+  {
+    id: 'co_cam_thien',
+    label: 'Cổ Cầm Thiền Định',
+    desc: 'Giai điệu không lời chậm rãi, an nhiên',
+    localFilePath: '/audio/co-cam-thien-dinh.opus',
   },
 ];
 
-const STORAGE_KEY = 'chudich_audio_prefs_v8';
-const LEGACY_STORAGE_KEY = 'chudich_audio_prefs_v7';
-const PENTATONIC_HZ = [293.66, 329.63, 392.0, 440.0, 493.88, 587.33, 659.25]; // D major pentatonic
-const FLUTE_MELODY_INDICES = [0, 2, 3, 4, 3, 2, 1, 0, 4, 5, 4, 3, 2, 0];
+export const SLEEP_TIMER_OPTIONS: ReadonlyArray<{
+  minutes: SleepTimerMinutes;
+  label: string;
+}> = [
+  { minutes: 15, label: '15p' },
+  { minutes: 30, label: '30p' },
+  { minutes: 60, label: '60p' },
+  { minutes: 0, label: 'Tắt' },
+];
 
-function normalizeAmbienceId(raw: unknown): ZenAmbienceId {
-  if (raw === 'co_cam' || raw === 'sao_truc' || raw === 'nhac_thien') return raw;
-  if (raw === 'thien_duong') return 'nhac_thien';
-  if (raw === 'chuong_dem') return 'sao_truc';
-  return 'co_cam';
+export const AUDIO_STORAGE_KEY = 'chudich_audio_prefs_v9';
+const LEGACY_STORAGE_KEYS = ['chudich_audio_prefs_v8', 'chudich_audio_prefs_v7'] as const;
+
+const FADE_IN_SEC = 1.2;
+const FADE_OUT_SEC = 0.5;
+const PENTATONIC_HZ = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33]; // C/D warm Buddhist pentatonic
+const TEMPLE_BELL_HZ = [110.0, 130.81, 146.83, 130.81];
+const KHANH_CHIME_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 659.25];
+const GUQIN_MELODY_INDICES = [1, 3, 4, 5, 4, 3, 2, 1, 4, 6, 5, 4, 3, 1];
+
+export function normalizeAmbienceId(raw: unknown): ZenAmbienceId {
+  if (
+    raw === 'chuong_chua' ||
+    raw === 'chuong_xoay' ||
+    raw === 'hoi_tho_hoa_sen' ||
+    raw === 'co_cam_thien'
+  ) {
+    return raw;
+  }
+  // Seamless migration for legacy saved preferences
+  if (raw === 'co_cam') return 'co_cam_thien';
+  if (raw === 'sao_truc') return 'hoi_tho_hoa_sen';
+  if (raw === 'nhac_thien' || raw === 'thien_duong') return 'chuong_xoay';
+  if (raw === 'chuong_dem') return 'chuong_chua';
+  return 'chuong_chua';
+}
+
+export function normalizeSleepTimerMinutes(raw: unknown): SleepTimerMinutes {
+  if (raw === 15 || raw === 30 || raw === 60 || raw === 0) return raw;
+  return 0;
+}
+
+function getAudioContextCtor(): (new () => AudioContext) | null {
+  if (typeof window === 'undefined') return null;
+  const ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: new () => AudioContext }).webkitAudioContext;
+  return typeof ctor === 'function' ? ctor : null;
 }
 
 function detectAudioSupport(): boolean {
-  if (typeof window === 'undefined') return false;
-  return Boolean(
-    window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext,
-  );
+  return getAudioContextCtor() !== null;
 }
 
 function loadAudioPrefs(): Pick<
   ZenAudioState,
-  'bgmEnabled' | 'sfxEnabled' | 'ambience' | 'bgmVolume' | 'sfxVolume'
+  'bgmEnabled' | 'sfxEnabled' | 'ambience' | 'bgmVolume' | 'sfxVolume' | 'sleepTimerMinutes'
 > {
   const defaults = {
     bgmEnabled: false,
     sfxEnabled: true,
-    ambience: 'co_cam' as ZenAmbienceId,
-    bgmVolume: 0.35,
+    ambience: 'chuong_chua' as ZenAmbienceId,
+    bgmVolume: 0.36,
     sfxVolume: 0.45,
+    sleepTimerMinutes: 0 as SleepTimerMinutes,
   };
   if (typeof window === 'undefined') return defaults;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+    let raw = localStorage.getItem(AUDIO_STORAGE_KEY);
+    if (!raw) {
+      for (const legacyKey of LEGACY_STORAGE_KEYS) {
+        raw = localStorage.getItem(legacyKey);
+        if (raw) break;
+      }
+    }
     if (!raw) return defaults;
     const p = JSON.parse(raw) as Record<string, unknown>;
     return {
@@ -94,50 +156,503 @@ function loadAudioPrefs(): Pick<
       sfxEnabled: typeof p.sfxEnabled === 'boolean' ? p.sfxEnabled : defaults.sfxEnabled,
       ambience: normalizeAmbienceId(p.ambience),
       bgmVolume:
-        typeof p.bgmVolume === 'number'
+        typeof p.bgmVolume === 'number' && Number.isFinite(p.bgmVolume)
           ? Math.max(0, Math.min(1, p.bgmVolume))
           : defaults.bgmVolume,
       sfxVolume:
-        typeof p.sfxVolume === 'number'
+        typeof p.sfxVolume === 'number' && Number.isFinite(p.sfxVolume)
           ? Math.max(0, Math.min(1, p.sfxVolume))
           : defaults.sfxVolume,
+      sleepTimerMinutes: normalizeSleepTimerMinutes(p.sleepTimerMinutes),
     };
   } catch {
     return defaults;
   }
 }
 
-class ZenAudioManager {
-  private state: ZenAudioState;
-  private listeners = new Set<(s: ZenAudioState) => void>();
+/**
+ * Layer 2 Pure Web Audio API Synthesizer for Buddhist Zen Meditation Soundscapes.
+ * Zero external network dependencies, soft-filtered, non-clipping, safe in SSR/jsdom.
+ */
+export class BuddhistZenSynth {
   private ctx: AudioContext | null = null;
-  private bgmGain: GainNode | null = null;
-  private droneOscs: OscillatorNode[] = [];
+  private masterGain: GainNode | null = null;
+  private activeNodes: AudioNode[] = [];
+  private activeOscs: OscillatorNode[] = [];
+  private activeBuffers: AudioBufferSourceNode[] = [];
   private loopTimer: ReturnType<typeof setInterval> | null = null;
   private fadeOutTimer: ReturnType<typeof setTimeout> | null = null;
   private noteStep = 0;
-  private gestureBound = false;
 
-  constructor() {
+  ensureContext(): AudioContext | null {
+    const AudioCtx = getAudioContextCtor();
+    if (!AudioCtx) return null;
+    try {
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+        void this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  suspendIfRunning() {
+    if (this.ctx && typeof this.ctx.suspend === 'function') {
+      void this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resumeIfSuspended() {
+    if (this.ctx && this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
+
+  setVolume(volume: number) {
+    if (!this.masterGain || !this.ctx) return;
+    try {
+      const clamped = Math.max(0, Math.min(1, volume));
+      const target = Math.max(0.0001, clamped * 0.24);
+      if (typeof this.masterGain.gain.setTargetAtTime === 'function') {
+        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+      } else {
+        this.masterGain.gain.value = target;
+      }
+    } catch {
+      // ignore scheduling edge cases
+    }
+  }
+
+  stop(smoothFadeOut = true) {
+    if (this.loopTimer) {
+      clearInterval(this.loopTimer);
+      this.loopTimer = null;
+    }
+    if (this.fadeOutTimer) {
+      clearTimeout(this.fadeOutTimer);
+      this.fadeOutTimer = null;
+    }
+
+    const prevOscs = this.activeOscs;
+    const prevBuffers = this.activeBuffers;
+    const prevNodes = this.activeNodes;
+    const prevGain = this.masterGain;
+
+    this.activeOscs = [];
+    this.activeBuffers = [];
+    this.activeNodes = [];
+    this.masterGain = null;
+
+    const cleanup = () => {
+      for (const osc of prevOscs) {
+        try {
+          osc.stop();
+          osc.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      for (const src of prevBuffers) {
+        try {
+          src.stop();
+          src.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      for (const node of prevNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        prevGain?.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+
+    if (
+      smoothFadeOut &&
+      prevGain &&
+      this.ctx &&
+      (prevOscs.length > 0 || prevBuffers.length > 0)
+    ) {
+      try {
+        const now = this.ctx.currentTime;
+        prevGain.gain.cancelScheduledValues(now);
+        prevGain.gain.setValueAtTime(Math.max(0.0001, prevGain.gain.value || 0.05), now);
+        prevGain.gain.exponentialRampToValueAtTime(0.0001, now + FADE_OUT_SEC);
+        this.fadeOutTimer = setTimeout(cleanup, Math.round(FADE_OUT_SEC * 1000) + 40);
+        return;
+      } catch {
+        // fall through to immediate cleanup
+      }
+    }
+
+    cleanup();
+  }
+
+  start(ambience: ZenAmbienceId, volume: number): boolean {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    this.stop(true);
+
+    try {
+      const master = ctx.createGain();
+      const now = ctx.currentTime;
+      const targetVol = Math.max(0.001, Math.max(0, Math.min(1, volume)) * 0.24);
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.exponentialRampToValueAtTime(targetVol, now + FADE_IN_SEC);
+
+      // Gentle master warm filter
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value =
+        ambience === 'chuong_chua'
+          ? 640
+          : ambience === 'chuong_xoay'
+            ? 780
+            : ambience === 'hoi_tho_hoa_sen'
+              ? 1350
+              : 860;
+
+      // Soft dynamics protection if browser supports DynamicsCompressorNode
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.ratio.value = 4;
+        filter.connect(comp);
+        comp.connect(master);
+        this.activeNodes.push(comp);
+      } else {
+        filter.connect(master);
+      }
+
+      master.connect(ctx.destination);
+      this.masterGain = master;
+      this.activeNodes.push(filter);
+
+      // Continuous meditative foundation bed tailored per Buddhist space
+      this.setupAmbientBed(ctx, filter, ambience);
+
+      const intervalMs =
+        ambience === 'chuong_chua'
+          ? 5200
+          : ambience === 'chuong_xoay'
+            ? 4400
+            : ambience === 'hoi_tho_hoa_sen'
+              ? 3500
+              : 2800;
+
+      const triggerVoice = () => {
+        if (!this.ctx || !this.masterGain) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        this.playVoice(this.ctx, filter, ambience);
+      };
+
+      triggerVoice();
+      this.loopTimer = setInterval(triggerVoice, intervalMs);
+      return true;
+    } catch {
+      this.stop(false);
+      return false;
+    }
+  }
+
+  private setupAmbientBed(ctx: AudioContext, dest: AudioNode, ambience: ZenAmbienceId) {
+    // Track 3 adds a soft filtered zen wind breath bed when AudioBuffer is supported
+    if (ambience === 'hoi_tho_hoa_sen' && typeof ctx.createBuffer === 'function') {
+      try {
+        const sampleRate = ctx.sampleRate || 44100;
+        const length = Math.min(sampleRate * 3, 132300);
+        const buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        let b0 = 0;
+        let b1 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.996 * b0 + white * 0.04;
+          b1 = 0.98 * b1 + b0 * 0.08;
+          data[i] = b1 * 0.55;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+
+        const windBand = ctx.createBiquadFilter();
+        windBand.type = 'bandpass';
+        windBand.frequency.value = 340;
+        windBand.Q.value = 0.9;
+
+        const windGain = ctx.createGain();
+        windGain.gain.value = 0.14;
+
+        noise.connect(windBand);
+        windBand.connect(windGain);
+        windGain.connect(dest);
+        noise.start();
+        this.activeBuffers.push(noise);
+        this.activeNodes.push(windBand, windGain);
+      } catch {
+        // graceful no-op in minimal AudioContext mocks
+      }
+    }
+
+    // Harmonic meditative drone frequencies tailored to each track
+    const droneSpec: Array<{ freq: number; gain: number }> =
+      ambience === 'chuong_chua'
+        ? [
+            { freq: 110.0, gain: 0.13 }, // A2 temple hum
+            { freq: 164.81, gain: 0.08 }, // E3 fifth warmth
+          ]
+        : ambience === 'chuong_xoay'
+          ? [
+              { freq: 136.1, gain: 0.14 }, // Om Tibetan bowl fundamental
+              { freq: 137.35, gain: 0.11 }, // 1.25Hz warm meditative beating
+              { freq: 272.2, gain: 0.05 }, // soft octave shimmer
+            ]
+          : ambience === 'hoi_tho_hoa_sen'
+            ? [
+                { freq: 196.0, gain: 0.07 }, // G3 airy lotus pad
+                { freq: 293.66, gain: 0.05 }, // D4 gentle fifth
+              ]
+            : [
+                { freq: 146.83, gain: 0.12 }, // D3 guqin foundation
+                { freq: 220.0, gain: 0.08 }, // A3 open string resonance
+              ];
+
+    for (const item of droneSpec) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = item.freq;
+      g.gain.value = item.gain;
+      osc.connect(g);
+      g.connect(dest);
+      osc.start();
+      this.activeOscs.push(osc);
+      this.activeNodes.push(g);
+    }
+  }
+
+  private playVoice(ctx: AudioContext, dest: AudioNode, ambience: ZenAmbienceId) {
+    try {
+      const t = ctx.currentTime;
+      const step = this.noteStep++;
+
+      if (ambience === 'chuong_chua') {
+        // Đại Hồng Chung deep bronze temple bell (fundamental + hum + metallic partials)
+        const base = TEMPLE_BELL_HZ[step % TEMPLE_BELL_HZ.length];
+        const partials: Array<{ ratio: number; amp: number; decay: number }> = [
+          { ratio: 1.0, amp: 0.24, decay: 4.8 },
+          { ratio: 1.498, amp: 0.09, decay: 3.4 },
+          { ratio: 2.0, amp: 0.1, decay: 3.0 },
+          { ratio: 2.756, amp: 0.055, decay: 2.2 },
+        ];
+        for (const p of partials) {
+          const osc = ctx.createOscillator();
+          const env = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(base * p.ratio, t);
+          env.gain.setValueAtTime(0.0001, t);
+          env.gain.linearRampToValueAtTime(p.amp, t + 0.045);
+          env.gain.exponentialRampToValueAtTime(0.0001, t + p.decay);
+          osc.connect(env);
+          env.connect(dest);
+          osc.start(t);
+          osc.stop(t + p.decay + 0.08);
+        }
+        return;
+      }
+
+      if (ambience === 'chuong_xoay') {
+        // Tibetan Singing Bowl strike with slow shimmer partials
+        const bowlBase = [174.61, 204.15, 256.0, 204.15][step % 4];
+        const partials: Array<{ ratio: number; amp: number; decay: number }> = [
+          { ratio: 1.0, amp: 0.22, decay: 4.1 },
+          { ratio: 2.76, amp: 0.085, decay: 3.2 },
+          { ratio: 5.4, amp: 0.03, decay: 2.1 },
+        ];
+        for (const p of partials) {
+          const osc = ctx.createOscillator();
+          const env = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(bowlBase * p.ratio, t);
+          env.gain.setValueAtTime(0.0001, t);
+          env.gain.linearRampToValueAtTime(p.amp, t + 0.09);
+          env.gain.exponentialRampToValueAtTime(0.0001, t + p.decay);
+          osc.connect(env);
+          env.connect(dest);
+          osc.start(t);
+          osc.stop(t + p.decay + 0.08);
+        }
+        return;
+      }
+
+      if (ambience === 'hoi_tho_hoa_sen') {
+        // Pure crystalline stone/bronze Khánh chime
+        const freq = KHANH_CHIME_HZ[step % KHANH_CHIME_HZ.length];
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const overGain = ctx.createGain();
+        const env = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(freq * 2.5, t);
+        overGain.gain.value = 0.09;
+
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(0.18, t + 0.025);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + 3.1);
+
+        osc.connect(env);
+        overtone.connect(overGain);
+        overGain.connect(env);
+        env.connect(dest);
+        osc.start(t);
+        overtone.start(t);
+        osc.stop(t + 3.2);
+        overtone.stop(t + 3.2);
+        return;
+      }
+
+      // Cổ Cầm Thiền Định — contemplative guqin plucked pentatonic note with soft attack slide
+      const noteIdx = GUQIN_MELODY_INDICES[step % GUQIN_MELODY_INDICES.length];
+      const freq = PENTATONIC_HZ[noteIdx];
+      const osc = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const harmGain = ctx.createGain();
+      const env = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq * 0.985, t);
+      osc.frequency.exponentialRampToValueAtTime(freq, t + 0.08);
+
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(freq * 2, t);
+      harmGain.gain.value = 0.12;
+
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.22, t + 0.045);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 2.55);
+
+      osc.connect(env);
+      harmonic.connect(harmGain);
+      harmGain.connect(env);
+      env.connect(dest);
+      osc.start(t);
+      harmonic.start(t);
+      osc.stop(t + 2.65);
+      harmonic.stop(t + 2.65);
+    } catch {
+      // ignore audio scheduling edge cases
+    }
+  }
+
+  playSfx(kind: SfxKind, sfxVolume: number) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const vol = Math.max(0.02, Math.max(0, Math.min(1, sfxVolume)) * 0.28);
+
+      if (kind === 'click') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.09);
+        g.gain.setValueAtTime(vol * 0.65, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (kind === 'cast') {
+        [660, 880, 1174].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + i * 0.085;
+          osc.frequency.setValueAtTime(freq, start);
+          g.gain.setValueAtTime(vol * 0.55, start);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.24);
+        });
+      } else {
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          const start = now + i * 0.11;
+          osc.frequency.setValueAtTime(freq, start);
+          g.gain.setValueAtTime(vol * 0.6, start);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.65);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.68);
+        });
+      }
+    } catch {
+      // ignore audio restrictions
+    }
+  }
+}
+
+export class ZenAudioManager {
+  private state: ZenAudioState;
+  private listeners = new Set<(s: ZenAudioState) => void>();
+  private synth = new BuddhistZenSynth();
+  private localAudioEl: HTMLAudioElement | null = null;
+  private localFadeInterval: ReturnType<typeof setInterval> | null = null;
+  private sleepTimerHandle: ReturnType<typeof setTimeout> | null = null;
+  private gestureBound = false;
+  private preferLocalFiles = false;
+
+  constructor(options?: { preferLocalFiles?: boolean }) {
+    this.preferLocalFiles = Boolean(options?.preferLocalFiles);
     const prefs = loadAudioPrefs();
     const supported = detectAudioSupport();
     this.state = {
       ...prefs,
       audioSupported: supported,
       preloadMode: 'none',
+      activeLayer: 'synth',
       isPlaying: false,
       // Respect Autoplay Policy: if user previously enabled BGM, wait silently for first user gesture
       pendingResume: supported && prefs.bgmEnabled,
+      sleepTimerEndsAt: null,
       unlocked: false,
     };
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
-        if (!this.ctx) return;
         if (document.hidden) {
-          void this.ctx.suspend().catch(() => {});
+          this.synth.suspendIfRunning();
+          if (this.localAudioEl && !this.localAudioEl.paused) {
+            this.localAudioEl.pause();
+          }
         } else if (this.state.bgmEnabled && this.state.isPlaying && this.state.unlocked) {
-          void this.ctx.resume().catch(() => {});
+          if (this.state.activeLayer === 'local' && this.localAudioEl) {
+            void this.localAudioEl.play().catch(() => {
+              this.startSynthFallback();
+            });
+          } else {
+            this.synth.resumeIfSuspended();
+          }
         }
       });
     }
@@ -161,7 +676,7 @@ class ZenAudioManager {
 
     const handleFirstGesture = () => {
       if (this.state.pendingResume && this.state.bgmEnabled && !this.state.isPlaying) {
-        this.startBgmLoop();
+        this.startPlayback();
       }
       cleanup();
     };
@@ -188,236 +703,216 @@ class ZenAudioManager {
   private persistAndNotify() {
     if (typeof window !== 'undefined') {
       try {
-        const { bgmEnabled, sfxEnabled, ambience, bgmVolume, sfxVolume } = this.state;
+        const { bgmEnabled, sfxEnabled, ambience, bgmVolume, sfxVolume, sleepTimerMinutes } =
+          this.state;
         localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({ bgmEnabled, sfxEnabled, ambience, bgmVolume, sfxVolume }),
+          AUDIO_STORAGE_KEY,
+          JSON.stringify({
+            bgmEnabled,
+            sfxEnabled,
+            ambience,
+            bgmVolume,
+            sfxVolume,
+            sleepTimerMinutes,
+          }),
         );
       } catch {
-        // ignore quota errors
+        // ignore quota/private mode errors
       }
     }
     for (const fn of this.listeners) fn(this.state);
   }
 
-  private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) {
-      if (this.state.audioSupported) {
-        this.state = { ...this.state, audioSupported: false, isPlaying: false, pendingResume: false };
-        this.persistAndNotify();
-      }
-      return null;
+  private stopLocalAudio(smooth = true) {
+    if (this.localFadeInterval) {
+      clearInterval(this.localFadeInterval);
+      this.localFadeInterval = null;
     }
+    const el = this.localAudioEl;
+    if (!el) return;
+    this.localAudioEl = null;
 
-    try {
-      if (!this.ctx) {
-        this.ctx = new AudioCtx();
-      }
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume().catch(() => {});
-      }
-      if (!this.state.unlocked) {
-        this.state = { ...this.state, unlocked: true };
-      }
-      return this.ctx;
-    } catch {
-      this.state = { ...this.state, audioSupported: false, isPlaying: false, pendingResume: false };
-      this.persistAndNotify();
-      return null;
-    }
-  }
-
-  private stopBgmNodes(smoothFadeOut = true) {
-    if (this.loopTimer) {
-      clearInterval(this.loopTimer);
-      this.loopTimer = null;
-    }
-    if (this.fadeOutTimer) {
-      clearTimeout(this.fadeOutTimer);
-      this.fadeOutTimer = null;
-    }
-
-    const prevOscs = this.droneOscs;
-    const prevGain = this.bgmGain;
-    this.droneOscs = [];
-    this.bgmGain = null;
-
-    const cleanupOscs = () => {
-      for (const osc of prevOscs) {
-        try {
-          osc.stop();
-          osc.disconnect();
-        } catch {
-          // ignore
-        }
-      }
+    if (!smooth) {
       try {
-        prevGain?.disconnect();
+        el.pause();
+        el.currentTime = 0;
       } catch {
         // ignore
       }
-    };
-
-    if (smoothFadeOut && prevGain && this.ctx && prevOscs.length > 0) {
-      try {
-        const now = this.ctx.currentTime;
-        prevGain.gain.cancelScheduledValues(now);
-        prevGain.gain.setValueAtTime(Math.max(0.0001, prevGain.gain.value), now);
-        prevGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-        this.fadeOutTimer = setTimeout(cleanupOscs, 380);
-        return;
-      } catch {
-        // fall through to immediate cleanup
-      }
+      return;
     }
 
-    cleanupOscs();
+    const startVol = el.volume;
+    let step = 0;
+    const totalSteps = 10;
+    const timer = setInterval(() => {
+      step++;
+      try {
+        el.volume = Math.max(0, startVol * (1 - step / totalSteps));
+        if (step >= totalSteps) {
+          clearInterval(timer);
+          el.pause();
+        }
+      } catch {
+        clearInterval(timer);
+      }
+    }, 45);
   }
 
-  private startBgmLoop() {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    this.stopBgmNodes(true);
+  private startLocalAudioLayer(track: ZenAmbienceTrack): boolean {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return false;
+    try {
+      this.stopLocalAudio(false);
+      this.synth.stop(true);
+      const audio = new Audio();
+      audio.preload = 'none';
+      audio.loop = true;
+      audio.volume = 0;
+      audio.src = track.localFilePath;
+      this.localAudioEl = audio;
 
-    const master = ctx.createGain();
-    const now = ctx.currentTime;
-    const targetVol = Math.max(0.001, this.state.bgmVolume * 0.24);
-    master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(targetVol, now + 0.9);
-    master.connect(ctx.destination);
-    this.bgmGain = master;
+      const onError = () => {
+        if (this.localAudioEl === audio && this.state.bgmEnabled) {
+          this.stopLocalAudio(false);
+          this.startSynthFallback();
+        }
+      };
+      audio.addEventListener('error', onError, { once: true });
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value =
-      this.state.ambience === 'nhac_thien'
-        ? 440
-        : this.state.ambience === 'sao_truc'
-          ? 1100
-          : 820;
-    filter.connect(master);
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        void playPromise.catch(() => onError());
+      }
 
-    // Warm base harmonic drone
-    const droneFreqs =
-      this.state.ambience === 'sao_truc'
-        ? [146.83, 293.66]
-        : this.state.ambience === 'nhac_thien'
-          ? [110.0, 164.81]
-          : [146.83, 220.0];
-
-    for (const freq of droneFreqs) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      g.gain.value = this.state.ambience === 'sao_truc' ? 0.1 : 0.16;
-      osc.connect(g);
-      g.connect(filter);
-      osc.start();
-      this.droneOscs.push(osc);
-    }
-
-    const intervalMs =
-      this.state.ambience === 'co_cam'
-        ? 2300
-        : this.state.ambience === 'sao_truc'
-          ? 2900
-          : 3800;
-
-    const playVoice = () => {
-      if (!this.ctx || !this.bgmGain || !this.state.bgmEnabled || document.hidden) return;
-      try {
-        const t = this.ctx.currentTime;
-        const step = this.noteStep++;
-
-        if (this.state.ambience === 'sao_truc') {
-          // Bamboo flute legato phrase with subtle vibrato
-          const freq = PENTATONIC_HZ[FLUTE_MELODY_INDICES[step % FLUTE_MELODY_INDICES.length]];
-          const osc = this.ctx.createOscillator();
-          const lfo = this.ctx.createOscillator();
-          const lfoGain = this.ctx.createGain();
-          const env = this.ctx.createGain();
-
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, t);
-          lfo.frequency.value = 4.6;
-          lfoGain.gain.value = 2.2;
-          lfo.connect(lfoGain);
-          lfoGain.connect(osc.frequency);
-
-          env.gain.setValueAtTime(0.0001, t);
-          env.gain.linearRampToValueAtTime(0.22, t + 0.45);
-          env.gain.setValueAtTime(0.18, t + 1.6);
-          env.gain.exponentialRampToValueAtTime(0.0001, t + 2.75);
-
-          osc.connect(env);
-          env.connect(filter);
-          osc.start(t);
-          lfo.start(t);
-          osc.stop(t + 2.8);
-          lfo.stop(t + 2.8);
+      // Smooth 1.2s fade-in
+      const targetVol = Math.max(0, Math.min(1, this.state.bgmVolume));
+      let step = 0;
+      const steps = 24;
+      this.localFadeInterval = setInterval(() => {
+        step++;
+        if (!this.localAudioEl || this.localAudioEl !== audio) {
+          if (this.localFadeInterval) clearInterval(this.localFadeInterval);
           return;
         }
+        audio.volume = Math.min(targetVol, (targetVol * step) / steps);
+        if (step >= steps && this.localFadeInterval) {
+          clearInterval(this.localFadeInterval);
+          this.localFadeInterval = null;
+        }
+      }, 50);
 
-        // Cổ cầm (plucked guqin) or Nhạc thiền nhẹ (warm singing bowl)
-        const idx = (step * 3 + (step % 2)) % PENTATONIC_HZ.length;
-        const baseFreq = PENTATONIC_HZ[idx];
-        const freq = this.state.ambience === 'nhac_thien' ? baseFreq * 0.5 : baseFreq;
+      this.state = {
+        ...this.state,
+        activeLayer: 'local',
+        isPlaying: true,
+        pendingResume: false,
+        unlocked: true,
+      };
+      this.armSleepTimerIfConfigured();
+      this.persistAndNotify();
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
-        const osc = this.ctx.createOscillator();
-        const overtone = this.ctx.createOscillator();
-        const overtoneGain = this.ctx.createGain();
-        const env = this.ctx.createGain();
-        osc.type = this.state.ambience === 'co_cam' ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(freq, t);
-
-        overtone.type = 'sine';
-        overtone.frequency.setValueAtTime(
-          this.state.ambience === 'co_cam' ? freq * 2 : freq * 2.756,
-          t,
-        );
-        overtoneGain.gain.value = this.state.ambience === 'co_cam' ? 0.14 : 0.1;
-
-        const duration = this.state.ambience === 'co_cam' ? 2.2 : 3.6;
-        env.gain.setValueAtTime(0.0001, t);
-        env.gain.linearRampToValueAtTime(0.24, t + 0.055);
-        env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-
-        osc.connect(env);
-        overtone.connect(overtoneGain);
-        overtoneGain.connect(env);
-        env.connect(filter);
-        osc.start(t);
-        overtone.start(t);
-        osc.stop(t + duration + 0.08);
-        overtone.stop(t + duration + 0.08);
-      } catch {
-        // ignore audio scheduling edge cases
-      }
+  private startSynthFallback() {
+    const started = this.synth.start(this.state.ambience, this.state.bgmVolume);
+    if (!started) {
+      this.state = {
+        ...this.state,
+        audioSupported: detectAudioSupport(),
+        isPlaying: false,
+        pendingResume: false,
+      };
+      this.persistAndNotify();
+      return;
+    }
+    this.state = {
+      ...this.state,
+      audioSupported: true,
+      activeLayer: 'synth',
+      isPlaying: true,
+      pendingResume: false,
+      unlocked: true,
     };
-
-    playVoice();
-    this.loopTimer = setInterval(playVoice, intervalMs);
-    this.state = { ...this.state, isPlaying: true, pendingResume: false };
+    this.armSleepTimerIfConfigured();
     this.persistAndNotify();
   }
 
+  private startPlayback() {
+    if (this.preferLocalFiles) {
+      const track =
+        ZEN_AMBIENCE_LIST.find((t) => t.id === this.state.ambience) ?? ZEN_AMBIENCE_LIST[0];
+      if (this.startLocalAudioLayer(track)) return;
+    }
+    this.startSynthFallback();
+  }
+
+  private clearSleepTimerHandle() {
+    if (this.sleepTimerHandle) {
+      clearTimeout(this.sleepTimerHandle);
+      this.sleepTimerHandle = null;
+    }
+  }
+
+  private armSleepTimerIfConfigured() {
+    this.clearSleepTimerHandle();
+    const mins = this.state.sleepTimerMinutes;
+    if (mins <= 0 || !this.state.bgmEnabled) {
+      if (this.state.sleepTimerEndsAt !== null) {
+        this.state = { ...this.state, sleepTimerEndsAt: null };
+      }
+      return;
+    }
+    const ms = mins * 60 * 1000;
+    this.state = { ...this.state, sleepTimerEndsAt: Date.now() + ms };
+    this.sleepTimerHandle = setTimeout(() => {
+      this.sleepTimerHandle = null;
+      this.stopLocalAudio(true);
+      this.synth.stop(true);
+      this.state = {
+        ...this.state,
+        bgmEnabled: false,
+        isPlaying: false,
+        pendingResume: false,
+        sleepTimerMinutes: 0,
+        sleepTimerEndsAt: null,
+      };
+      this.persistAndNotify();
+    }, ms);
+  }
+
   setBgmEnabled(enabled: boolean) {
-    if (!this.state.audioSupported && enabled) return;
+    // Re-check support dynamically (helpful in tests or browsers enabling Web Audio)
+    const supported = detectAudioSupport();
+    if (!supported && enabled) {
+      this.state = {
+        ...this.state,
+        audioSupported: false,
+        bgmEnabled: false,
+        isPlaying: false,
+        pendingResume: false,
+      };
+      this.persistAndNotify();
+      return;
+    }
+
     this.state = {
       ...this.state,
+      audioSupported: supported,
       bgmEnabled: enabled,
       pendingResume: false,
       isPlaying: enabled ? this.state.isPlaying : false,
     };
+
     if (enabled) {
-      this.startBgmLoop();
+      this.startPlayback();
     } else {
-      this.stopBgmNodes(true);
+      this.clearSleepTimerHandle();
+      this.stopLocalAudio(true);
+      this.synth.stop(true);
+      this.state = { ...this.state, sleepTimerEndsAt: null };
       this.persistAndNotify();
     }
   }
@@ -429,85 +924,48 @@ class ZenAudioManager {
   }
 
   setAmbience(ambience: ZenAmbienceId) {
-    this.state = { ...this.state, ambience };
-    if (this.state.bgmEnabled) {
-      this.startBgmLoop();
+    const normalized = normalizeAmbienceId(ambience);
+    this.state = { ...this.state, ambience: normalized };
+    if (this.state.bgmEnabled && detectAudioSupport()) {
+      this.startPlayback();
     } else {
       this.persistAndNotify();
     }
   }
 
   setBgmVolume(vol: number) {
-    const clamped = Math.max(0, Math.min(1, vol));
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.36));
     this.state = { ...this.state, bgmVolume: clamped };
-    if (this.bgmGain && this.ctx && this.state.bgmEnabled && this.state.isPlaying) {
-      this.bgmGain.gain.setTargetAtTime(
-        Math.max(0.0001, clamped * 0.24),
-        this.ctx.currentTime,
-        0.08,
-      );
+    if (this.state.bgmEnabled && this.state.isPlaying) {
+      if (this.state.activeLayer === 'local' && this.localAudioEl) {
+        this.localAudioEl.volume = clamped;
+      } else {
+        this.synth.setVolume(clamped);
+      }
     }
     this.persistAndNotify();
   }
 
   setSfxVolume(vol: number) {
-    const clamped = Math.max(0, Math.min(1, vol));
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.45));
     this.state = { ...this.state, sfxVolume: clamped };
     this.persistAndNotify();
   }
 
-  /** Plays a gentle, zero-latency synthesized UI SFX (zero network/404/CORS risk). */
+  setSleepTimer(minutes: SleepTimerMinutes) {
+    const valid = normalizeSleepTimerMinutes(minutes);
+    this.state = {
+      ...this.state,
+      sleepTimerMinutes: valid,
+      sleepTimerEndsAt: valid > 0 && this.state.bgmEnabled ? Date.now() + valid * 60 * 1000 : null,
+    };
+    this.armSleepTimerIfConfigured();
+    this.persistAndNotify();
+  }
+
   playSfx(kind: SfxKind) {
-    if (!this.state.sfxEnabled || this.state.sfxVolume <= 0.01 || !this.state.audioSupported) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-
-    try {
-      const t = ctx.currentTime;
-      const gain = ctx.createGain();
-      const vol = this.state.sfxVolume * 0.2;
-      gain.connect(ctx.destination);
-
-      const osc = ctx.createOscillator();
-      if (kind === 'click') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(660, t);
-        osc.frequency.exponentialRampToValueAtTime(340, t + 0.065);
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(vol * 0.7, t + 0.008);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-        osc.connect(gain);
-        osc.start(t);
-        osc.stop(t + 0.08);
-      } else if (kind === 'cast') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(523.25, t);
-        osc.frequency.exponentialRampToValueAtTime(392.0, t + 0.45);
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(vol, t + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
-        osc.connect(gain);
-        osc.start(t);
-        osc.stop(t + 0.58);
-      } else {
-        const freqs = [587.33, 880.0];
-        freqs.forEach((f, i) => {
-          const o = ctx.createOscillator();
-          const g = ctx.createGain();
-          o.type = 'sine';
-          o.frequency.setValueAtTime(f, t + i * 0.07);
-          g.gain.setValueAtTime(0.0001, t + i * 0.07);
-          g.gain.linearRampToValueAtTime(vol * 0.75, t + i * 0.07 + 0.015);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.6);
-          o.connect(g);
-          g.connect(ctx.destination);
-          o.start(t + i * 0.07);
-          o.stop(t + i * 0.07 + 0.62);
-        });
-      }
-    } catch {
-      // ignore audio restrictions
-    }
+    if (!this.state.sfxEnabled || !detectAudioSupport()) return;
+    this.synth.playSfx(kind, this.state.sfxVolume);
   }
 }
 

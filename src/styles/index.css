@@ -809,5 +809,112 @@ html[data-effects="off"] .fade-in {
     padding: 0 !important;
     margin: 0 !important;
   }
+
+  .watermark-layer,
+  .royal-jali-lattice {
+    display: none !important;
+  }
 }
+
+/* ============================================================================
+ * SUBTLE HIDDEN BACKGROUND WATERMARKS (JALI / HỒI VĂN + HOA SEN FILIGREE)
+ * Pure CSS Data-URI SVG (0 extra DOM SVG nodes, 60fps GPU-safe scroll)
+ * ============================================================================ */
+.royal-jali-lattice {
+  background-repeat: repeat;
+  background-size: 112px 112px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cg fill='none' stroke='%23C2912E' stroke-width='0.85'%3E%3Cpath d='M56 4 L74 22 L98 22 L98 46 L108 56 L98 66 L98 90 L74 90 L56 108 L38 90 L14 90 L14 66 L4 56 L14 46 L14 22 L38 22 Z'/%3E%3Cpath d='M0 12 H12 V0 M112 12 H100 V0 M0 100 H12 V112 M112 100 H100 V112' stroke-width='0.7'/%3E%3Ccircle cx='56' cy='56' r='16' stroke-width='0.75'/%3E%3Cpath d='M56 36 C61 44 65 49 74 56 C65 63 61 68 56 76 C51 68 47 63 38 56 C47 49 51 44 56 36 Z' stroke-width='0.8'/%3E%3Cpath d='M56 42 C59 48 62 52 68 56 C62 60 59 64 56 70 C53 64 50 60 44 56 C50 52 53 48 56 42 Z' stroke-width='0.6'/%3E%3Ccircle cx='56' cy='56' r='3.2'/%3E%3C/g%3E%3C/svg%3E");
+  opacity: 0.045;
+}
+
+.dark .royal-jali-lattice {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cg fill='none' stroke='%23DFB04C' stroke-width='0.85'%3E%3Cpath d='M56 4 L74 22 L98 22 L98 46 L108 56 L98 66 L98 90 L74 90 L56 108 L38 90 L14 90 L14 66 L4 56 L14 46 L14 22 L38 22 Z'/%3E%3Cpath d='M0 12 H12 V0 M112 12 H100 V0 M0 100 H12 V112 M112 100 H100 V112' stroke-width='0.7'/%3E%3Ccircle cx='56' cy='56' r='16' stroke-width='0.75'/%3E%3Cpath d='M56 36 C61 44 65 49 74 56 C65 63 61 68 56 76 C51 68 47 63 38 56 C47 49 51 44 56 36 Z' stroke-width='0.8'/%3E%3Cpath d='M56 42 C59 48 62 52 68 56 C62 60 59 64 56 70 C53 64 50 60 44 56 C50 52 53 48 56 42 Z' stroke-width='0.6'/%3E%3Ccircle cx='56' cy='56' r='3.2'/%3E%3C/g%3E%3C/svg%3E");
+  opacity: 0.052;
+}
+
+/* Ultra-slow meditative Mandala breath/rotation (GPU transform/opacity only) */
+@keyframes mandalaZenRotate {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(180deg) scale(1.025);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg) scale(1);
+  }
+}
+
+.mandala-zen-motion {
+  animation: mandalaZenRotate 120s linear infinite;
+  will-change: transform;
+}
+
+html[data-effects="off"] .mandala-zen-motion {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mandala-zen-motion {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+ * 60FPS READING PERFORMANCE, SAFE AREAS & MOBILE ZERO-JANK RESPONSIVE HELPERS
+ * ============================================================================ */
+.long-reading-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
+.editorial-reading-prose {
+  max-width: 72ch;
+  line-height: 1.72;
+}
+
+.toolbar-scroll-x {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.toolbar-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+.safe-pb {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.safe-pt {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-px {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.min-h-screen-dvh {
+  min-height: 100dvh;
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+.royal-skeleton {
+  background: linear-gradient(90deg, var(--bg-card-soft), var(--amber-light), var(--bg-card-soft));
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}
+
+/* Prevent iOS Safari auto-zoom on form/chatbot inputs (<16px triggers zoom on iOS) */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 

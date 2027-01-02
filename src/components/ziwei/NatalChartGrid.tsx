@@ -29,7 +29,11 @@ import {
   type ZiWeiChart,
 } from '@/lib/ziwei';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
-import { ThienBanMandalaWatermark } from '@/components/ui/RoyalWatermarks';
+import {
+  RoyalCornerFiligree,
+  ThienBanMandalaWatermark,
+  TuongVanCornerWatermark,
+} from '@/components/ui/RoyalWatermarks';
 import { FlyingStarLegendBar, FlyingStarSvgOverlay } from './FlyingStarOverlay';
 import { cn } from '@/lib/utils';
 
@@ -233,6 +237,7 @@ interface NatalChartGridProps {
   selectedStarId?: string | null;
   onSelectPalace: (key: PalaceKey) => void;
   onSelectStar?: (star: PlacedStar, palaceKey: PalaceKey) => void;
+  onOpenMobileInspector?: (key: PalaceKey) => void;
   options: ChartDisplayOptions;
   onChangeTargetYear?: (year: number) => void;
   onChangeTargetLunarMonth?: (month: number) => void;
@@ -268,10 +273,39 @@ interface PalaceCellProps {
   onHoverBranch?: (branchIdx: number) => void;
 }
 
+function arePalaceCellPropsEqual(prev: PalaceCellProps, next: PalaceCellProps): boolean {
+  return (
+    prev.palace === next.palace &&
+    prev.isSelected === next.isSelected &&
+    prev.isHovered === next.isHovered &&
+    prev.isTrine === next.isTrine &&
+    prev.isOpp === next.isOpp &&
+    prev.isSix === next.isSix &&
+    prev.isFlank === next.isFlank &&
+    prev.isLuuThaiTue === next.isLuuThaiTue &&
+    prev.isLaiNhan === next.isLaiNhan &&
+    prev.selectedStarId === next.selectedStarId &&
+    prev.showMinorStars === next.showMinorStars &&
+    prev.showAnnualLayer === next.showAnnualLayer &&
+    prev.showTuHoaBadges === next.showTuHoaBadges &&
+    prev.showMajorPeriodLayer === next.showMajorPeriodLayer &&
+    prev.showAnnualPalaceLayer === next.showAnnualPalaceLayer &&
+    prev.showMinorLimitLayer === next.showMinorLimitLayer &&
+    prev.showLunarMonthLayer === next.showLunarMonthLayer &&
+    prev.showFlyingStarsLayer === next.showFlyingStarsLayer &&
+    prev.scoreInfo?.score === next.scoreInfo?.score &&
+    prev.scoreInfo?.riskLevel === next.scoreInfo?.riskLevel &&
+    prev.tuanTrietInfo?.statusLabelVi === next.tuanTrietInfo?.statusLabelVi &&
+    prev.onPalaceClick === next.onPalaceClick &&
+    prev.onStarPick === next.onStarPick &&
+    prev.onHoverBranch === next.onHoverBranch
+  );
+}
+
 /**
  * Memoized single palace cell inside the 4×4 ZiWei chart grid.
- * Star partitioning is memoized per `palace.stars`, so hovering or selecting
- * another palace only re-renders the few cells whose Tam Phương Tứ Chính flags change.
+ * Star partitioning is memoized per `palace.stars`, and `arePalaceCellPropsEqual` ensures
+ * hovering or selecting another palace ONLY re-renders cells whose focus/highlight state changed.
  */
 const PalaceCell = memo<PalaceCellProps>(
   ({
@@ -329,7 +363,7 @@ const PalaceCell = memo<PalaceCellProps>(
         aria-label={`Cung ${p.palaceName} tại ${p.branch} (${meta.zodiacAnimal})`}
         style={{ contain: 'layout style' }}
         className={cn(
-          'relative flex min-h-[238px] cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left transition-[transform,opacity,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none',
+          'relative flex min-h-[238px] cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left transition-[transform,opacity] duration-200 ease-out hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none',
           'bg-card hover:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           meta.isCurrentMajorPeriod && !isSelected && 'border-gold/80 bg-accent/20',
           isSelected && 'z-10 border-2 border-primary bg-primary/10 shadow-md',
@@ -710,6 +744,7 @@ const PalaceCell = memo<PalaceCellProps>(
       </div>
     );
   },
+  arePalaceCellPropsEqual,
 );
 PalaceCell.displayName = 'PalaceCell';
 
@@ -719,6 +754,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
   selectedStarId,
   onSelectPalace,
   onSelectStar,
+  onOpenMobileInspector,
   options,
   onChangeTargetYear,
   onChangeTargetLunarMonth,
@@ -1011,10 +1047,12 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
         onClick={() => setCanLuongModalOpen(false)}
       >
         <div
-          className="oriental-card-gold relative max-h-[88vh] w-full max-w-lg overflow-y-auto p-5 text-xs shadow-xl"
+          className="oriental-card-gold relative max-h-[88dvh] w-full max-w-lg overflow-y-auto p-5 text-xs shadow-xl safe-pb"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
+          <RoyalCornerFiligree position="top-right" />
+          <RoyalCornerFiligree position="bottom-left" />
+          <div className="relative z-[1] flex items-start justify-between gap-2 border-b border-border pb-3">
             <div>
               <p className="m-0 text-[10px] font-bold tracking-[0.18em] text-gold-soft uppercase">
                 Cân Xương Tính Số · Viên Thiên Cang
@@ -1027,13 +1065,13 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
               type="button"
               onClick={() => setCanLuongModalOpen(false)}
               aria-label="Đóng bảng Cân Lượng"
-              className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground"
+              className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground sm:size-9"
             >
               <X className="size-4" />
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="relative z-[1] mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-lg border border-border bg-card p-2 text-center">
               <div className="text-[10px] text-muted-foreground">Năm {cl.breakdown.yearLabel}</div>
               <strong className="text-foreground">{(cl.breakdown.yearChi / 10).toFixed(1)} lượng</strong>
@@ -1052,11 +1090,11 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
             </div>
           </div>
 
-          <blockquote className="mt-3 rounded-xl border border-border-gold bg-accent/45 p-3 font-heading text-sm italic text-foreground">
+          <blockquote className="relative z-[1] mt-3 rounded-xl border border-border-gold bg-accent/45 p-3 font-heading text-sm italic text-foreground">
             “{cl.classicalPoemVi}”
           </blockquote>
 
-          <div className="mt-3 space-y-2 leading-relaxed">
+          <div className="relative z-[1] mt-3 space-y-2 leading-relaxed">
             <p className="m-0 text-foreground">{cl.plainMeaningVi}</p>
             <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-border bg-card p-2.5 text-[11px] text-muted-foreground">
               <div>
@@ -1138,23 +1176,23 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     return (
       <div
         data-testid="ziwei-temporal-layer-bar"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-gold/80 bg-card-soft/80 px-3 py-2 text-xs"
+        className="flex flex-col gap-2 rounded-xl border border-border-gold/80 bg-card-soft/80 px-3 py-2 text-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
       >
-        {/* Year & Lunar Month Selectors */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1">
+        {/* Year & Lunar Month Selectors (horizontally scrollable on narrow screens) */}
+        <div className="toolbar-scroll-x items-center gap-2 lg:flex-wrap">
+          <div className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-2 py-1">
             <span className="text-[11px] text-muted-foreground">Năm hạn:</span>
             {onChangeTargetYear && (
               <button
                 type="button"
                 aria-label="Giảm năm xem hạn"
                 onClick={() => onChangeTargetYear(viewYear - 1)}
-                className="inline-flex size-6 items-center justify-center rounded font-bold text-foreground hover:bg-card-soft"
+                className="inline-flex size-8 items-center justify-center rounded font-bold text-foreground hover:bg-card-soft sm:size-7"
               >
                 −
               </button>
             )}
-            <strong className="px-0.5 text-[11px] text-foreground">
+            <strong className="whitespace-nowrap px-0.5 text-[11px] text-foreground">
               {viewYear} · {viewYearLabel}
             </strong>
             {onChangeTargetYear && (
@@ -1162,15 +1200,15 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 type="button"
                 aria-label="Tăng năm xem hạn"
                 onClick={() => onChangeTargetYear(viewYear + 1)}
-                className="inline-flex size-6 items-center justify-center rounded font-bold text-foreground hover:bg-card-soft"
+                className="inline-flex size-8 items-center justify-center rounded font-bold text-foreground hover:bg-card-soft sm:size-7"
               >
                 +
               </button>
             )}
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1">
-            <label htmlFor="ziwei-lunar-month-select" className="text-[11px] text-muted-foreground">
+          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1">
+            <label htmlFor="ziwei-lunar-month-select" className="m-0 whitespace-nowrap text-[11px] text-muted-foreground">
               Tháng ÂL:
             </label>
             {onChangeTargetLunarMonth ? (
@@ -1179,7 +1217,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 aria-label="Chọn tháng Âm lịch xem hạn"
                 value={viewMonth}
                 onChange={(e) => onChangeTargetLunarMonth(Number(e.target.value))}
-                className="cursor-pointer rounded bg-transparent text-[11px] font-semibold text-foreground focus:outline-none"
+                className="w-auto cursor-pointer border-0 bg-transparent p-0 text-[11px] font-semibold text-foreground focus:outline-none"
               >
                 {lunarMonthOptions.map((opt) => (
                   <option key={opt.month} value={opt.month} className="bg-card text-foreground">
@@ -1188,16 +1226,16 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 ))}
               </select>
             ) : (
-              <strong className="text-[11px] text-foreground">
+              <strong className="whitespace-nowrap text-[11px] text-foreground">
                 Tháng {viewMonth} · {viewMonthLabel}
               </strong>
             )}
           </div>
         </div>
 
-        {/* 5 Quick Layer Toggle Pills */}
-        <div className="flex flex-wrap items-center gap-1">
-          <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+        {/* 5 Quick Layer Toggle Pills (smooth horizontal scroll on Tablet/Mobile) */}
+        <div className="toolbar-scroll-x items-center gap-1.5 lg:flex-wrap">
+          <span className="mr-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
             <Layers className="size-3 text-gold-soft" aria-hidden="true" />
             Lớp:
           </span>
@@ -1216,7 +1254,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
               aria-pressed={item.active}
               onClick={() => toggleLayerOption(item.key)}
               className={cn(
-                'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                'min-h-[36px] shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors sm:min-h-[32px]',
                 item.active
                   ? 'border-gold bg-accent font-semibold text-foreground shadow-2xs'
                   : 'border-border bg-card text-muted-foreground hover:border-gold/60 hover:text-foreground',
@@ -1262,6 +1300,8 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
           force4Col ? 'col-span-2 row-span-2' : 'col-span-1 sm:col-span-2 lg:col-span-2 lg:row-span-2',
         )}
       >
+        <TuongVanCornerWatermark position="top-left" className="w-36 opacity-[0.045] dark:opacity-[0.06]" />
+        <TuongVanCornerWatermark position="bottom-right" className="w-36 opacity-[0.045] dark:opacity-[0.06]" />
         <ThienBanMandalaWatermark />
         <div className="relative z-[1]">
           <div className="flex items-start justify-between gap-2 border-b border-border pb-2.5">
@@ -1661,7 +1701,10 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
 
             <Button
               type="button"
-              onClick={() => setMobileSheetPalaceKey(null)}
+              onClick={() => {
+                setMobileSheetPalaceKey(null);
+                onOpenMobileInspector?.(p.palaceKey);
+              }}
               className="h-11 w-full rounded-xl text-xs font-semibold"
             >
               Xem phân tích &amp; Luận giải chuyên sâu Cung {p.palaceName}
@@ -1672,7 +1715,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     );
   };
 
-  // MOBILE / TABLET (< 1024px): Default Full 4×4 Overview with Auto-Fit, Pinch-Zoom, Pan, Fullscreen, PNG & Palace Sheet
+  // MOBILE / TABLET (< 1024px): Default Full 4×4 Overview with Auto-Fit, Pinch-Zoom, Pan, Fullscreen, PNG & Swipeable Palace Cards
   if (isCompactViewport) {
     const scaledHeight = Math.ceil(canvasNaturalHeight * effectiveMobileScale);
 
@@ -1680,9 +1723,9 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       <div ref={containerRef} className="w-full max-w-full space-y-2.5 overflow-hidden">
         {renderTemporalAndLayerControlsBar()}
 
-        {/* Compact Quick Control Bar */}
+        {/* Compact Quick Control Bar (44px touch targets, zero horizontal page overflow) */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-gold bg-card-soft/85 p-2 text-xs">
-          {/* View Mode Toggle: Toàn cảnh 12 cung | Danh sách từng cung */}
+          {/* 1-Tap View Mode Toggle: Bảng 12 Cung Toàn Cảnh | Thẻ Cung Vuốt Ngang / Danh Sách */}
           <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
             <button
               type="button"
@@ -1691,45 +1734,45 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 resetZoomPan();
               }}
               className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors',
+                'inline-flex min-h-[40px] items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors',
                 mobileViewMode === 'overview'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <LayoutGrid className="size-3.5" />
-              Toàn cảnh 12 cung
+              Bảng 12 Cung
             </button>
             <button
               type="button"
               onClick={() => setMobileViewMode('list')}
               className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors',
+                'inline-flex min-h-[40px] items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors',
                 mobileViewMode === 'list'
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <List className="size-3.5" />
-              Danh sách từng cung
+              Thẻ Cung / Danh Sách
             </button>
           </div>
 
           {/* Zoom / Fit / Fullscreen / PNG Controls */}
           {mobileViewMode === 'overview' && (
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="toolbar-scroll-x items-center gap-1">
               <button
                 type="button"
                 aria-label="Thu nhỏ lá số"
                 onClick={() => stepZoom(-0.25)}
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-card text-foreground"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground"
               >
                 <ZoomOut className="size-3.5" />
               </button>
               <button
                 type="button"
                 onClick={resetZoomPan}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-semibold text-foreground"
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground"
               >
                 <RotateCcw className="size-3" />
                 Fit ({Math.round(userZoomMultiplier * 100)}%)
@@ -1738,7 +1781,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 type="button"
                 aria-label="Phóng to lá số"
                 onClick={() => stepZoom(0.25)}
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-card text-foreground"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground"
               >
                 <ZoomIn className="size-3.5" />
               </button>
@@ -1746,7 +1789,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 type="button"
                 aria-label="Xem toàn màn hình"
                 onClick={() => setIsFullscreenModal(true)}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-gold bg-accent px-2 text-[11px] font-semibold text-foreground"
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent px-2.5 text-[11px] font-semibold text-foreground"
               >
                 <Maximize2 className="size-3.5" />
                 Toàn màn
@@ -1755,7 +1798,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 type="button"
                 aria-label="Tải ảnh lá số PNG"
                 onClick={() => void exportZiWeiChartPng(chart)}
-                className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-2 text-[11px] font-semibold text-primary-foreground"
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground"
               >
                 <ImageIcon className="size-3.5" />
                 PNG
@@ -1792,8 +1835,158 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
             </div>
           </div>
         ) : (
-          /* Secondary Vertical List Mode for reading palace-by-palace */
-          <div className="space-y-2.5">{renderTraditional4x4Grid(false)}</div>
+          /* Mode 2: Swipeable Horizontal Palace Cards (< 768px) + Smart 12-Palace List */
+          <div className="space-y-3">
+            {/* Quick 12-Palace Jump Strip */}
+            <div className="toolbar-scroll-x gap-1.5 pb-1">
+              {chart.palaces.map((p) => {
+                const isSel = p.palaceKey === selectedPalaceKey;
+                return (
+                  <button
+                    key={p.palaceKey}
+                    type="button"
+                    onClick={() => {
+                      onSelectPalace(p.palaceKey);
+                      const cardEl = document.getElementById(`mobile-palace-card-${p.palaceKey}`);
+                      cardEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    }}
+                    className={cn(
+                      'min-h-[38px] shrink-0 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
+                      isSel
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-foreground hover:border-gold',
+                    )}
+                  >
+                    {p.palaceName} ({p.branch})
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Horizontal Snap-Scroll Swipeable Palace Cards on Phone (< 768px) */}
+            <div className="md:hidden">
+              <p className="mb-1.5 text-center text-[11px] text-muted-foreground">
+                Vuốt ngang để đọc trọn 100% sao từng cung sắc nét · Bấm thẻ để mở Luận giải
+              </p>
+              <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2" style={{ WebkitOverflowScrolling: 'touch' }}>
+                {chart.palaces.map((p) => {
+                  const isSel = p.palaceKey === selectedPalaceKey;
+                  const meta = p.layeredMeta;
+                  const scoreInfo = palaceScoreReport.byPalace[p.palaceKey];
+                  const { majors, leftGoodStars, rightBadStars } = partitionPalaceStarsForDisplay(p);
+                  return (
+                    <article
+                      key={p.palaceKey}
+                      id={`mobile-palace-card-${p.palaceKey}`}
+                      className={cn(
+                        'w-[85vw] max-w-[360px] shrink-0 snap-center rounded-2xl border bg-card p-3.5 shadow-sm',
+                        isSel ? 'border-2 border-primary' : 'border-border-gold/70',
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2 border-b border-border pb-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h3 className="m-0 font-heading text-base font-bold text-foreground">
+                              {p.palaceName}
+                            </h3>
+                            <span className="text-xs font-medium text-muted-foreground">
+                              ({meta.palaceStemBranch} · {p.element})
+                            </span>
+                            {p.isThan && (
+                              <span className="rounded bg-cinnabar px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                                THÂN
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-muted-foreground">
+                            ĐV {meta.majorPeriodRange} tuổi · Đất {meta.changShengStage.name}
+                            {p.hasTuan ? ' · TUẦN' : ''}
+                            {p.hasTriet ? ' · TRIỆT' : ''}
+                          </div>
+                        </div>
+                        {scoreInfo && (
+                          <span className="shrink-0 rounded-md border border-border-gold bg-accent/60 px-2 py-0.5 text-[11px] font-bold text-foreground">
+                            {scoreInfo.score}đ
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 space-y-2 text-xs">
+                        <div className="flex flex-wrap gap-1.5">
+                          {majors.length > 0 ? (
+                            majors.map((s) => (
+                              <span
+                                key={s.id}
+                                className="inline-flex items-center gap-1 rounded-lg border border-border-gold bg-accent/45 px-2 py-0.5 font-heading text-xs font-bold text-foreground"
+                              >
+                                {s.name}
+                                {s.brightness && <span className="text-[11px] text-gold-soft">({s.brightness})</span>}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="italic text-muted-foreground">
+                              Vô Chính Diệu
+                              {p.borrowedMajorStars && p.borrowedMajorStars.length > 0
+                                ? ` (Mượn: ${p.borrowedMajorStars.map((b) => `${b.name}(${b.brightness || '—'})`).join(', ')})`
+                                : ''}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="rounded-lg bg-card-soft/60 p-2">
+                            <div className="mb-1 text-[10px] font-bold text-gold-soft uppercase">
+                              Cát tinh ({leftGoodStars.length})
+                            </div>
+                            <div className="space-y-0.5 text-[11px] leading-snug text-foreground">
+                              {leftGoodStars.length > 0
+                                ? leftGoodStars.map((s) => (
+                                    <div key={s.id}>
+                                      {s.name}
+                                      {s.brightness ? ` (${s.brightness})` : ''}
+                                    </div>
+                                  ))
+                                : '—'}
+                            </div>
+                          </div>
+                          <div className="rounded-lg bg-cinnabar-soft/25 p-2">
+                            <div className="mb-1 text-[10px] font-bold text-cinnabar-text uppercase">
+                              Sát / Bại ({rightBadStars.length})
+                            </div>
+                            <div className="space-y-0.5 text-[11px] leading-snug text-cinnabar-text">
+                              {rightBadStars.length > 0
+                                ? rightBadStars.map((s) => (
+                                    <div key={s.id}>
+                                      {s.name}
+                                      {s.brightness ? ` (${s.brightness})` : ''}
+                                    </div>
+                                  ))
+                                : '—'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            onSelectPalace(p.palaceKey);
+                            onOpenMobileInspector?.(p.palaceKey);
+                          }}
+                          className="min-h-[44px] w-full bg-primary text-xs font-semibold text-primary-foreground"
+                        >
+                          Mở Luận Giải Cung {p.palaceName}
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Tablet (768px–1023px): Full 2-col crisp list */}
+            <div className="hidden space-y-2.5 md:block">{renderTraditional4x4Grid(false)}</div>
+          </div>
         )}
 
         {showFlyingStarsLayer && (
@@ -1810,7 +2003,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Toàn cảnh Lá số 12 cung toàn màn hình"
-            className="fixed inset-0 z-[65] flex flex-col bg-background"
+            className="fixed inset-0 z-[65] flex h-[100dvh] flex-col bg-background safe-pt safe-pb"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2.5">
               <strong className="font-heading text-sm text-foreground">

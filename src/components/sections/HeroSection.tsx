@@ -17,7 +17,11 @@ import { Button } from '@/components/ui/button';
 import { BlurFade } from '../ui/BlurFade';
 import { SplitTextReveal } from '../ui/SplitTextReveal';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RoyalCornerFiligree } from '../ui/RoyalWatermarks';
+import {
+  RoyalCornerFiligree,
+  ThienBanMandalaWatermark,
+  TuongVanCornerWatermark,
+} from '../ui/RoyalWatermarks';
 
 const HERO_SAMPLE_HEXAGRAM_11 = {
   chineseName: '地天泰',
@@ -95,6 +99,9 @@ const HeroSection: React.FC<HeroSectionProps> = ({
       id="home"
       className="section-anchor editorial-hero-wash relative overflow-hidden border-b border-border py-10 md:py-16"
     >
+      <TuongVanCornerWatermark position="top-left" className="opacity-[0.045] dark:opacity-[0.06]" />
+      <TuongVanCornerWatermark position="bottom-right" className="opacity-[0.045] dark:opacity-[0.06]" />
+      <ThienBanMandalaWatermark className="max-w-[520px] opacity-[0.04] dark:opacity-[0.05]" />
       <div className="relative z-[2] mx-auto w-[min(var(--container),calc(100%-24px))] space-y-12 sm:w-[min(var(--container),calc(100%-32px))]">
         {/* Top Hero Grid */}
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">

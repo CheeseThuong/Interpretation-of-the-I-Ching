@@ -226,7 +226,21 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [fullReportPrintOpen, setFullReportPrintOpen] = useState(false);
   const [chatFocusSignal, setChatFocusSignal] = useState(0);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => {
+      setIsMobileViewport(mq.matches);
+      if (!mq.matches) setMobileInspectorOpen(false);
+    };
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -1121,16 +1135,16 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
 
               {/* Sticky 1-Tap Multi-Year Temporal Bar + Quick Birth-Hour Verifier */}
               <div className="sticky top-14 z-20 rounded-xl border border-border-gold/80 bg-card/95 px-3 py-2.5 shadow-sm backdrop-blur-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  {/* Year steppers + 5 dynamic chips + full lifespan dropdown */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <div className="inline-flex items-center rounded-lg border border-border bg-card-soft">
+                <div className="flex flex-col gap-2 text-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+                  {/* Year steppers + 5 dynamic chips + full lifespan dropdown (smooth horizontal scroll on Tablet/Mobile) */}
+                  <div className="toolbar-scroll-x items-center gap-1.5 lg:flex-wrap">
+                    <div className="inline-flex shrink-0 items-center rounded-lg border border-border bg-card-soft">
                       <button
                         type="button"
                         onClick={() => updateTargetYear(-1)}
                         aria-label="Lùi 1 năm xem hạn"
                         title="Lùi 1 năm ([)"
-                        className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-l-lg px-2 font-bold text-foreground hover:bg-accent"
+                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-l-lg px-2 font-bold text-foreground hover:bg-accent"
                       >
                         ←
                       </button>
@@ -1138,7 +1152,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                         aria-label="Chọn bất kỳ năm xem hạn"
                         value={activeChart.annualLayer.targetYear}
                         onChange={(e) => setExactTargetYear(Number(e.target.value))}
-                        className="min-h-[38px] bg-transparent px-2 text-xs font-bold text-primary outline-none"
+                        className="min-h-[40px] w-auto border-0 bg-transparent px-2 py-0 text-xs font-bold text-primary outline-none"
                       >
                         {Array.from(
                           { length: lifespanBounds.maxYear - lifespanBounds.minYear + 1 },
@@ -1157,21 +1171,21 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                         onClick={() => updateTargetYear(1)}
                         aria-label="Tiến 1 năm xem hạn"
                         title="Tiến 1 năm (])"
-                        className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-r-lg px-2 font-bold text-foreground hover:bg-accent"
+                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-r-lg px-2 font-bold text-foreground hover:bg-accent"
                       >
                         →
                       </button>
                     </div>
 
                     {/* 5 Dynamic Year Chips around current Vietnam year */}
-                    <div className="hidden flex-wrap items-center gap-1 md:flex">
+                    <div className="hidden shrink-0 items-center gap-1 md:flex">
                       {quickYearChips.map((yr) => (
                         <button
                           key={yr}
                           type="button"
                           onClick={() => setExactTargetYear(yr)}
                           className={cn(
-                            'min-h-[36px] rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
+                            'min-h-[38px] shrink-0 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
                             activeChart.annualLayer.targetYear === yr
                               ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                               : 'border-border bg-card-soft/60 text-muted-foreground hover:border-gold hover:text-foreground',
@@ -1187,7 +1201,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                       aria-label="Chọn Tháng Âm lịch xem hạn"
                       value={activeChart.annualLayer.targetLunarMonth}
                       onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
-                      className="min-h-[38px] rounded-lg border border-border bg-card-soft px-2 text-xs font-semibold text-foreground"
+                      className="min-h-[40px] w-auto shrink-0 rounded-lg border border-border bg-card-soft px-2 py-0 text-xs font-semibold text-foreground"
                     >
                       {Array.from({ length: 12 }, (_, idx) => {
                         const m = idx + 1;
@@ -1298,8 +1312,8 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 </div>
               )}
 
-              {/* Separated Studio Navigation Bar */}
-              <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5">
+              {/* Separated Studio Navigation Bar (smooth horizontal scroll on Tablet/Mobile, wrapped cleanly on Desktop) */}
+              <div className="toolbar-scroll-x gap-1.5 rounded-xl border border-border bg-card-soft/60 p-1.5 xl:flex-wrap">
                 {(
                   [
                     { id: 'studio', label: 'Lá Số 12 Cung', icon: LayoutGrid },
@@ -1323,7 +1337,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                     type="button"
                     onClick={() => setWorkspaceMode(mode.id)}
                     className={cn(
-                      'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                      'inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
                       workspaceMode === mode.id
                         ? 'bg-primary text-primary-foreground shadow-xs'
                         : 'text-muted-foreground hover:bg-card hover:text-foreground',
@@ -1340,29 +1354,98 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 <div
                   className={cn(
                     'grid grid-cols-1 gap-5',
-                    !fullscreenChart && 'xl:grid-cols-[1.45fr_0.95fr]',
+                    !fullscreenChart && 'xl:grid-cols-[1.42fr_0.98fr] xl:items-start',
                   )}
                 >
-                  <NatalChartGrid
-                    chart={activeChart}
-                    selectedPalaceKey={selectedPalaceKey}
-                    selectedStarId={selectedStar?.id ?? null}
-                    onSelectPalace={handleSelectPalace}
-                    onSelectStar={handleSelectStar}
-                    options={displayOptions}
-                    onChangeTargetYear={setExactTargetYear}
-                    onChangeTargetLunarMonth={setExactTargetLunarMonth}
-                    onUpdateDisplayOptions={setDisplayOptions}
-                  />
-                  <PalaceInspector
-                    chart={activeChart}
-                    profileId={activeProfileId ?? undefined}
-                    selectedPalaceKey={selectedPalaceKey}
-                    selectedStar={selectedStar}
-                    onSelectPalace={handleSelectPalace}
-                    onSelectStar={setSelectedStar}
-                    focusChatSignal={chatFocusSignal}
-                  />
+                  <div className={cn(!fullscreenChart && 'xl:sticky xl:top-[116px] xl:self-start')}>
+                    <NatalChartGrid
+                      chart={activeChart}
+                      selectedPalaceKey={selectedPalaceKey}
+                      selectedStarId={selectedStar?.id ?? null}
+                      onSelectPalace={handleSelectPalace}
+                      onSelectStar={(star, pk) => {
+                        handleSelectStar(star, pk);
+                        if (isMobileViewport) setMobileInspectorOpen(true);
+                      }}
+                      onOpenMobileInspector={(pk) => {
+                        handleSelectPalace(pk);
+                        if (isMobileViewport) setMobileInspectorOpen(true);
+                      }}
+                      options={displayOptions}
+                      onChangeTargetYear={setExactTargetYear}
+                      onChangeTargetLunarMonth={setExactTargetLunarMonth}
+                      onUpdateDisplayOptions={setDisplayOptions}
+                    />
+                  </div>
+
+                  {/* Desktop & Tablet (>= 768px): Independent-scroll Split-View PalaceInspector */}
+                  {!isMobileViewport ? (
+                    <div
+                      className={cn(
+                        !fullscreenChart && 'xl:max-h-[calc(100dvh-132px)] xl:overflow-y-auto xl:pr-1',
+                      )}
+                    >
+                      <PalaceInspector
+                        chart={activeChart}
+                        profileId={activeProfileId ?? undefined}
+                        selectedPalaceKey={selectedPalaceKey}
+                        selectedStar={selectedStar}
+                        onSelectPalace={handleSelectPalace}
+                        onSelectStar={setSelectedStar}
+                        focusChatSignal={chatFocusSignal}
+                      />
+                    </div>
+                  ) : (
+                    /* Mobile (< 768px): Quick 1-Tap Trigger Card + Smooth Bottom Sheet Full-Height Drawer */
+                    <div className="space-y-3">
+                      <div className="oriental-card-gold flex items-center justify-between gap-3 p-3.5">
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold text-gold-soft uppercase">
+                            Cung đang chọn
+                          </div>
+                          <div className="truncate font-heading text-base font-bold text-foreground">
+                            Cung {activeChart.palaces.find((p) => p.palaceKey === selectedPalaceKey)?.palaceName ?? 'Mệnh'}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          onClick={() => setMobileInspectorOpen(true)}
+                          className="min-h-[44px] shrink-0 bg-primary px-4 text-xs font-semibold text-primary-foreground"
+                        >
+                          Mở Luận Giải &amp; Hỏi Đáp
+                        </Button>
+                      </div>
+
+                      {mobileInspectorOpen && (
+                        <div
+                          role="dialog"
+                          aria-modal="true"
+                          aria-label="Khung luận giải và hỏi đáp chi tiết cung"
+                          className="fixed inset-0 z-[72] flex items-end bg-black/55 backdrop-blur-[2px]"
+                          onClick={() => setMobileInspectorOpen(false)}
+                        >
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border-gold bg-background shadow-2xl transition-transform duration-200 ease-out safe-pb"
+                          >
+                            <div className="mx-auto mt-2 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-border-gold/70" aria-hidden="true" />
+                            <div className="min-h-0 flex-1 overflow-hidden">
+                              <PalaceInspector
+                                chart={activeChart}
+                                profileId={activeProfileId ?? undefined}
+                                selectedPalaceKey={selectedPalaceKey}
+                                selectedStar={selectedStar}
+                                onSelectPalace={handleSelectPalace}
+                                onSelectStar={setSelectedStar}
+                                focusChatSignal={chatFocusSignal}
+                                onCloseDrawer={() => setMobileInspectorOpen(false)}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
