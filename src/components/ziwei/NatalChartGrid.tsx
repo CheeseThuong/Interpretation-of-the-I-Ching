@@ -34,7 +34,12 @@ import {
   ThienBanMandalaWatermark,
   TuongVanCornerWatermark,
 } from '@/components/ui/RoyalWatermarks';
-import { FlyingStarLegendBar, FlyingStarSvgOverlay } from './FlyingStarOverlay';
+import { FlyingStarLegendBar } from './FlyingStarOverlay';
+import {
+  ChartAspectLegendBar,
+  ChartAspectOverlay,
+  findLinkedAspectStars,
+} from './ChartAspectOverlay';
 import { cn } from '@/lib/utils';
 
 const ELEMENT_TOKEN_COLOR: Record<string, string> = {
@@ -65,31 +70,23 @@ export function abbreviatePalaceKey(key: PalaceKey): string {
 }
 
 /**
- * Traditional 4×4 ZiWei Grid Coordinates (row 0..3, col 0..3) for each Earthly Branch (0=Tý .. 11=Hợi):
- * Row 0: Tỵ(5)  Ngọ(6)  Mùi(7)  Thân(8)
- * Row 1: Thìn(4) [Center 2×2]   Dậu(9)
- * Row 2: Mão(3)  [Center 2×2]   Tuất(10)
- * Row 3: Dần(2)  Sửu(1)  Tý(0)  Hợi(11)
+ * Formats the Mệnh – Cục relation string without repeating the leading status label
+ * (fixes `"Mệnh khắc Cục: Mệnh khắc Cục (Kim khắc Mộc): ..."` across all 5 states).
  */
-const BRANCH_GRID_POS: Record<number, { row: number; col: number }> = {
-  5: { row: 0, col: 0 },
-  6: { row: 0, col: 1 },
-  7: { row: 0, col: 2 },
-  8: { row: 0, col: 3 },
-  4: { row: 1, col: 0 },
-  9: { row: 1, col: 3 },
-  3: { row: 2, col: 0 },
-  10: { row: 2, col: 3 },
-  2: { row: 3, col: 0 },
-  1: { row: 3, col: 1 },
-  0: { row: 3, col: 2 },
-  11: { row: 3, col: 3 },
-};
-
-/** Center point in SVG viewBox (0..400 × 0..400) for relationship link drawing. */
-function getBranchSvgCenter(branchIdx: number): { x: number; y: number } {
-  const pos = BRANCH_GRID_POS[branchIdx];
-  return { x: pos.col * 100 + 50, y: pos.row * 100 + 50 };
+export function formatMenhCucDisplayText(label: string, relation: string): string {
+  const cleanRel = relation.trim();
+  const cleanLabel = label.trim();
+  if (!cleanRel) return cleanLabel;
+  if (!cleanLabel) return cleanRel;
+  const normRel = cleanRel.toLowerCase();
+  const normLabel = cleanLabel.toLowerCase();
+  if (normRel.startsWith(normLabel)) {
+    return cleanRel;
+  }
+  if (normLabel.includes('đồng hành') && normRel.startsWith('mệnh cục đồng hành')) {
+    return cleanRel;
+  }
+  return `${cleanLabel}: ${cleanRel}`;
 }
 
 function starRank(s: PlacedStar): number {
@@ -249,6 +246,27 @@ interface NatalChartGridProps {
 export type ChartViewMode = 'full-chart' | 'single-palace';
 export const DEFAULT_CHART_VIEW_MODE: ChartViewMode = 'full-chart';
 
+/**
+ * Default display options for the traditional 4×4 chart:
+ * - Tam Phương Tứ Chính triangle (`showLinks`) is ENABLED by default from Cung Mệnh.
+ * - Nhị Hợp & Phi Hóa are 1-tap opt-in toggles.
+ * - Core stars, Tứ Hóa badges, Tuần/Triệt, Trường Sinh and Đại Vận are always visible.
+ */
+export const DEFAULT_CHART_DISPLAY_OPTIONS: ChartDisplayOptions = {
+  showLinks: true,
+  showMinorStars: true,
+  showSixHarmony: false,
+  showFlanking: false,
+  showAnnualLayer: true,
+  showTuHoaBadges: true,
+  showMajorPeriodLayer: true,
+  showAnnualPalaceLayer: false,
+  showMinorLimitLayer: false,
+  showLunarMonthLayer: false,
+  showFlyingStarsLayer: false,
+  zoomScale: 1,
+};
+
 const BASE_CANVAS_WIDTH = 940;
 
 interface PalaceCellProps {
@@ -265,6 +283,9 @@ interface PalaceCellProps {
   isFlank: boolean;
   isLuuThaiTue: boolean;
   selectedStarId: string | null;
+  /** Pre-filtered string key of linked partner stars inside THIS cell so React.memo only re-renders affected cells. */
+  linkedStarIdsKey: string;
+  linkedStarIds: Set<string>;
   showMinorStars: boolean;
   showAnnualLayer: boolean;
   showTuHoaBadges: boolean;
@@ -276,6 +297,7 @@ interface PalaceCellProps {
   onPalaceClick: (palaceKey: PalaceKey) => void;
   onStarPick: (star: PlacedStar, palaceKey: PalaceKey) => void;
   onHoverBranch?: (branchIdx: number) => void;
+  onHoverStar?: (star: PlacedStar | null, palaceKey: PalaceKey) => void;
 }
 
 function arePalaceCellPropsEqual(prev: PalaceCellProps, next: PalaceCellProps): boolean {
@@ -290,6 +312,7 @@ function arePalaceCellPropsEqual(prev: PalaceCellProps, next: PalaceCellProps): 
     prev.isLuuThaiTue === next.isLuuThaiTue &&
     prev.isLaiNhan === next.isLaiNhan &&
     prev.selectedStarId === next.selectedStarId &&
+    prev.linkedStarIdsKey === next.linkedStarIdsKey &&
     prev.showMinorStars === next.showMinorStars &&
     prev.showAnnualLayer === next.showAnnualLayer &&
     prev.showTuHoaBadges === next.showTuHoaBadges &&
@@ -303,7 +326,8 @@ function arePalaceCellPropsEqual(prev: PalaceCellProps, next: PalaceCellProps): 
     prev.tuanTrietInfo?.statusLabelVi === next.tuanTrietInfo?.statusLabelVi &&
     prev.onPalaceClick === next.onPalaceClick &&
     prev.onStarPick === next.onStarPick &&
-    prev.onHoverBranch === next.onHoverBranch
+    prev.onHoverBranch === next.onHoverBranch &&
+    prev.onHoverStar === next.onHoverStar
   );
 }
 
@@ -327,6 +351,7 @@ const PalaceCell = memo<PalaceCellProps>(
     isFlank,
     isLuuThaiTue,
     selectedStarId,
+    linkedStarIds,
     showMinorStars,
     showAnnualLayer,
     showTuHoaBadges,
@@ -338,6 +363,7 @@ const PalaceCell = memo<PalaceCellProps>(
     onPalaceClick,
     onStarPick,
     onHoverBranch,
+    onHoverStar,
   }) => {
     const { majors, trangSinh, leftGoodStars, rightBadStars } = useMemo(
       () => partitionPalaceStarsForDisplay(p),
@@ -356,6 +382,8 @@ const PalaceCell = memo<PalaceCellProps>(
       <div
         role="button"
         tabIndex={0}
+        data-branch-idx={p.branchIdx}
+        data-palace-key={p.palaceKey}
         onClick={() => onPalaceClick(p.palaceKey)}
         onMouseEnter={onHoverBranch ? () => onHoverBranch(p.branchIdx) : undefined}
         onKeyDown={(e) => {
@@ -375,7 +403,7 @@ const PalaceCell = memo<PalaceCellProps>(
           !isSelected && isHovered && 'z-10 border-gold bg-accent/55 shadow-sm',
           !isSelected && !isHovered && isTrine && 'border-gold bg-accent/45',
           !isSelected && !isHovered && isOpp && 'border-cinnabar/60 bg-cinnabar-soft/45',
-          !isSelected && !isHovered && isSix && 'border-dashed border-gold/75',
+          !isSelected && !isHovered && isSix && 'border-dashed border-[#1F6F68]/75 dark:border-[#4FD1C5]/75',
           !isSelected && !isHovered && isFlank && 'border-dotted border-gold/70',
         )}
       >
@@ -524,18 +552,23 @@ const PalaceCell = memo<PalaceCellProps>(
             <div className="space-y-0.5">
               {majors.map((s) => {
                 const isStarPicked = selectedStarId === s.id;
+                const isAspectLinked = linkedStarIds.has(s.id);
                 return (
                   <button
                     key={s.id}
                     type="button"
+                    data-star-linked={isAspectLinked ? 'true' : undefined}
                     onClick={(e) => {
                       e.stopPropagation();
                       onStarPick(s, p.palaceKey);
                     }}
+                    onMouseEnter={onHoverStar ? () => onHoverStar(s, p.palaceKey) : undefined}
+                    onMouseLeave={onHoverStar ? () => onHoverStar(null, p.palaceKey) : undefined}
                     title={`Bấm để xem phân tích chuyên sâu sao ${s.name} tại cung ${p.palaceName}`}
                     className={cn(
                       'flex w-full flex-wrap items-center gap-1 rounded px-1 py-0.5 text-left leading-tight transition-colors hover:bg-gold/15',
                       isStarPicked && 'bg-gold/25 ring-1 ring-gold',
+                      !isStarPicked && isAspectLinked && 'bg-gold/20 ring-1 ring-gold/80 shadow-2xs',
                     )}
                   >
                     <span className="font-heading text-[0.8rem] font-bold text-foreground">
@@ -571,7 +604,7 @@ const PalaceCell = memo<PalaceCellProps>(
           )}
 
           {showMinorStars && (
-            <div className="grid grid-cols-2 gap-x-1.5 pt-0.5 text-[0.62rem] leading-[1.28]">
+            <div className="mt-1.5 grid grid-cols-2 gap-x-1.5 text-[0.62rem] leading-[1.28]">
               {/* Left Column: Cát Tinh */}
               <div className="space-y-0.5">
                 {leftGoodStars.map((s) => {
@@ -580,19 +613,24 @@ const PalaceCell = memo<PalaceCellProps>(
                     s.category === 'loc_ma' ||
                     s.category === 'tu_hoa';
                   const isStarPicked = selectedStarId === s.id;
+                  const isAspectLinked = linkedStarIds.has(s.id);
                   return (
                     <button
                       key={s.id}
                       type="button"
+                      data-star-linked={isAspectLinked ? 'true' : undefined}
                       onClick={(e) => {
                         e.stopPropagation();
                         onStarPick(s, p.palaceKey);
                       }}
+                      onMouseEnter={onHoverStar ? () => onHoverStar(s, p.palaceKey) : undefined}
+                      onMouseLeave={onHoverStar ? () => onHoverStar(null, p.palaceKey) : undefined}
                       title={`Xem chi tiết sao ${s.name}`}
                       className={cn(
                         'flex w-full flex-wrap items-center gap-0.5 break-words rounded px-0.5 text-left text-gold-soft transition-colors hover:bg-accent/70',
                         isKeyGood ? 'font-semibold' : 'font-normal opacity-92',
                         isStarPicked && 'bg-gold/25 ring-1 ring-gold',
+                        !isStarPicked && isAspectLinked && 'bg-gold/20 ring-1 ring-gold/80 font-semibold',
                       )}
                     >
                       <span>
@@ -614,19 +652,24 @@ const PalaceCell = memo<PalaceCellProps>(
                 {rightBadStars.map((s) => {
                   const isKeyBad = s.category === 'luc_sat' || s.category === 'tu_hoa';
                   const isStarPicked = selectedStarId === s.id;
+                  const isAspectLinked = linkedStarIds.has(s.id);
                   return (
                     <button
                       key={s.id}
                       type="button"
+                      data-star-linked={isAspectLinked ? 'true' : undefined}
                       onClick={(e) => {
                         e.stopPropagation();
                         onStarPick(s, p.palaceKey);
                       }}
+                      onMouseEnter={onHoverStar ? () => onHoverStar(s, p.palaceKey) : undefined}
+                      onMouseLeave={onHoverStar ? () => onHoverStar(null, p.palaceKey) : undefined}
                       title={`Xem chi tiết sao ${s.name}`}
                       className={cn(
                         'flex w-full flex-wrap items-center gap-0.5 break-words rounded px-0.5 text-left text-cinnabar-text transition-colors hover:bg-cinnabar-soft/70',
                         isKeyBad ? 'font-semibold' : 'font-normal text-muted-foreground',
                         isStarPicked && 'bg-gold/25 ring-1 ring-gold',
+                        !isStarPicked && isAspectLinked && 'bg-cinnabar/15 ring-1 ring-cinnabar/70 font-semibold',
                       )}
                     >
                       <span>
@@ -674,7 +717,7 @@ const PalaceCell = memo<PalaceCellProps>(
         </div>
 
         {/* Bottom Footer: Tuần / Triệt / TV / Lưu Nguyệt / L.Thái Tuế (Left) + Vòng Trường Sinh (Right) */}
-        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/60 pt-1 text-[0.58rem]">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-1 border-t border-border/60 pt-1.5 text-[0.58rem]">
           <div className="flex flex-wrap items-center gap-1">
             {p.hasTuan && p.hasTriet ? (
               <span
@@ -768,8 +811,15 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const desktopGridRef = useRef<HTMLDivElement>(null);
+  const [hoveredStarInfo, setHoveredStarInfo] = useState<{
+    star: PlacedStar;
+    palaceKey: PalaceKey;
+  } | null>(null);
 
   const [localLayers, setLocalLayers] = useState({
+    showLinks: options.showLinks ?? true,
+    showSixHarmony: options.showSixHarmony ?? false,
     showMajorPeriodLayer: options.showMajorPeriodLayer ?? true,
     showAnnualPalaceLayer: options.showAnnualPalaceLayer ?? true,
     showMinorLimitLayer: options.showMinorLimitLayer ?? true,
@@ -777,6 +827,12 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     showFlyingStarsLayer: options.showFlyingStarsLayer ?? false,
   });
 
+  const showTriangle = onUpdateDisplayOptions
+    ? (options.showLinks ?? true)
+    : localLayers.showLinks;
+  const showSixHarmony = onUpdateDisplayOptions
+    ? (options.showSixHarmony ?? false)
+    : localLayers.showSixHarmony;
   const showMajorPeriodLayer = onUpdateDisplayOptions
     ? (options.showMajorPeriodLayer ?? true)
     : localLayers.showMajorPeriodLayer;
@@ -795,16 +851,20 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
 
   const toggleLayerOption = (
     key:
+      | 'showLinks'
+      | 'showSixHarmony'
       | 'showMajorPeriodLayer'
       | 'showAnnualPalaceLayer'
       | 'showMinorLimitLayer'
       | 'showLunarMonthLayer'
       | 'showFlyingStarsLayer',
   ) => {
+    const defaultActive =
+      key !== 'showFlyingStarsLayer' && key !== 'showSixHarmony';
     if (onUpdateDisplayOptions) {
       onUpdateDisplayOptions((prev) => ({
         ...prev,
-        [key]: !(prev[key] ?? (key !== 'showFlyingStarsLayer')),
+        [key]: !(prev[key] ?? defaultActive),
       }));
     } else {
       setLocalLayers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -1041,8 +1101,17 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     setHoveredBranchIdx((prev) => (prev === branchIdx ? prev : branchIdx));
   }, []);
 
+  const handleHoverStar = useCallback((star: PlacedStar | null, palaceKey: PalaceKey) => {
+    setHoveredStarInfo((prev) => {
+      if (!star) return prev === null ? prev : null;
+      if (prev && prev.star.id === star.id && prev.palaceKey === palaceKey) return prev;
+      return { star, palaceKey };
+    });
+  }, []);
+
   const handleGridMouseLeave = useCallback(() => {
     setHoveredBranchIdx(null);
+    setHoveredStarInfo(null);
   }, []);
 
   const focalPalace = useMemo(() => {
@@ -1052,18 +1121,35 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     return selected;
   }, [byBranch, hoveredBranchIdx, isCompactViewport, selected]);
 
-  const { trineSet, oppBranch, sixBranch, flankSet, selPt, trinePts, oppPt, sixPt } = useMemo(() => {
+  const { trineSet, oppBranch, sixBranch, flankSet } = useMemo(() => {
     return {
       trineSet: new Set(focalPalace.trineBranchIndices),
       oppBranch: focalPalace.oppositeBranchIndex,
       sixBranch: focalPalace.sixHarmonyBranchIndex,
       flankSet: new Set(focalPalace.flankingBranchIndices),
-      selPt: getBranchSvgCenter(focalPalace.branchIdx),
-      trinePts: focalPalace.trineBranchIndices.map(getBranchSvgCenter),
-      oppPt: getBranchSvgCenter(focalPalace.oppositeBranchIndex),
-      sixPt: getBranchSvgCenter(focalPalace.sixHarmonyBranchIndex),
     };
   }, [focalPalace]);
+
+  const selectedStarObj = useMemo(() => {
+    if (!selectedStarId) return null;
+    for (const pal of chart.palaces) {
+      const hit = pal.stars.find((s) => s.id === selectedStarId);
+      if (hit) return { star: hit, palaceKey: pal.palaceKey };
+    }
+    return null;
+  }, [chart.palaces, selectedStarId]);
+
+  const starAspectHighlight = useMemo(() => {
+    const activeTarget = hoveredStarInfo ?? selectedStarObj;
+    if (!activeTarget) {
+      return {
+        highlightedStarIds: new Set<string>(),
+        comboLabelVi: null as string | null,
+        matchedStarNames: [] as string[],
+      };
+    }
+    return findLinkedAspectStars(chart, activeTarget.palaceKey, activeTarget.star);
+  }, [chart, hoveredStarInfo, selectedStarObj]);
 
   const showTuHoaBadges = options.showTuHoaBadges !== false;
   const [canLuongModalOpen, setCanLuongModalOpen] = useState(false);
@@ -1165,12 +1251,19 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     const isHovered = !isCompactViewport && hoveredBranchIdx === branchIdx;
     const isTrine = trineSet.has(branchIdx);
     const isOpp = branchIdx === oppBranch;
-    const isSix = options.showSixHarmony && branchIdx === sixBranch;
+    const isSix = showSixHarmony && branchIdx === sixBranch;
     const isFlank = options.showFlanking && flankSet.has(branchIdx);
     const isLuuThaiTue =
       (options.showAnnualLayer || showAnnualPalaceLayer) &&
       chart.annualLayer.luuThaiTueBranchIdx === branchIdx;
     const isLaiNhan = foundationProfile.laiNhanPalace.palaceKey === p.palaceKey;
+    const cellLinkedIdsKey =
+      starAspectHighlight.highlightedStarIds.size > 0
+        ? p.stars
+            .filter((s) => starAspectHighlight.highlightedStarIds.has(s.id))
+            .map((s) => s.id)
+            .join(',')
+        : '';
 
     return (
       <PalaceCell
@@ -1192,6 +1285,8 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
         isFlank={isFlank}
         isLuuThaiTue={isLuuThaiTue}
         selectedStarId={p.palaceKey === selectedPalaceKey ? (selectedStarId ?? null) : null}
+        linkedStarIdsKey={cellLinkedIdsKey}
+        linkedStarIds={starAspectHighlight.highlightedStarIds}
         showMinorStars={options.showMinorStars}
         showAnnualLayer={options.showAnnualLayer}
         showTuHoaBadges={showTuHoaBadges}
@@ -1203,6 +1298,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
         onPalaceClick={handlePalaceClick}
         onStarPick={handleStarPick}
         onHoverBranch={!isCompactViewport ? handleHoverBranch : undefined}
+        onHoverStar={!isCompactViewport ? handleHoverStar : undefined}
       />
     );
   };
@@ -1316,7 +1412,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
 
   const renderTraditional4x4Grid = (force4Col: boolean) => (
     <div
-      ref={force4Col ? canvasRef : undefined}
+      ref={force4Col ? canvasRef : desktopGridRef}
       data-testid="natal-chart-4x4-grid"
       onMouseLeave={!force4Col && !isCompactViewport ? handleGridMouseLeave : undefined}
       className={cn(
@@ -1334,30 +1430,49 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       {/* Row 1 Left: Thìn(4) */}
       {renderPalaceCell(4)}
 
-      {/* Center 2×2: Thiên Bàn / Thông tin Mệnh Chủ */}
+      {/* Center 2×2: Thiên Bàn with strict 3-layer Z-Index (z-0 Watermark -> z-10 SVG Aspect Lines -> z-20 Content) */}
       <div
+        data-testid="thien-ban-center"
         className={cn(
-          'oriental-card-gold relative overflow-hidden flex flex-col justify-between p-4',
+          'oriental-card-gold relative flex flex-col justify-between overflow-hidden p-4',
           force4Col ? 'col-span-2 row-span-2' : 'col-span-1 sm:col-span-2 lg:col-span-2 lg:row-span-2',
         )}
       >
-        <TuongVanCornerWatermark position="top-left" className="w-36 opacity-[0.045] dark:opacity-[0.06]" />
-        <TuongVanCornerWatermark position="bottom-right" className="w-36 opacity-[0.045] dark:opacity-[0.06]" />
-        <ThienBanMandalaWatermark />
-        <div className="relative z-[1]">
-          <div className="flex items-start justify-between gap-2 border-b border-border pb-2.5">
+        {/* z-0: Royal Paper Watermarks (Lotus Mandala + Tường Vân) */}
+        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+          <TuongVanCornerWatermark position="top-left" className="w-36 opacity-[0.045] dark:opacity-[0.06]" />
+          <TuongVanCornerWatermark position="bottom-right" className="w-36 opacity-[0.045] dark:opacity-[0.06]" />
+          <ThienBanMandalaWatermark />
+        </div>
+
+        {/* z-10: Inner-Edge Anchored SVG Aspect Overlay (Tam Phương Tứ Chính Triangle, Nhị Hợp, Phi Hóa) */}
+        <ChartAspectOverlay
+          chart={chart}
+          focalPalace={focalPalace}
+          showTriangle={showTriangle}
+          showSixHarmony={showSixHarmony}
+          showFlyingStars={showFlyingStarsLayer}
+          gridRef={force4Col ? canvasRef : desktopGridRef}
+          className={force4Col ? 'block' : 'hidden lg:block'}
+        />
+
+        {/* z-20: Block 1-3 — Title, 2-Column Identity Grid & Mệnh–Cục + Cân Lượng */}
+        <div className="relative z-20 space-y-2.5">
+          {/* Block 1: Header & Seal */}
+          <div className="flex items-start justify-between gap-2 rounded-lg border border-border/75 bg-card/80 px-2.5 py-2 backdrop-blur-[1px] dark:bg-card/75">
             <div>
-              <p className="m-0 text-[0.68rem] font-bold tracking-[0.18em] text-gold-soft uppercase">
+              <p className="m-0 text-[0.66rem] font-bold tracking-[0.16em] text-gold-soft uppercase">
                 Thiên Bàn · {chart.ruleProfile.name} ({chart.canonicalJson.audit.starCount} sao)
               </p>
               <h2 className="mt-0.5 mb-0 font-heading text-xl font-bold text-foreground">
                 {chart.input.fullName || 'Lá Số Tử Vi'}
               </h2>
             </div>
-            <span className="seal-stamp size-9 text-base">紫</span>
+            <span className="seal-stamp size-9 shrink-0 text-base">紫</span>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+          {/* Block 2: 2-Column Core Metadata */}
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg bg-card/76 px-2.5 py-2 text-xs backdrop-blur-[1px] dark:bg-card/70">
             <div>
               <span className="text-muted-foreground">Âm Dương:</span>{' '}
               <strong className="text-foreground">
@@ -1421,17 +1536,21 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 type="button"
                 onClick={() => handlePalaceClick(foundationProfile.laiNhanPalace.palaceKey)}
                 title={`${foundationProfile.laiNhanPalace.categoryLabelVi} — Bấm để mở cung ${foundationProfile.laiNhanPalace.palaceName}`}
-                className="rounded border border-gold bg-accent/70 px-1.5 py-0.5 text-[11px] font-bold text-foreground transition-colors hover:border-primary hover:bg-gold/25"
+                className="rounded border border-gold bg-accent/80 px-1.5 py-0.5 text-[11px] font-bold text-foreground transition-colors hover:border-primary hover:bg-gold/25"
               >
                 {foundationProfile.laiNhanPalace.palaceName} ({foundationProfile.laiNhanPalace.stemBranch})
               </button>
             </div>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card-soft/60 px-2.5 py-1.5 text-[0.72rem]">
-            <span className="text-muted-foreground">
-              <strong className="text-foreground">{foundationProfile.menhCucAnalysis.label}:</strong>{' '}
-              {chart.menhCucRelation}
+          {/* Block 3: Mệnh – Cục (deduplicated) + Cân Lượng Button */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-card/82 px-2.5 py-1.5 text-[0.72rem] backdrop-blur-[1px] dark:bg-card/76">
+            <span className="text-muted-foreground" data-testid="thien-ban-menh-cuc">
+              <strong className="text-foreground">Mệnh – Cục:</strong>{' '}
+              {formatMenhCucDisplayText(
+                foundationProfile.menhCucAnalysis.label,
+                chart.menhCucRelation,
+              )}
             </span>
             <button
               type="button"
@@ -1445,7 +1564,8 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
           </div>
         </div>
 
-        <div className="relative z-[1] mt-3 space-y-2 border-t border-border pt-2.5 text-xs">
+        {/* z-20: Block 4 — Active Temporal Limits & Notable Patterns */}
+        <div className="relative z-20 mt-3 space-y-2 rounded-lg border border-border/75 bg-card/80 px-2.5 py-2 text-xs backdrop-blur-[1px] dark:bg-card/74">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span>
               Xem hạn: <strong>{chart.annualLayer.targetYear}</strong> (
@@ -1494,58 +1614,6 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       {renderPalaceCell(1)}
       {renderPalaceCell(0)}
       {renderPalaceCell(11)}
-
-      {/* SVG Relationship Overlay (shown on both Desktop 4×4 AND Mobile Full Overview 4×4!) */}
-      {options.showLinks && (
-        <svg
-          viewBox="0 0 400 400"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-          style={{ contain: 'layout paint' }}
-          className={cn(
-            'pointer-events-none absolute inset-0 h-full w-full',
-            force4Col ? 'block' : 'hidden lg:block',
-          )}
-        >
-          <polygon
-            points={`${selPt.x},${selPt.y} ${trinePts[0].x},${trinePts[0].y} ${trinePts[1].x},${trinePts[1].y}`}
-            fill="var(--amber-light)"
-            fillOpacity="0.4"
-            stroke="var(--gold)"
-            strokeWidth="1.2"
-            strokeDasharray="4 3"
-          />
-          <line
-            x1={selPt.x}
-            y1={selPt.y}
-            x2={oppPt.x}
-            y2={oppPt.y}
-            stroke="var(--cinnabar)"
-            strokeWidth="1.35"
-            strokeOpacity="0.65"
-          />
-          {options.showSixHarmony && (
-            <line
-              x1={selPt.x}
-              y1={selPt.y}
-              x2={sixPt.x}
-              y2={sixPt.y}
-              stroke="var(--primary)"
-              strokeWidth="1.15"
-              strokeDasharray="2 3"
-            />
-          )}
-        </svg>
-      )}
-
-      {/* Interactive 4-Color Curved SVG Flying Star (Phi Hóa) Overlay */}
-      {showFlyingStarsLayer && (
-        <FlyingStarSvgOverlay
-          chart={chart}
-          sourcePalaceKey={selectedPalaceKey}
-          className={force4Col ? 'block' : 'hidden lg:block'}
-        />
-      )}
     </div>
   );
 
@@ -1756,116 +1824,242 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
     );
   };
 
+  const activeAspectExportOptions = useMemo(
+    () => ({
+      focalPalaceKey: focalPalace.palaceKey,
+      showTriangle,
+      showSixHarmony,
+      showFlyingStars: showFlyingStarsLayer,
+    }),
+    [focalPalace.palaceKey, showTriangle, showSixHarmony, showFlyingStarsLayer],
+  );
+
+  const renderAspectToggleGroup = () => (
+    <div
+      role="group"
+      aria-label="Đường chiếu sao trên lá số"
+      data-testid="chart-aspect-toggles"
+      className="flex flex-wrap items-center gap-1"
+    >
+      <button
+        type="button"
+        aria-pressed={showTriangle}
+        onClick={() => toggleLayerOption('showLinks')}
+        title="Bật/tắt Tam giác Tam Hợp & trục Xung Chiếu (Tam Phương Tứ Chính)"
+        className={cn(
+          'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
+          showTriangle
+            ? 'border-[#9A6B2F] bg-accent text-foreground shadow-2xs dark:border-[#E3B86A]'
+            : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className="inline-block size-2 rounded-full bg-[#A82424] dark:bg-[#F07167]"
+        />
+        <span>Tam giác</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={showSixHarmony}
+        onClick={() => toggleLayerOption('showSixHarmony')}
+        title="Bật/tắt đường chiếu Nhị Hợp"
+        className={cn(
+          'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
+          showSixHarmony
+            ? 'border-[#1F6F68] bg-[#1F6F68]/12 text-foreground shadow-2xs dark:border-[#4FD1C5] dark:bg-[#4FD1C5]/15'
+            : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className="inline-block size-2 rounded-full bg-[#1F6F68] dark:bg-[#4FD1C5]"
+        />
+        <span>Nhị hợp</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={showFlyingStarsLayer}
+        onClick={() => toggleLayerOption('showFlyingStarsLayer')}
+        title="Bật/tắt 4 mũi tên Phi Hóa (Lộc – Quyền – Khoa – Kỵ)"
+        className={cn(
+          'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
+          showFlyingStarsLayer
+            ? 'border-primary bg-primary/12 text-primary shadow-2xs'
+            : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+        )}
+      >
+        <span aria-hidden="true" className="inline-block size-2 rounded-full bg-[#0F766E]" />
+        <span>Phi Hóa</span>
+      </button>
+    </div>
+  );
+
   const renderViewModeBar = (showMobileZoomControls: boolean) => (
     <div
       data-testid="chart-view-mode-bar"
       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-gold bg-card-soft/85 p-2 text-xs"
     >
-      {/* Always-visible 1-Tap Switcher: [Lá Số Đầy Đủ] (Default) | [Xem Từng Cung] */}
-      <div
-        role="group"
-        aria-label="Chế độ xem lá số"
-        className="inline-flex rounded-lg border border-border bg-card p-0.5"
-      >
-        <button
-          type="button"
-          aria-pressed={viewMode === 'full-chart'}
-          onClick={() => {
-            setViewMode('full-chart');
-            setFitMode();
-          }}
-          className={cn(
-            'inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
-            viewMode === 'full-chart'
-              ? 'bg-primary text-primary-foreground shadow-2xs'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
+      {/* Group 1: Mode Switcher [Lá Số Đầy Đủ | Xem Từng Cung] + Zoom Controls */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Chế độ xem lá số"
+          className="inline-flex rounded-lg border border-border bg-card p-0.5"
         >
-          <LayoutGrid className="size-3.5" aria-hidden="true" />
-          <span>Lá Số Đầy Đủ</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={viewMode === 'single-palace'}
-          onClick={() => setViewMode('single-palace')}
-          className={cn(
-            'inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
-            viewMode === 'single-palace'
-              ? 'bg-primary text-primary-foreground shadow-2xs'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          <List className="size-3.5" aria-hidden="true" />
-          <span>Xem Từng Cung</span>
-        </button>
-      </div>
-
-      {/* Mobile / Tablet 1-Tap Zoom Controls for Full 4×4 Chart: Vừa màn hình | 100% | -/+ | Toàn màn hình | PNG */}
-      {showMobileZoomControls && viewMode === 'full-chart' && (
-        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
-            aria-pressed={mobileZoomMode === 'fit'}
-            onClick={setFitMode}
+            aria-pressed={viewMode === 'full-chart'}
+            onClick={() => {
+              setViewMode('full-chart');
+              setFitMode();
+            }}
             className={cn(
-              'inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
-              mobileZoomMode === 'fit'
-                ? 'border-gold bg-accent text-foreground shadow-2xs'
-                : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+              'inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
+              viewMode === 'full-chart'
+                ? 'bg-primary text-primary-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <RotateCcw className="size-3" aria-hidden="true" />
-            <span>Vừa màn hình</span>
+            <LayoutGrid className="size-3.5" aria-hidden="true" />
+            <span>Lá Số Đầy Đủ</span>
           </button>
           <button
             type="button"
-            aria-pressed={mobileZoomMode === 'actual'}
-            onClick={setActual100Mode}
+            aria-pressed={viewMode === 'single-palace'}
+            onClick={() => setViewMode('single-palace')}
             className={cn(
-              'inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
-              mobileZoomMode === 'actual'
-                ? 'border-gold bg-accent text-foreground shadow-2xs'
-                : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+              'inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-[34px]',
+              viewMode === 'single-palace'
+                ? 'bg-primary text-primary-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            100%
-          </button>
-          <button
-            type="button"
-            aria-label="Thu nhỏ lá số"
-            onClick={() => stepZoom(-0.25)}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
-          >
-            <ZoomOut className="size-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Phóng to lá số"
-            onClick={() => stepZoom(0.25)}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
-          >
-            <ZoomIn className="size-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Xem toàn màn hình"
-            onClick={() => setIsFullscreenModal(true)}
-            className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent/80 px-2.5 text-[11px] font-semibold text-foreground hover:bg-accent"
-          >
-            <Maximize2 className="size-3.5" aria-hidden="true" />
-            <span>Toàn màn hình</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Tải ảnh lá số PNG"
-            onClick={() => void exportZiWeiChartPng(chart)}
-            className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground"
-          >
-            <ImageIcon className="size-3.5" aria-hidden="true" />
-            <span>PNG</span>
+            <List className="size-3.5" aria-hidden="true" />
+            <span>Xem Từng Cung</span>
           </button>
         </div>
-      )}
+
+        {/* Mobile / Tablet 1-Tap Zoom Controls: Vừa khung | 100% | -/+ | Toàn màn hình | PNG */}
+        {showMobileZoomControls && viewMode === 'full-chart' && (
+          <div
+            role="group"
+            aria-label="Thu phóng khung lá số"
+            data-testid="chart-zoom-controls"
+            className="flex flex-wrap items-center gap-1"
+          >
+            <button
+              type="button"
+              aria-pressed={mobileZoomMode === 'fit'}
+              onClick={setFitMode}
+              className={cn(
+                'inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
+                mobileZoomMode === 'fit'
+                  ? 'border-gold bg-accent text-foreground shadow-2xs'
+                  : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+              )}
+            >
+              <RotateCcw className="size-3" aria-hidden="true" />
+              <span>Vừa khung</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mobileZoomMode === 'actual'}
+              onClick={setActual100Mode}
+              className={cn(
+                'inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
+                mobileZoomMode === 'actual'
+                  ? 'border-gold bg-accent text-foreground shadow-2xs'
+                  : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
+              )}
+            >
+              100%
+            </button>
+            <button
+              type="button"
+              aria-label="Thu nhỏ lá số"
+              onClick={() => stepZoom(-0.25)}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
+            >
+              <ZoomOut className="size-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Phóng to lá số"
+              onClick={() => stepZoom(0.25)}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
+            >
+              <ZoomIn className="size-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Xem toàn màn hình"
+              onClick={() => setIsFullscreenModal(true)}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent/80 px-2.5 text-[11px] font-semibold text-foreground hover:bg-accent"
+            >
+              <Maximize2 className="size-3.5" aria-hidden="true" />
+              <span>Toàn màn hình</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Tải ảnh lá số PNG"
+              onClick={() => void exportZiWeiChartPng(chart, activeAspectExportOptions)}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground"
+            >
+              <ImageIcon className="size-3.5" aria-hidden="true" />
+              <span>PNG</span>
+            </button>
+          </div>
+        )}
+
+        {/* Desktop Compact Zoom Controls (- / 100% / +) */}
+        {!showMobileZoomControls && viewMode === 'full-chart' && onUpdateDisplayOptions && (
+          <div
+            role="group"
+            aria-label="Thu phóng khung lá số"
+            data-testid="chart-zoom-controls"
+            className="inline-flex items-center rounded-lg border border-border bg-card"
+          >
+            <button
+              type="button"
+              aria-label="Thu nhỏ lá số"
+              onClick={() =>
+                onUpdateDisplayOptions((prev) => ({
+                  ...prev,
+                  zoomScale: Math.max(0.85, Number(((prev.zoomScale ?? 1) - 0.05).toFixed(2))),
+                }))
+              }
+              className="inline-flex size-8 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              <ZoomOut className="size-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              title="Đặt lại cỡ 100%"
+              onClick={() => onUpdateDisplayOptions((prev) => ({ ...prev, zoomScale: 1 }))}
+              className="px-1.5 font-mono text-[11px] font-semibold text-foreground hover:text-primary"
+            >
+              {Math.round(zoomScale * 100)}%
+            </button>
+            <button
+              type="button"
+              aria-label="Phóng to lá số"
+              onClick={() =>
+                onUpdateDisplayOptions((prev) => ({
+                  ...prev,
+                  zoomScale: Math.min(1.15, Number(((prev.zoomScale ?? 1) + 0.05).toFixed(2))),
+                }))
+              }
+              className="inline-flex size-8 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              <ZoomIn className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Group 2: 1-Tap Aspect Line Toggles: Tam giác (default ON) | Nhị hợp | Phi Hóa */}
+      {viewMode === 'full-chart' && renderAspectToggleGroup()}
     </div>
   );
 
@@ -2225,6 +2419,13 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 </div>
               </div>
             )}
+            <ChartAspectLegendBar
+              focalPalace={focalPalace}
+              showTriangle={showTriangle}
+              showSixHarmony={showSixHarmony}
+              showFlyingStars={showFlyingStarsLayer}
+              starComboLabel={starAspectHighlight.comboLabelVi}
+            />
           </div>
         ) : (
           renderSinglePalaceView()
@@ -2261,7 +2462,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                       : 'border-border bg-card-soft text-muted-foreground',
                   )}
                 >
-                  Vừa màn
+                  Vừa khung
                 </button>
                 <button
                   type="button"
@@ -2293,7 +2494,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void exportZiWeiChartPng(chart)}
+                  onClick={() => void exportZiWeiChartPng(chart, activeAspectExportOptions)}
                   className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground"
                 >
                   <ImageIcon className="size-3.5" />
@@ -2311,6 +2512,7 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                   Đóng
                 </button>
               </div>
+              <div className="w-full pt-1">{renderAspectToggleGroup()}</div>
             </div>
             <div
               onTouchStart={mobileZoomMode === 'actual' ? undefined : handleTouchStart}
@@ -2341,6 +2543,15 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
                 </div>
               )}
             </div>
+            <div className="border-t border-border bg-card px-3 py-1.5">
+              <ChartAspectLegendBar
+                focalPalace={focalPalace}
+                showTriangle={showTriangle}
+                showSixHarmony={showSixHarmony}
+                showFlyingStars={showFlyingStarsLayer}
+                starComboLabel={starAspectHighlight.comboLabelVi}
+              />
+            </div>
           </div>
         )}
 
@@ -2356,16 +2567,25 @@ export const NatalChartGrid: React.FC<NatalChartGridProps> = ({
       {!hideEmbeddedTemporalBar && renderTemporalAndLayerControlsBar()}
       {renderViewModeBar(false)}
       {viewMode === 'full-chart' ? (
-        <div
-          className="relative origin-top-left transition-transform"
-          style={
-            zoomScale !== 1
-              ? { transform: `scale(${zoomScale})`, width: `${100 / zoomScale}%` }
-              : undefined
-          }
-        >
-          {renderTraditional4x4Grid(false)}
-        </div>
+        <>
+          <div
+            className="relative origin-top-left transition-transform"
+            style={
+              zoomScale !== 1
+                ? { transform: `scale(${zoomScale})`, width: `${100 / zoomScale}%` }
+                : undefined
+            }
+          >
+            {renderTraditional4x4Grid(false)}
+          </div>
+          <ChartAspectLegendBar
+            focalPalace={focalPalace}
+            showTriangle={showTriangle}
+            showSixHarmony={showSixHarmony}
+            showFlyingStars={showFlyingStarsLayer}
+            starComboLabel={starAspectHighlight.comboLabelVi}
+          />
+        </>
       ) : (
         renderSinglePalaceView()
       )}

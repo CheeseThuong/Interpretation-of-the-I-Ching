@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Award, Printer, Scale, ShieldAlert, Sparkles, X } from 'lucide-react';
+import { Award, Compass, Printer, Scale, ShieldAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   buildFullNatalReport,
@@ -8,10 +8,15 @@ import {
   scoreOverallChart,
   type ZiWeiChart,
 } from '@/lib/ziwei';
-import { buildZiWeiChartSvg } from '@/utils/export/exportZiWeiPng';
+import {
+  buildZiWeiChartSvg,
+  type ZiWeiChartAspectExportOptions,
+} from '@/utils/export/exportZiWeiPng';
+import { formatMenhCucDisplayText } from './NatalChartGrid';
 
 interface FullReportPrintModalProps {
   chart: ZiWeiChart;
+  aspectOptions?: ZiWeiChartAspectExportOptions;
   onClose: () => void;
 }
 
@@ -90,19 +95,23 @@ function buildRadarSvgDataUrl(pillars: Array<{ label: string; score: number }>):
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export const FullReportPrintModal: React.FC<FullReportPrintModalProps> = ({ chart, onClose }) => {
+export const FullReportPrintModal: React.FC<FullReportPrintModalProps> = ({
+  chart,
+  aspectOptions,
+  onClose,
+}) => {
   const reportData = useMemo(() => {
     const foundation = computeFoundationProfile(chart);
     const overallScore = scoreOverallChart(chart);
     const natalReport = buildFullNatalReport(chart);
     const threeEras = buildThreeEraTimeline(chart);
-    const chartSvg = buildZiWeiChartSvg(chart);
+    const chartSvg = buildZiWeiChartSvg(chart, aspectOptions);
     const chartSvgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(chartSvg)}`;
     const radarSvgUrl = buildRadarSvgDataUrl(
       overallScore.pillars.map((p) => ({ label: p.label, score: p.score })),
     );
     return { foundation, overallScore, natalReport, threeEras, chartSvgUrl, radarSvgUrl };
-  }, [chart]);
+  }, [chart, aspectOptions]);
 
   useEffect(() => {
     const onAfterPrint = () => {
@@ -237,7 +246,11 @@ export const FullReportPrintModal: React.FC<FullReportPrintModalProps> = ({ char
                   <strong>Ngũ Hành Cục:</strong> <span className="font-bold text-[#9E1B1B]">{chart.cuc.name}</span>
                 </p>
                 <p className="m-0">
-                  <strong>Mệnh – Cục:</strong> {foundation.menhCucAnalysis.label} ({chart.menhCucRelation})
+                  <strong>Mệnh – Cục:</strong>{' '}
+                  {formatMenhCucDisplayText(
+                    foundation.menhCucAnalysis.label,
+                    chart.menhCucRelation,
+                  )}
                 </p>
                 <p className="m-0">
                   <strong>Thân Cư:</strong> Cung {chart.thanCuPalaceName} · <strong>Mệnh/Thân Chủ:</strong>{' '}
@@ -267,7 +280,7 @@ export const FullReportPrintModal: React.FC<FullReportPrintModalProps> = ({ char
 
               <div className="rounded-lg border border-[#DFC9A4] bg-[#FBF7F0] p-3.5 text-xs">
                 <div className="flex items-center gap-1.5 font-bold text-[#8A6114]">
-                  <Sparkles className="size-3.5" />
+                  <Compass className="size-3.5" />
                   Lai Nhân Cung (Gốc Nghiệp)
                 </div>
                 <p className="mt-1 mb-0 font-heading text-base font-bold text-[#2B1814]">

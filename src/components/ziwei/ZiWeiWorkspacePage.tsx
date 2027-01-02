@@ -91,7 +91,11 @@ import {
   KeyboardShortcutsHelpModal,
 } from '@/components/ui/CommandPaletteModal';
 import { NatalChartForm } from './NatalChartForm';
-import { NatalChartGrid, type ChartDisplayOptions } from './NatalChartGrid';
+import {
+  DEFAULT_CHART_DISPLAY_OPTIONS,
+  NatalChartGrid,
+  type ChartDisplayOptions,
+} from './NatalChartGrid';
 import { PalaceInspector } from './PalaceInspector';
 import { exportZiWeiChartPng } from '@/utils/export/exportZiWeiPng';
 import { exportSummaryCardPng } from '@/utils/export/exportSummaryCardPng';
@@ -283,21 +287,10 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [exportMenuOpen, displayPopoverOpen]);
 
-  // Clean visual default: core stars + Tứ Hóa + Tuần/Triệt + Đại Vận; overlays & SVG links opt-in to keep stars unobstructed
-  const [displayOptions, setDisplayOptions] = useState<ChartDisplayOptions>({
-    showLinks: false,
-    showMinorStars: true,
-    showSixHarmony: false,
-    showFlanking: false,
-    showAnnualLayer: true,
-    showTuHoaBadges: true,
-    showMajorPeriodLayer: true,
-    showAnnualPalaceLayer: false,
-    showMinorLimitLayer: false,
-    showLunarMonthLayer: false,
-    showFlyingStarsLayer: false,
-    zoomScale: 1,
-  });
+  // Clean visual default: core stars + Tứ Hóa + Tuần/Triệt + Đại Vận + Inner-edge Tam Phương Tứ Chính triangle ON by default
+  const [displayOptions, setDisplayOptions] = useState<ChartDisplayOptions>(() => ({
+    ...DEFAULT_CHART_DISPLAY_OPTIONS,
+  }));
 
   // Hydrate profiles from IndexedDB and stay synced across tabs
   useEffect(() => {
@@ -738,13 +731,27 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
   const panelChart = deferredChart ?? activeChart;
 
   const activeExtraLayerCount =
-    Number(Boolean(displayOptions.showLinks)) +
     Number(Boolean(displayOptions.showAnnualPalaceLayer)) +
     Number(Boolean(displayOptions.showMinorLimitLayer)) +
     Number(Boolean(displayOptions.showLunarMonthLayer)) +
     Number(Boolean(displayOptions.showFlyingStarsLayer)) +
     Number(Boolean(displayOptions.showSixHarmony)) +
     Number(Boolean(hourCompareBase));
+
+  const activeAspectExportOptions = useMemo(
+    () => ({
+      focalPalaceKey: selectedPalaceKey,
+      showTriangle: displayOptions.showLinks,
+      showSixHarmony: displayOptions.showSixHarmony,
+      showFlyingStars: Boolean(displayOptions.showFlyingStarsLayer),
+    }),
+    [
+      selectedPalaceKey,
+      displayOptions.showLinks,
+      displayOptions.showSixHarmony,
+      displayOptions.showFlyingStarsLayer,
+    ],
+  );
 
   return (
     <div className="fade-in min-w-0">
@@ -783,19 +790,22 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
         </div>
       ) : (
         <>
-          {/* TIER 2: Single Unified Sticky Control Bar (<= 52px, sticky top-0, NEVER overlaps Thiên Bàn) */}
+          {/* DẢI 2: Unified Profile & Temporal Bar — PC (>=1024px) 1 sticky row <=52px; Mobile (<768px) 3 clean non-sticky rows */}
           <div
             data-testid="ziwei-unified-control-bar"
-            className="sticky top-0 z-30 border-b border-border-gold/75 bg-background/95 backdrop-blur-md"
+            className="relative z-30 border-b border-border-gold/75 bg-background/95 backdrop-blur-md lg:sticky lg:top-0"
           >
-            <div className="mx-auto flex min-h-[52px] w-[min(1600px,calc(100%-16px))] flex-wrap items-center justify-between gap-2 py-1.5 sm:w-[min(1600px,calc(100%-32px))] sm:flex-nowrap">
-              {/* Left: Profile Drawer Trigger */}
-              <div className="flex min-w-0 items-center gap-1.5">
+            <div className="mx-auto flex w-[min(1600px,calc(100%-16px))] flex-col gap-1.5 py-2 sm:w-[min(1600px,calc(100%-32px))] lg:min-h-[52px] lg:flex-row lg:items-center lg:justify-between lg:gap-2 lg:py-1.5">
+              {/* PC Left / Mobile Row 1: [Hồ sơ ▾] + [Hiển thị ▾] + [Xuất & In ▾] + [Mở rộng 100%] */}
+              <div
+                data-testid="ziwei-bar-row-actions"
+                className="flex min-w-0 items-center gap-1.5"
+              >
                 <button
                   type="button"
                   onClick={() => setProfileDrawerOpen(true)}
                   aria-label="Mở danh sách hồ sơ lá số đã lưu"
-                  className="inline-flex min-h-[40px] max-w-[200px] items-center gap-1.5 rounded-lg border border-border-gold/80 bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-gold hover:bg-accent/60 sm:min-h-[36px] sm:max-w-[220px]"
+                  className="inline-flex min-h-[40px] min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-border-gold/80 bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-gold hover:bg-accent/60 lg:min-h-[36px] lg:flex-initial lg:max-w-[220px]"
                 >
                   <FolderOpen className="size-3.5 shrink-0 text-gold-soft" />
                   <span className="truncate">
@@ -806,90 +816,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                   </span>
                   <ChevronDown className="size-3 shrink-0 opacity-65" />
                 </button>
-              </div>
 
-              {/* Center: Single Unified Temporal Control (2 spacious rows on narrow Mobile to prevent clipping; 1 row on sm+) */}
-              <div
-                data-testid="ziwei-temporal-controls"
-                className="order-3 flex w-full flex-col gap-1.5 sm:order-2 sm:w-auto sm:flex-row sm:flex-nowrap sm:items-center sm:justify-center"
-              >
-                <div className="flex w-full items-center justify-between rounded-lg border border-border bg-card sm:inline-flex sm:w-auto sm:shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => updateTargetYear(-1)}
-                    aria-label="Lùi 1 năm xem hạn"
-                    title="Lùi 1 năm ([)"
-                    className="inline-flex min-h-[38px] min-w-[40px] shrink-0 items-center justify-center rounded-l-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
-                  >
-                    ←
-                  </button>
-                  <select
-                    aria-label="Chọn bất kỳ năm xem hạn"
-                    value={activeChart.annualLayer.targetYear}
-                    onChange={(e) => setExactTargetYear(Number(e.target.value))}
-                    className="min-h-[38px] min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-1.5 py-0 text-center text-base font-bold text-primary outline-none sm:min-h-[34px] sm:flex-initial sm:text-left sm:text-xs"
-                  >
-                    {Array.from(
-                      { length: lifespanBounds.maxYear - lifespanBounds.minYear + 1 },
-                      (_, i) => lifespanBounds.minYear + i,
-                    ).map((yr) => {
-                      const age = yr - activeChart.lunarDate.year + 1;
-                      return (
-                        <option key={yr} value={yr} className="bg-card text-foreground">
-                          {yr} · {getYearPillar(yr).label} ({age}t)
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => updateTargetYear(1)}
-                    aria-label="Tiến 1 năm xem hạn"
-                    title="Tiến 1 năm (])"
-                    className="inline-flex min-h-[38px] min-w-[40px] shrink-0 items-center justify-center rounded-r-lg text-xs font-bold text-foreground hover:bg-accent sm:min-h-[34px] sm:min-w-[32px]"
-                  >
-                    →
-                  </button>
-                </div>
-
-                <div className="flex w-full items-center gap-1.5 sm:w-auto sm:shrink-0">
-                  <select
-                    aria-label="Chọn Tháng Âm lịch xem hạn"
-                    value={activeChart.annualLayer.targetLunarMonth}
-                    onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
-                    className="min-h-[38px] min-w-0 flex-1 cursor-pointer rounded-lg border border-border bg-card px-2 py-0 text-base font-semibold text-foreground sm:min-h-[34px] sm:w-auto sm:flex-initial sm:text-xs"
-                  >
-                    {Array.from({ length: 12 }, (_, idx) => {
-                      const m = idx + 1;
-                      const branchIdx = (m + 1) % 12;
-                      const pillar = getMonthPillarFromBranch(
-                        activeChart.annualLayer.yearPillar.stemIdx,
-                        branchIdx,
-                      );
-                      return (
-                        <option key={m} value={m} className="bg-card text-foreground">
-                          Th{m} ÂL · {pillar.label}
-                        </option>
-                      );
-                    })}
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={jumpToToday}
-                    title="Quay về Năm & Tháng hiện tại (T)"
-                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent/65 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground sm:min-h-[34px]"
-                  >
-                    <RotateCcw className="size-3" />
-                    <span>Hôm nay</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Right: Consolidated [Hiển thị & Tùy chọn] Popover + [Xuất & In] Dropdown + Desktop Expand */}
-              <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3">
                 {/* Display & Options Popover */}
-                <div ref={displayPopoverRef} className="relative">
+                <div ref={displayPopoverRef} className="relative shrink-0">
                   <button
                     type="button"
                     aria-expanded={displayPopoverOpen}
@@ -899,15 +828,15 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                       setDisplayPopoverOpen((v) => !v);
                     }}
                     className={cn(
-                      'inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:min-h-[36px]',
+                      'inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors lg:min-h-[36px]',
                       displayPopoverOpen
                         ? 'border-gold bg-accent text-foreground'
                         : 'border-border bg-card text-foreground hover:border-gold',
                     )}
                   >
                     <SlidersHorizontal className="size-3.5 text-gold-soft" />
-                    <span className="hidden md:inline">Hiển thị &amp; Tùy chọn</span>
-                    <span className="md:hidden">Hiển thị</span>
+                    <span className="hidden xl:inline">Hiển thị &amp; Tùy chọn</span>
+                    <span className="xl:hidden">Hiển thị</span>
                     {activeExtraLayerCount > 0 && (
                       <span className="rounded-full bg-primary px-1.5 py-[1px] text-[10px] font-bold text-primary-foreground">
                         {activeExtraLayerCount}
@@ -920,7 +849,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                     <div
                       role="dialog"
                       aria-label="Hiển thị và tùy chọn lá số"
-                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(344px,calc(100vw-20px))] space-y-3 rounded-xl border border-border-gold bg-card p-3.5 text-xs shadow-2xl"
+                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(344px,calc(100vw-20px))] space-y-3 rounded-xl border border-border-gold bg-card p-3.5 text-xs shadow-2xl lg:left-0 lg:right-auto"
                     >
                       {/* School Preset + Integrity Badge */}
                       <div className="space-y-1.5">
@@ -1018,15 +947,15 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                         <div className="grid grid-cols-2 gap-1.5">
                           {(
                             [
+                              { key: 'showLinks', label: 'Tam giác chiếu' },
+                              { key: 'showSixHarmony', label: 'Đường Nhị hợp' },
+                              { key: 'showFlyingStarsLayer', label: 'Mũi tên Phi Hóa' },
                               { key: 'showMajorPeriodLayer', label: 'Đại Vận' },
                               { key: 'showAnnualPalaceLayer', label: 'Lưu Niên' },
                               { key: 'showMinorLimitLayer', label: 'Tiểu Vận' },
                               { key: 'showLunarMonthLayer', label: 'Lưu Nguyệt' },
-                              { key: 'showFlyingStarsLayer', label: 'Mũi tên Phi Hóa' },
-                              { key: 'showLinks', label: 'Đường liên kết' },
                               { key: 'showMinorStars', label: 'Phụ tinh' },
                               { key: 'showTuHoaBadges', label: 'Nhãn Tứ Hóa' },
-                              { key: 'showSixHarmony', label: 'Nhị hợp' },
                               { key: 'showAnnualLayer', label: 'Sao lưu' },
                             ] as const
                           ).map(({ key, label }) => {
@@ -1113,7 +1042,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 </div>
 
                 {/* Export, Save & Edit Dropdown */}
-                <div ref={exportMenuRef} className="relative">
+                <div ref={exportMenuRef} className="relative shrink-0">
                   <button
                     type="button"
                     aria-expanded={exportMenuOpen}
@@ -1123,7 +1052,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                       setExportMenuOpen((v) => !v);
                     }}
                     className={cn(
-                      'inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:min-h-[36px]',
+                      'inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors lg:min-h-[36px]',
                       exportMenuOpen
                         ? 'border-gold bg-primary text-primary-foreground'
                         : 'border-border-gold bg-primary text-primary-foreground hover:opacity-95',
@@ -1137,7 +1066,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                   {exportMenuOpen && (
                     <div
                       role="menu"
-                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-60 rounded-xl border border-border-gold bg-card p-1.5 shadow-2xl"
+                      className="absolute right-0 top-[calc(100%+6px)] z-50 w-60 rounded-xl border border-border-gold bg-card p-1.5 shadow-2xl lg:left-0 lg:right-auto"
                     >
                       <button
                         type="button"
@@ -1170,7 +1099,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                         role="menuitem"
                         onClick={() => {
                           setExportMenuOpen(false);
-                          void exportZiWeiChartPng(activeChart);
+                          void exportZiWeiChartPng(activeChart, activeAspectExportOptions);
                         }}
                         className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-accent"
                       >
@@ -1293,7 +1222,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                     }
                     onClick={() => setFullscreenChart((v) => !v)}
                     className={cn(
-                      'hidden min-h-[36px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors xl:inline-flex',
+                      'hidden min-h-[36px] shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors xl:inline-flex',
                       fullscreenChart
                         ? 'border-gold bg-accent text-foreground'
                         : 'border-border bg-card text-muted-foreground hover:border-gold hover:text-foreground',
@@ -1307,11 +1236,91 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                     ) : (
                       <>
                         <Maximize2 className="size-3.5" />
-                        <span>100%</span>
+                        <span>Mở rộng 100%</span>
                       </>
                     )}
                   </button>
                 )}
+              </div>
+
+              {/* PC Right / Mobile Row 2 + Row 3: Temporal Controls (Year + Lunar Month + Today) */}
+              <div
+                data-testid="ziwei-temporal-controls"
+                className="flex w-full flex-col gap-1.5 lg:w-auto lg:flex-row lg:items-center lg:gap-1.5"
+              >
+                {/* Mobile Row 2 (grid-cols-[40px_1fr_40px]) / PC Year Stepper */}
+                <div className="grid w-full grid-cols-[40px_1fr_40px] items-center rounded-lg border border-border bg-card lg:inline-flex lg:w-auto lg:shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => updateTargetYear(-1)}
+                    aria-label="Lùi 1 năm xem hạn"
+                    title="Lùi 1 năm ([)"
+                    className="inline-flex min-h-[40px] items-center justify-center rounded-l-lg text-xs font-bold text-foreground hover:bg-accent lg:min-h-[34px] lg:min-w-[32px]"
+                  >
+                    ←
+                  </button>
+                  <select
+                    aria-label="Chọn bất kỳ năm xem hạn"
+                    value={activeChart.annualLayer.targetYear}
+                    onChange={(e) => setExactTargetYear(Number(e.target.value))}
+                    className="min-h-[40px] min-w-0 w-full cursor-pointer border-0 bg-transparent px-1.5 py-0 text-center text-base font-bold text-primary outline-none lg:min-h-[34px] lg:w-auto lg:text-left lg:text-xs"
+                  >
+                    {Array.from(
+                      { length: lifespanBounds.maxYear - lifespanBounds.minYear + 1 },
+                      (_, i) => lifespanBounds.minYear + i,
+                    ).map((yr) => {
+                      const age = yr - activeChart.lunarDate.year + 1;
+                      return (
+                        <option key={yr} value={yr} className="bg-card text-foreground">
+                          {yr} · {getYearPillar(yr).label} ({age}t)
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => updateTargetYear(1)}
+                    aria-label="Tiến 1 năm xem hạn"
+                    title="Tiến 1 năm (])"
+                    className="inline-flex min-h-[40px] items-center justify-center rounded-r-lg text-xs font-bold text-foreground hover:bg-accent lg:min-h-[34px] lg:min-w-[32px]"
+                  >
+                    →
+                  </button>
+                </div>
+
+                {/* Mobile Row 3 (grid-cols-[1fr_auto] gap-2) / PC Month + Hôm nay */}
+                <div className="grid w-full grid-cols-[1fr_auto] items-center gap-2 lg:inline-flex lg:w-auto lg:shrink-0 lg:gap-1.5">
+                  <select
+                    aria-label="Chọn Tháng Âm lịch xem hạn"
+                    value={activeChart.annualLayer.targetLunarMonth}
+                    onChange={(e) => setExactTargetLunarMonth(Number(e.target.value))}
+                    className="min-h-[40px] min-w-0 w-full cursor-pointer rounded-lg border border-border bg-card px-2 py-0 text-base font-semibold text-foreground lg:min-h-[34px] lg:w-auto lg:text-xs"
+                  >
+                    {Array.from({ length: 12 }, (_, idx) => {
+                      const m = idx + 1;
+                      const branchIdx = (m + 1) % 12;
+                      const pillar = getMonthPillarFromBranch(
+                        activeChart.annualLayer.yearPillar.stemIdx,
+                        branchIdx,
+                      );
+                      return (
+                        <option key={m} value={m} className="bg-card text-foreground">
+                          Th{m} ÂL · {pillar.label}
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={jumpToToday}
+                    title="Quay về Năm & Tháng hiện tại (T)"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-border-gold bg-accent/65 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground lg:min-h-[34px] lg:px-2.5"
+                  >
+                    <RotateCcw className="size-3" />
+                    <span>Hôm nay</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1372,10 +1381,11 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
               </div>
             )}
 
-            {/* 1-Row Concise Module Navigation Strip (Zero text clipping, smooth horizontal scroll with edge fade) */}
+            {/* DẢI 3: Module Navigation Strip (min-h-[44px], zero clipping on Mobile/PC, smooth horizontal scroll) */}
             <nav
               aria-label="Phân hệ Tử Vi"
-              className="toolbar-scroll-x scroll-fade-x items-center gap-1 rounded-xl border border-border bg-card-soft/65 p-1"
+              data-testid="ziwei-module-tabs"
+              className="toolbar-scroll-x flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card-soft/75 px-1.5 py-1.5"
             >
               {(
                 [
@@ -1398,13 +1408,14 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 <button
                   key={mode.id}
                   type="button"
+                  aria-current={workspaceMode === mode.id ? 'page' : undefined}
                   onClick={() =>
                     startTransition(() => {
                       setWorkspaceMode(mode.id);
                     })
                   }
                   className={cn(
-                    'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px]',
+                    'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors',
                     workspaceMode === mode.id
                       ? 'bg-primary text-primary-foreground shadow-xs'
                       : 'text-muted-foreground hover:bg-card hover:text-foreground',
@@ -1422,16 +1433,11 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                 className={cn(
                   'grid grid-cols-1 gap-4',
                   !fullscreenChart &&
-                    'xl:h-[calc(100dvh-116px)] xl:grid-cols-[minmax(0,63fr)_minmax(0,37fr)] xl:items-stretch',
+                    'xl:grid-cols-[minmax(0,63fr)_minmax(0,37fr)] xl:items-start',
                 )}
               >
-                {/* Left 63% Column: Spacious 12-Palace Chart (independently scrollable on PC Split-View) */}
-                <div
-                  className={cn(
-                    'min-w-0',
-                    !fullscreenChart && 'xl:h-full xl:overflow-y-auto xl:pr-1',
-                  )}
-                >
+                {/* Left 63% Column: Spacious 4×4 Chart + Toolbar + Aspect Legend */}
+                <div className="min-w-0">
                   <NatalChartGrid
                     chart={activeChart}
                     selectedPalaceKey={selectedPalaceKey}
@@ -1453,9 +1459,9 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
                   />
                 </div>
 
-                {/* Right 37% Column: Independently Scrollable PalaceInspector on Desktop/Tablet (hidden when 100% chart mode) */}
+                {/* Right 37% Column: Viewport-locked Independently Scrollable PalaceInspector on PC >=1280px */}
                 {!fullscreenChart && !isMobileViewport && (
-                  <div className="min-w-0 xl:h-full xl:overflow-hidden">
+                  <div className="min-w-0 xl:sticky xl:top-[64px] xl:h-[calc(100dvh-80px)] xl:overflow-hidden">
                     <PalaceInspector
                       chart={activeChart}
                       profileId={activeProfileId ?? undefined}
@@ -1807,6 +1813,7 @@ const ZiWeiWorkspacePage: React.FC<ZiWeiWorkspacePageProps> = ({ onNavigateAppPa
         <Suspense fallback={null}>
           <FullReportPrintModal
             chart={activeChart}
+            aspectOptions={activeAspectExportOptions}
             onClose={() => setFullReportPrintOpen(false)}
           />
         </Suspense>

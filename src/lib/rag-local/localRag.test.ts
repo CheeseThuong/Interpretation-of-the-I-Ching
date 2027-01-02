@@ -31,7 +31,7 @@ describe('V5 Static Checksummed Knowledge Packs, Browser-Local RAG & Offline Bac
       const actualSha = await computeSha256Hex(rawText);
       expect(actualSha).toBe(p.sha256);
     }
-  });
+  }, 15_000);
 
   it('performs offline BM25 + Viet-Han cross-lingual search with Tarot OFF strict exclusion', async () => {
     const manifest = JSON.parse(

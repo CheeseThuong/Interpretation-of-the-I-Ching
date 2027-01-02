@@ -573,7 +573,7 @@ const PalaceInspectorInner: React.FC<PalaceInspectorProps> = ({
             type="button"
             onClick={onCloseDrawer}
             aria-label="Đóng khung chi tiết cung"
-            className="ml-auto inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
+            className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:border-gold"
           >
             <X className="size-4" />
           </button>

@@ -6,7 +6,15 @@
  * Uses resolved literal colors inside the standalone SVG blob so Canvas 2D never loses CSS variables.
  */
 
-import type { ZiWeiChart } from '@/lib/ziwei';
+import type { PalaceKey, ZiWeiChart } from '@/lib/ziwei';
+import { buildAspectSvgMarkup } from '@/components/ziwei/ChartAspectOverlay';
+
+export interface ZiWeiChartAspectExportOptions {
+  focalPalaceKey?: PalaceKey;
+  showTriangle?: boolean;
+  showSixHarmony?: boolean;
+  showFlyingStars?: boolean;
+}
 
 const BRANCH_COORDS: Record<number, { row: number; col: number }> = {
   5: { row: 0, col: 0 },
@@ -44,7 +52,10 @@ function escapeXml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export function buildZiWeiChartSvg(chart: ZiWeiChart): string {
+export function buildZiWeiChartSvg(
+  chart: ZiWeiChart,
+  aspectOptions?: ZiWeiChartAspectExportOptions,
+): string {
   const W = 1480;
   const H = 1280;
   const PAD = 24;
@@ -138,7 +149,7 @@ export function buildZiWeiChartSvg(chart: ZiWeiChart): string {
     `);
   }
 
-  // Center 2×2 Thiên Bàn Panel with self-contained Royal Mandala & Lotus SVG Watermark (5% opacity)
+  // Center 2×2 Thiên Bàn Panel — 3 strict layers: Watermark (bottom) -> Aspect SVG (middle) -> Text Content (top)
   const cx = PAD + cellW;
   const cy = PAD + cellH;
   const cw = cellW * 2;
@@ -152,6 +163,18 @@ export function buildZiWeiChartSvg(chart: ZiWeiChart): string {
     )
     .join('');
 
+  const resolvedAspectOptions: ZiWeiChartAspectExportOptions = {
+    focalPalaceKey: aspectOptions?.focalPalaceKey ?? 'menh',
+    showTriangle: aspectOptions?.showTriangle ?? true,
+    showSixHarmony: aspectOptions?.showSixHarmony ?? false,
+    showFlyingStars: aspectOptions?.showFlyingStars ?? false,
+  };
+  const aspectSvgMarkup = buildAspectSvgMarkup(
+    chart,
+    { left: cx, top: cy, width: cw, height: ch },
+    resolvedAspectOptions,
+  );
+
   const minorLimitPalace = chart.palaces.find((p) => p.layeredMeta.isCurrentMinorLimit);
 
   const centerPanel = `
@@ -162,17 +185,24 @@ export function buildZiWeiChartSvg(chart: ZiWeiChart): string {
       <circle cx="${midX}" cy="${midY}" r="96" fill="none" stroke="${EXPORT_PALETTE.gold}" stroke-width="1.1" />
       ${mandalaPetals}
     </g>
-    <text x="${cx + cw / 2}" y="${cy + 52}" text-anchor="middle" font-size="14" font-weight="700" fill="${EXPORT_PALETTE.goldText}" letter-spacing="3">CHU DỊCH THƯ VIỆN · THIÊN BÀN</text>
-    <text x="${cx + cw / 2}" y="${cy + 94}" text-anchor="middle" font-size="27" font-weight="700" fill="${EXPORT_PALETTE.ink}">${escapeXml(chart.input.fullName || 'Lá Số Tử Vi Đẩu Số')}</text>
-    <text x="${cx + cw / 2}" y="${cy + 126}" text-anchor="middle" font-size="14" fill="${EXPORT_PALETTE.cinnabar}" font-weight="600">${escapeXml(`${chart.yinYangGender} (${chart.canonicalJson.thienBan.thuanNghich}) · ${chart.pillars.year.label} · ${chart.banMenh.name} · ${chart.cuc.name}`)}</text>
-    <text x="${cx + 42}" y="${cy + 184}" font-size="14" fill="${EXPORT_PALETTE.ink}">Dương lịch: ${chart.solarDate.day}/${chart.solarDate.month}/${chart.solarDate.year} (${String(chart.input.hour).padStart(2, '0')}:${String(chart.input.minute).padStart(2, '0')})</text>
-    <text x="${cx + 42}" y="${cy + 214}" font-size="14" fill="${EXPORT_PALETTE.ink}">Âm lịch: ${chart.lunarDate.day}/${chart.lunarDate.month}${chart.lunarDate.isLeap ? ` (nhuận → tính tháng ${chart.canonicalJson.calendar.lunar.effectiveMonth})` : ''}/${chart.lunarDate.year} · Giờ ${escapeXml(chart.pillars.hour.label)}</text>
-    <text x="${cx + 42}" y="${cy + 244}" font-size="14" fill="${EXPORT_PALETTE.ink}">Mệnh tại ${escapeXml(chart.canonicalJson.thienBan.cungMenh)} · Thân cư: ${escapeXml(chart.thanCuPalaceName)} · Mệnh Chủ: ${escapeXml(chart.menhChu)} · Thân Chủ: ${escapeXml(chart.thanChu)}</text>
-    <text x="${cx + 42}" y="${cy + 276}" font-size="13.5" fill="${EXPORT_PALETTE.muted}">${escapeXml(chart.menhCucRelation)}</text>
-    <text x="${cx + 42}" y="${cy + 324}" font-size="14" font-weight="600" fill="${EXPORT_PALETTE.ink}">Xem hạn: ${chart.annualLayer.targetYear} (${escapeXml(chart.annualLayer.yearPillar.label)}, ${chart.annualLayer.lunarAge} tuổi âm) · Tháng ${chart.annualLayer.targetLunarMonth} ÂL (${escapeXml(chart.annualLayer.viewLunarMonthPillar.label)})</text>
-    <text x="${cx + 42}" y="${cy + 354}" font-size="13.5" fill="${EXPORT_PALETTE.muted}">Đại Vận: ${escapeXml(chart.annualLayer.activeMajorPeriod ? `${chart.annualLayer.activeMajorPeriod.stem} ${chart.annualLayer.activeMajorPeriod.branch} · ${chart.annualLayer.activeMajorPeriod.palaceName} (${chart.annualLayer.activeMajorPeriod.startAge}–${chart.annualLayer.activeMajorPeriod.endAge})` : '—')}</text>
-    <text x="${cx + 42}" y="${cy + 382}" font-size="13.5" fill="${EXPORT_PALETTE.muted}">Lưu Thái Tuế: ${escapeXml(chart.annualLayer.luuThaiTuePalaceName)} · Tiểu Vận: ${escapeXml(minorLimitPalace ? `${minorLimitPalace.palaceName} (${minorLimitPalace.branch})` : '—')}</text>
-    <text x="${cx + 42}" y="${cy + ch - 30}" font-size="11.5" fill="${EXPORT_PALETTE.subtle}">${escapeXml(`${chart.ruleProfile.name} · ${chart.canonicalJson.audit.starCount} sao chuẩn · Rules ${chart.canonicalJson.audit.rulesVersion}`)}</text>
+    ${aspectSvgMarkup}
+    <g>
+      <rect x="${cx + 28}" y="${cy + 26}" width="${cw - 56}" height="118" rx="10" fill="${EXPORT_PALETTE.card}" fill-opacity="0.78" />
+      <text x="${cx + cw / 2}" y="${cy + 52}" text-anchor="middle" font-size="14" font-weight="700" fill="${EXPORT_PALETTE.goldText}" letter-spacing="3">CHU DỊCH THƯ VIỆN · THIÊN BÀN</text>
+      <text x="${cx + cw / 2}" y="${cy + 94}" text-anchor="middle" font-size="27" font-weight="700" fill="${EXPORT_PALETTE.ink}">${escapeXml(chart.input.fullName || 'Lá Số Tử Vi Đẩu Số')}</text>
+      <text x="${cx + cw / 2}" y="${cy + 126}" text-anchor="middle" font-size="14" fill="${EXPORT_PALETTE.cinnabar}" font-weight="600">${escapeXml(`${chart.yinYangGender} (${chart.canonicalJson.thienBan.thuanNghich}) · ${chart.pillars.year.label} · ${chart.banMenh.name} · ${chart.cuc.name}`)}</text>
+
+      <rect x="${cx + 28}" y="${cy + 160}" width="${cw - 56}" height="246" rx="10" fill="${EXPORT_PALETTE.card}" fill-opacity="0.76" />
+      <text x="${cx + 42}" y="${cy + 186}" font-size="14" fill="${EXPORT_PALETTE.ink}">Dương lịch: ${chart.solarDate.day}/${chart.solarDate.month}/${chart.solarDate.year} (${String(chart.input.hour).padStart(2, '0')}:${String(chart.input.minute).padStart(2, '0')})</text>
+      <text x="${cx + 42}" y="${cy + 216}" font-size="14" fill="${EXPORT_PALETTE.ink}">Âm lịch: ${chart.lunarDate.day}/${chart.lunarDate.month}${chart.lunarDate.isLeap ? ` (nhuận → tính tháng ${chart.canonicalJson.calendar.lunar.effectiveMonth})` : ''}/${chart.lunarDate.year} · Giờ ${escapeXml(chart.pillars.hour.label)}</text>
+      <text x="${cx + 42}" y="${cy + 246}" font-size="14" fill="${EXPORT_PALETTE.ink}">Mệnh tại ${escapeXml(chart.canonicalJson.thienBan.cungMenh)} · Thân cư: ${escapeXml(chart.thanCuPalaceName)} · Mệnh Chủ: ${escapeXml(chart.menhChu)} · Thân Chủ: ${escapeXml(chart.thanChu)}</text>
+      <text x="${cx + 42}" y="${cy + 278}" font-size="13.5" fill="${EXPORT_PALETTE.muted}">Mệnh – Cục: ${escapeXml(chart.menhCucRelation)}</text>
+      <text x="${cx + 42}" y="${cy + 324}" font-size="14" font-weight="600" fill="${EXPORT_PALETTE.ink}">Xem hạn: ${chart.annualLayer.targetYear} (${escapeXml(chart.annualLayer.yearPillar.label)}, ${chart.annualLayer.lunarAge} tuổi âm) · Tháng ${chart.annualLayer.targetLunarMonth} ÂL (${escapeXml(chart.annualLayer.viewLunarMonthPillar.label)})</text>
+      <text x="${cx + 42}" y="${cy + 354}" font-size="13.5" fill="${EXPORT_PALETTE.muted}">Đại Vận: ${escapeXml(chart.annualLayer.activeMajorPeriod ? `${chart.annualLayer.activeMajorPeriod.stem} ${chart.annualLayer.activeMajorPeriod.branch} · ${chart.annualLayer.activeMajorPeriod.palaceName} (${chart.annualLayer.activeMajorPeriod.startAge}–${chart.annualLayer.activeMajorPeriod.endAge})` : '—')}</text>
+      <text x="${cx + 42}" y="${cy + 384}" font-size="13.5" fill="${EXPORT_PALETTE.muted}">Lưu Thái Tuế: ${escapeXml(chart.annualLayer.luuThaiTuePalaceName)} · Tiểu Vận: ${escapeXml(minorLimitPalace ? `${minorLimitPalace.palaceName} (${minorLimitPalace.branch})` : '—')}</text>
+
+      <text x="${cx + 42}" y="${cy + ch - 26}" font-size="11.5" fill="${EXPORT_PALETTE.subtle}">${escapeXml(`${chart.ruleProfile.name} · ${chart.canonicalJson.audit.starCount} sao chuẩn · Rules ${chart.canonicalJson.audit.rulesVersion}`)}</text>
+    </g>
   `;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -183,8 +213,11 @@ export function buildZiWeiChartSvg(chart: ZiWeiChart): string {
 </svg>`;
 }
 
-export async function exportZiWeiChartPng(chart: ZiWeiChart): Promise<void> {
-  const svgString = buildZiWeiChartSvg(chart);
+export async function exportZiWeiChartPng(
+  chart: ZiWeiChart,
+  aspectOptions?: ZiWeiChartAspectExportOptions,
+): Promise<void> {
+  const svgString = buildZiWeiChartSvg(chart, aspectOptions);
   const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
 

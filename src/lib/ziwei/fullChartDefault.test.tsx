@@ -5,9 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { calculateZiWeiChart, type ZiWeiChartInput } from './index';
 import {
+  DEFAULT_CHART_DISPLAY_OPTIONS,
   DEFAULT_CHART_VIEW_MODE,
   NatalChartGrid,
-  type ChartDisplayOptions,
 } from '@/components/ziwei/NatalChartGrid';
 import Header from '@/components/Header';
 import { AudioProvider } from '@/contexts/AudioContext';
@@ -27,20 +27,7 @@ const SAMPLE_INPUT: ZiWeiChartInput = {
   targetMonth: 11,
 };
 
-const WORKSPACE_DEFAULT_OPTIONS: ChartDisplayOptions = {
-  showLinks: false,
-  showMinorStars: true,
-  showSixHarmony: false,
-  showFlanking: false,
-  showAnnualLayer: true,
-  showTuHoaBadges: true,
-  showMajorPeriodLayer: true,
-  showAnnualPalaceLayer: false,
-  showMinorLimitLayer: false,
-  showLunarMonthLayer: false,
-  showFlyingStarsLayer: false,
-  zoomScale: 1,
-};
+const WORKSPACE_DEFAULT_OPTIONS = DEFAULT_CHART_DISPLAY_OPTIONS;
 
 const FOURTEEN_MAIN_STARS = [
   'Tử Vi',
@@ -76,6 +63,7 @@ describe('Full 4×4 Natal Chart Default (Mobile & Desktop) + Mobile Layout Guard
 
   it('1. Defaults strictly to full-chart (4×4 grid) even on narrow Mobile viewports (< 640px), never auto-hiding into 3×4 mini buttons', () => {
     expect(DEFAULT_CHART_VIEW_MODE).toBe('full-chart');
+    expect(DEFAULT_CHART_DISPLAY_OPTIONS.showLinks).toBe(true);
 
     const chart = calculateZiWeiChart(SAMPLE_INPUT);
 
@@ -110,12 +98,15 @@ describe('Full 4×4 Natal Chart Default (Mobile & Desktop) + Mobile Layout Guard
     expect(mobileHtml).not.toContain('data-testid="single-palace-view"');
     expect(mobileHtml).not.toContain('data-testid="mobile-smart-palace-grid"');
 
-    // Clear switcher & 1-tap Mobile Zoom controls (Vừa màn hình | 100% | Toàn màn hình)
+    // Clear switcher, 1-tap Mobile Zoom controls (Vừa khung | 100% | Toàn màn hình) & Aspect toggles
     expect(mobileHtml).toContain('Lá Số Đầy Đủ');
     expect(mobileHtml).toContain('Xem Từng Cung');
-    expect(mobileHtml).toContain('Vừa màn hình');
+    expect(mobileHtml).toContain('Vừa khung');
     expect(mobileHtml).toContain('100%');
     expect(mobileHtml).toContain('Toàn màn hình');
+    expect(mobileHtml).toContain('Tam giác');
+    expect(mobileHtml).toContain('Nhị hợp');
+    expect(mobileHtml).toContain('Phi Hóa');
   });
 
   it('2. Displays 100% of 12 palaces, 14 Chính tinh, auxiliary stars, Tuần/Triệt, Trường Sinh & full Thiên Bàn on both Mobile and Desktop', () => {
