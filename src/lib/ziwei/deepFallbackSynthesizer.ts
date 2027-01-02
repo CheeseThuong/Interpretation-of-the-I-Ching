@@ -700,19 +700,19 @@ function buildPerStarResidentBreakdown(
     return out;
   };
 
-  // 2.4 Sweep 100% any remaining natal resident stars (Vòng Thái Tuế, Bác Sĩ, trung tính tinh...) so ZERO stars are ever skipped
-  const remainingResidentStars = palace.stars.filter(
-    (s) =>
-      s.temporalLayer === 'natal' &&
-      s.category !== 'chinh_tinh' &&
-      s.category !== 'trang_sinh' &&
-      !coveredResidentNames.has(s.name),
-  );
-
+  // 2.4 Sweep 100% any remaining natal resident stars (Vòng Thái Tuế, Bác Sĩ, trung tính tinh...) lazily AFTER 2.2 & 2.3 populate coveredResidentNames
   const buildRemainingLines = (): string[] => {
+    const remainingResidentStars = palace.stars.filter(
+      (s) =>
+        s.temporalLayer === 'natal' &&
+        s.category !== 'chinh_tinh' &&
+        s.category !== 'trang_sinh' &&
+        !coveredResidentNames.has(s.name),
+    );
     if (remainingResidentStars.length === 0) return [];
     const out: string[] = ['', `### Phụ tinh bổ trợ khác tại bản cung (${remainingResidentStars.length} sao)`];
     for (const s of remainingResidentStars) {
+      if (coveredResidentNames.has(s.name)) continue;
       coveredResidentNames.add(s.name);
       const rawLabel = s.brightness ? `${s.name} (${s.brightness})` : s.name;
       const kb = getAuxiliaryStarInPalaceMeaning(s.name, palaceKey);
