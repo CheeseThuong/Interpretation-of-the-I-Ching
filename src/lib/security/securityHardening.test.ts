@@ -284,6 +284,82 @@ describe('vercel.json Production Security Headers', () => {
     expect(apiMap['Cache-Control']).toContain('no-store');
     expect(apiMap['CDN-Cache-Control']).toBe('no-store');
     expect(apiMap['Cloudflare-CDN-Cache-Control']).toBe('no-store');
+
+    // YouTube IFrame Player API origins must be allowed in CSP for background Zen playlist
+    expect(globalMap['Content-Security-Policy']).toContain('https://www.youtube.com');
+    expect(globalMap['Content-Security-Policy']).toContain('https://s.ytimg.com');
+  });
+
+  it('enforces zero hardcoded admin passwords, returns 503 when ADMIN_PASSWORD is unset, accepts sha256:<hex>, and maintains strictly 1 Vercel Serverless Function', async () => {
+    const authSrc = fs.readFileSync(
+      path.join(process.cwd(), 'api/_lib/handlers/adminAuth.ts'),
+      'utf-8',
+    );
+    const guardSrc = fs.readFileSync(
+      path.join(process.cwd(), 'api/_lib/securityGuard.ts'),
+      'utf-8',
+    );
+    expect(authSrc).not.toContain('BOOTSTRAP_PASS_SHA256');
+    expect(authSrc).not.toContain('6349788b263051031e53c07213e5d752748b116f98ef7f86441c1374ef129150');
+    expect(guardSrc).not.toContain('chudich-thuvien-server-only-key-v2');
+
+    // 1. Returns 503 when ADMIN_PASSWORD is not configured
+    const prevPass = process.env.ADMIN_PASSWORD;
+    const prevGc = process.env.GLOBAL_CONFIG;
+    const prevEc = process.env.EDGE_CONFIG;
+    delete process.env.ADMIN_PASSWORD;
+    delete process.env.GLOBAL_CONFIG;
+    delete process.env.EDGE_CONFIG;
+    resetSecurityRateLimitsForTests();
+
+    try {
+      const uncfgReq = makeMockReq({
+        method: 'POST',
+        headers: { 'cf-connecting-ip': '203.0.113.55', host: 'example.com', origin: 'https://example.com' },
+        bodyText: JSON.stringify({ username: 'admin', password: 'anything' }),
+      });
+      const uncfgRes = makeMockRes();
+      await adminAuthHandler(uncfgReq, uncfgRes.res);
+      expect(uncfgRes.getStatus()).toBe(503);
+
+      // 2. Supports sha256:<hex> format in ADMIN_PASSWORD
+      const cryptoMod = await import('node:crypto');
+      const testPass = 'RoyalHeritage#Zen2027!';
+      process.env.ADMIN_PASSWORD = `sha256:${cryptoMod.createHash('sha256').update(testPass, 'utf-8').digest('hex')}`;
+
+      const wrongReq = makeMockReq({
+        method: 'POST',
+        headers: { 'cf-connecting-ip': '203.0.113.56', host: 'example.com', origin: 'https://example.com' },
+        bodyText: JSON.stringify({ username: 'admin', password: 'wrong-password' }),
+      });
+      const wrongRes = makeMockRes();
+      await adminAuthHandler(wrongReq, wrongRes.res);
+      expect(wrongRes.getStatus()).toBe(401);
+
+      const okReq = makeMockReq({
+        method: 'POST',
+        headers: { 'cf-connecting-ip': '203.0.113.56', host: 'example.com', origin: 'https://example.com' },
+        bodyText: JSON.stringify({ username: 'admin', password: testPass }),
+      });
+      const okRes = makeMockRes();
+      await adminAuthHandler(okReq, okRes.res);
+      expect(okRes.getStatus()).toBe(200);
+      expect(okRes.getJson().authenticated).toBe(true);
+    } finally {
+      if (prevPass === undefined) delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = prevPass;
+      if (prevGc === undefined) delete process.env.GLOBAL_CONFIG;
+      else process.env.GLOBAL_CONFIG = prevGc;
+      if (prevEc === undefined) delete process.env.EDGE_CONFIG;
+      else process.env.EDGE_CONFIG = prevEc;
+      resetSecurityRateLimitsForTests();
+    }
+
+    // 3. Strictly 1 Vercel Serverless Function under api/ (ignoring _lib/)
+    const apiEntries = fs
+      .readdirSync(path.join(process.cwd(), 'api'), { withFileTypes: true })
+      .filter((e) => !e.name.startsWith('_') && e.name.endsWith('.ts'));
+    expect(apiEntries.map((e) => e.name)).toEqual(['index.ts']);
   });
 });
 
